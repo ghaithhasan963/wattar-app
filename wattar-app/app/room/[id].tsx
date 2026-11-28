@@ -133,6 +133,8 @@ export default function RoomScreen() {
   const realtimeOkRef = useRef(false);
   const mainChannelRef = useRef<RealtimeChannel | null>(null);
   const lastMessageAtRef = useRef<string | null>(null);
+  const seenMessageIdsRef = useRef<Set<string>>(new Set());
+  const initialMessagesLoadedRef = useRef(false);
   const resubscribeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const channelsRef = useRef<RealtimeChannel[]>([]);
   // كشف الحضور (مالك/طاقم الغرفة)
@@ -451,6 +453,8 @@ export default function RoomScreen() {
       ...(item as Message),
       user: item.user_id ? profiles[item.user_id] ?? (item as Message).user : (item as Message).user,
     }));
+    loadedMessages.forEach((m) => seenMessageIdsRef.current.add(m.id));
+    initialMessagesLoadedRef.current = true;
     setMessages(loadedMessages);
     const latestAt = loadedMessages.length
       ? loadedMessages[loadedMessages.length - 1].created_at
@@ -1568,9 +1572,14 @@ export default function RoomScreen() {
           ref={chatListRef}
           data={messages}
           keyExtractor={(item) => item.id}
+          initialNumToRender={20}
+          maxToRenderPerBatch={15}
+          windowSize={10}
+          removeClippedSubviews={Platform.OS === 'android'}
+          updateCellsBatchingPeriod={50}
           renderItem={({ item }) => (
             item.is_system ? (
-              <MessageEntrance>
+              <MessageEntrance animate={initialMessagesLoadedRef.current && !seenMessageIdsRef.current.has(item.id) ? (seenMessageIdsRef.current.add(item.id), true) : false}>
                 <View style={styles.systemMessage} accessibilityRole="text">
                   <View style={styles.systemMessageRule} />
                   <Text style={styles.systemMessageText}>{item.message}</Text>
@@ -1580,7 +1589,7 @@ export default function RoomScreen() {
             ) : (() => {
               const isMine = item.user_id === profile?.id;
               return (
-                <MessageEntrance>
+                <MessageEntrance animate={initialMessagesLoadedRef.current && !seenMessageIdsRef.current.has(item.id) ? (seenMessageIdsRef.current.add(item.id), true) : false}>
                   <View style={[styles.messageItem, isMine ? styles.ownMessageItem : styles.otherMessageItem]}>
                   <View style={[styles.messageAvatar, isMine && styles.ownMessageAvatar]}>
                     <Text style={styles.messageAvatarText}>

@@ -5,7 +5,7 @@
  *   تاج/ألماسة/وردة/قلب/وسام/كرة رمزية)، وتتحكم فئة السعر في الحجم وشدة المؤثرات.
  * السلوك الموحد: ~5 ثوانٍ، ثم انكماش وتحرك نحو مقعد المستلم، ثم إخفاء (والشات يعرض الحدث).
  */
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient as SvgGradient, Path, Polygon, Stop } from 'react-native-svg';
@@ -598,6 +598,7 @@ function VideoGiftScene({
   doneRef.current = onDone;
   const exitProgress = useSharedValue(0);
   const banner = useSharedValue(reduceMotion ? 1 : 0);
+  const [failed, setFailed] = useState(false);
 
   const player = useVideoPlayer(uri, (instance) => {
     instance.loop = false;
@@ -612,6 +613,14 @@ function VideoGiftScene({
   }, []);
 
   useEffect(() => {
+    const sub = player.addListener('statusChange', (payload: { status?: string }) => {
+      if (payload?.status === 'error') setFailed(true);
+    });
+    return () => sub.remove();
+  }, [player]);
+
+  useEffect(() => {
+    if (failed) return;
     if (!reduceMotion) {
       banner.value = withSequence(
         withTiming(1, { duration: 420, easing: Easing.out(Easing.cubic) }),
@@ -621,7 +630,7 @@ function VideoGiftScene({
     }
     const timeout = setTimeout(() => doneRef.current(), DURATION_MS);
     return () => clearTimeout(timeout);
-  }, [banner, exitProgress, reduceMotion]);
+  }, [banner, exitProgress, failed, reduceMotion]);
 
   const targetX = (target?.x ?? width / 2) - width / 2;
   const targetY = (target?.y ?? height * 0.45) - height / 2;
@@ -640,6 +649,10 @@ function VideoGiftScene({
     opacity: banner.value * (1 - exitProgress.value),
     transform: [{ translateY: (1 - banner.value) * -14 }, { scale: 0.94 + banner.value * 0.06 }],
   }));
+
+  if (failed) {
+    return <ProceduralGift gift={gift} combo={combo} target={target} onDone={onDone} />;
+  }
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>

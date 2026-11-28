@@ -1,6 +1,6 @@
 /**
- * MessageEntrance — دخول ناعم لكل رسالة في المحادثة (شفافية + انزلاق بسيط).
- * يعمل على السائق الأصلي ويُعطَّل مع reduceMotion.
+ * MessageEntrance — دخول ناعم لرسائل المحادثة الجديدة فقط (لا يُعاد تشغيله لرسائل قديمة).
+ * يعمل على السائق الأصلي ويُعطَّل مع reduceMotion أو عند animate=false.
  */
 import React, { useEffect } from 'react';
 import { type StyleProp, type ViewStyle } from 'react-native';
@@ -15,25 +15,28 @@ import { usePreferencesStore } from '@/store/preferences';
 export function MessageEntrance({
   children,
   style,
+  animate = true,
 }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  animate?: boolean;
 }) {
   const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
-  const progress = useSharedValue(reduceMotion ? 1 : 0);
+  const shouldAnimate = animate && !reduceMotion;
+  const progress = useSharedValue(shouldAnimate ? 0 : 1);
 
   useEffect(() => {
-    if (reduceMotion) {
+    if (!shouldAnimate) {
       progress.value = 1;
       return;
     }
     progress.value = withTiming(1, { duration: 260, easing: Easing.out(Easing.cubic) });
-  }, [progress, reduceMotion]);
+  }, [progress, shouldAnimate]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
     transform: [{ translateY: (1 - progress.value) * 10 }],
   }));
 
-  return <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>;
+  return <Animated.View style={[animatedStyle, style]}>{children}</Animated.View>;
 }
