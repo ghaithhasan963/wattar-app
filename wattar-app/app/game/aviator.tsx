@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, Animated, Easing, Alert, ScrollView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { callFunction } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { Plane } from 'lucide-react-native';
@@ -29,6 +30,7 @@ interface AviatorResponse {
 }
 
 export default function AviatorGame() {
+  const insets = useSafeAreaInsets();
   const { profile, loadProfile } = useAuthStore();
   const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
   const { find } = usePublicGames();
@@ -151,7 +153,7 @@ export default function AviatorGame() {
   const crashed = result !== null && !result.won;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled">
       <StatusBar style="light" />
       <GameHeader
         title={game?.display_name ?? 'طيارة المضاعفات'}

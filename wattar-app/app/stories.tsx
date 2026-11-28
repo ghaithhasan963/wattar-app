@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
@@ -38,6 +39,7 @@ interface Story {
 }
 
 export default function StoriesScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile, user } = useAuthStore();
   const [stories, setStories] = useState<Story[]>([]);
@@ -165,7 +167,7 @@ export default function StoriesScreen() {
   };
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.headerButton} accessibilityLabel="رجوع">
           <ArrowLeft size={20} color={colors.text} />
@@ -231,7 +233,7 @@ export default function StoriesScreen() {
 
       <Modal visible={selectedStory !== null} transparent animationType="fade" onRequestClose={() => setSelectedStory(null)}>
         {selectedStory && (
-          <View style={styles.viewer}>
+          <View style={[styles.viewer, { paddingTop: insets.top + 8 }]}>
             <View style={styles.viewerHeader}>
               <View style={styles.viewerUser}>
                 <Text style={styles.viewerName}>{selectedStory.display_name || selectedStory.username}</Text>

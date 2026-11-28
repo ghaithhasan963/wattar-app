@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, BadgeCheck, Mic } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -37,6 +38,7 @@ interface HostApplication {
 }
 
 export default function HostApplicationScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useAuthStore();
   const [application, setApplication] = useState<HostApplication | null>(null);
@@ -111,7 +113,7 @@ export default function HostApplicationScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
           <ArrowLeft size={20} color={colors.text} />
         </TouchableOpacity>

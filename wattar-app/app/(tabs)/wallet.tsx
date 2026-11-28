@@ -13,6 +13,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import {
   ArrowDownToLine,
@@ -96,6 +97,7 @@ const palette = {
 } as const;
 
 export default function WalletScreen() {
+  const insets = useSafeAreaInsets();
   const { profile, loadProfile } = useAuthStore();
   const [access, setAccess] = useState<WalletAccess | null>(null);
   const [methods, setMethods] = useState<DepositMethod[]>([]);
@@ -190,7 +192,7 @@ export default function WalletScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={() => loadWallet()} tintColor={palette.gold} />}
       >
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
           <View>
             <Text style={styles.title}>المحفظة</Text>
             <Text style={styles.subtitle}>أرصدة واضحة، عمولات ظاهرة، وتحويلات سلسة</Text>

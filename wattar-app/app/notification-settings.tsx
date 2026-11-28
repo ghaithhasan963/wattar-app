@@ -15,6 +15,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Bell, ChevronLeft, RotateCcw } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -44,6 +45,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export default function NotificationSettingsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [items, setItems] = useState<NotificationPreference[]>([]);
   const [loading, setLoading] = useState(true);
@@ -136,7 +138,7 @@ export default function NotificationSettingsScreen() {
   })).filter((group) => group.rows.length > 0);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
           <ChevronLeft size={22} color={colors.textSecondary} />

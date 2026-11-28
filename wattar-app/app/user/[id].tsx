@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -28,6 +29,7 @@ import {
 } from 'lucide-react-native';
 import { supabase, uploadPrivateMedia } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
+import { colors, fonts } from '@/lib/theme';
 
 const POST_BUCKET = 'wattar-posts';
 const IMAGE_LIMIT = 10 * 1024 * 1024;
@@ -62,6 +64,7 @@ interface ProfilePost {
 }
 
 export default function UserProfileScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuthStore();
@@ -314,7 +317,7 @@ export default function UserProfileScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
           <ArrowLeft size={20} color={palette.text} />
         </TouchableOpacity>
@@ -468,15 +471,15 @@ export default function UserProfileScreen() {
 }
 
 const palette = {
-  background: '#090611',
-  surface: '#171128',
-  elevated: '#211638',
-  border: '#352449',
-  text: '#F8F3FF',
-  muted: '#B2A6C3',
-  primary: '#B44BFF',
-  gold: '#F4BD55',
-  danger: '#FF718E',
+  background: colors.background,
+  surface: colors.surface,
+  elevated: colors.surfaceElevated,
+  border: colors.border,
+  text: colors.text,
+  muted: colors.textSecondary,
+  primary: colors.primary,
+  gold: colors.gold,
+  danger: colors.danger,
 } as const;
 
 const styles = StyleSheet.create({
@@ -489,7 +492,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   backButton: { position: 'absolute', left: 16, padding: 8 },
-  headerTitle: { color: palette.text, fontSize: 19, fontWeight: '800' },
+  headerTitle: { color: palette.text, fontSize: 19, fontFamily: fonts.bold },
   content: { paddingHorizontal: 18, paddingBottom: 36 },
   state: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   profileCard: {
@@ -512,16 +515,16 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   avatarImage: { width: '100%', height: '100%' },
-  avatarInitial: { color: palette.gold, fontSize: 32, fontWeight: '900' },
-  displayName: { color: palette.text, fontSize: 22, fontWeight: '900', marginTop: 13 },
+  avatarInitial: { color: palette.gold, fontSize: 32, fontFamily: fonts.black },
+  displayName: { color: palette.text, fontSize: 22, fontFamily: fonts.black, marginTop: 13 },
   username: { color: palette.muted, fontSize: 13, marginTop: 3 },
-  hostBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 9, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 99, backgroundColor: '#F4BD5518', borderWidth: 1, borderColor: '#F4BD5533' },
-  hostBadgeText: { color: palette.gold, fontSize: 11, fontWeight: '800' },
-  hostProgramBadge: { backgroundColor: '#292044', borderColor: '#62428A' },
-  hostProgramBadgeText: { color: palette.primary, fontSize: 11, fontWeight: '800' },
+  hostBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 9, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 99, backgroundColor: colors.goldHaze, borderWidth: 1, borderColor: colors.goldLine },
+  hostBadgeText: { color: palette.gold, fontSize: 11, fontFamily: fonts.bold },
+  hostProgramBadge: { backgroundColor: colors.primarySoft, borderColor: colors.borderStrong },
+  hostProgramBadgeText: { color: palette.primary, fontSize: 11, fontFamily: fonts.bold },
   bio: { color: palette.text, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 12 },
   privateNotice: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 13 },
-  privateText: { color: palette.gold, fontSize: 13, fontWeight: '700' },
+  privateText: { color: palette.gold, fontSize: 13, fontFamily: fonts.semibold },
   stats: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 15 },
   statsText: { color: palette.muted, fontSize: 12 },
   actions: { flexDirection: 'row', gap: 9, marginTop: 17 },
@@ -536,7 +539,7 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     backgroundColor: palette.primary,
   },
-  primaryButtonText: { color: palette.text, fontSize: 13, fontWeight: '800' },
+  primaryButtonText: { color: palette.text, fontSize: 13, fontFamily: fonts.bold },
   secondaryButton: {
     minHeight: 43,
     flexDirection: 'row',
@@ -549,7 +552,7 @@ const styles = StyleSheet.create({
     borderColor: palette.border,
     backgroundColor: palette.elevated,
   },
-  secondaryButtonText: { color: palette.text, fontSize: 13, fontWeight: '700' },
+  secondaryButtonText: { color: palette.text, fontSize: 13, fontFamily: fonts.semibold },
   blockButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -559,11 +562,11 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 11,
     borderWidth: 1,
-    borderColor: '#FF718E55',
-    backgroundColor: '#FF718E14',
+    borderColor: colors.dangerLine,
+    backgroundColor: colors.dangerHaze,
   },
-  blockButtonText: { color: palette.danger, fontSize: 12, fontWeight: '700' },
-  sectionTitle: { color: palette.text, fontSize: 16, fontWeight: '800', textAlign: 'right', marginTop: 22, marginBottom: 12 },
+  blockButtonText: { color: palette.danger, fontSize: 12, fontFamily: fonts.semibold },
+  sectionTitle: { color: palette.text, fontSize: 16, fontFamily: fonts.bold, textAlign: 'right', marginTop: 22, marginBottom: 12 },
   createCard: { marginTop: 18, padding: 15, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
   captionInput: {
     minHeight: 48,
@@ -583,8 +586,8 @@ const styles = StyleSheet.create({
   postDate: { color: palette.muted, fontSize: 11 },
   postCaption: { color: palette.text, fontSize: 13, lineHeight: 20, textAlign: 'right', paddingHorizontal: 13, paddingVertical: 10 },
   emptyCard: { alignItems: 'center', gap: 10, padding: 22, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
-  emptyTitle: { color: palette.text, fontSize: 15, fontWeight: '800' },
+  emptyTitle: { color: palette.text, fontSize: 15, fontFamily: fonts.bold },
   mutedText: { color: palette.muted, fontSize: 12, lineHeight: 19, textAlign: 'center' },
   errorText: { color: palette.danger, fontSize: 13, textAlign: 'center' },
-  retryText: { color: palette.primary, fontSize: 13, fontWeight: '800' },
+  retryText: { color: palette.primary, fontSize: 13, fontFamily: fonts.bold },
 });

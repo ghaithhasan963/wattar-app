@@ -10,11 +10,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronLeft, RefreshCw, Send } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors } from '@/lib/theme';
+import { colors, fonts } from '@/lib/theme';
 
 interface TicketMessage {
   message_id: string;
@@ -44,6 +45,7 @@ const statusLabel = (status: string) => {
 };
 
 export default function SupportTicketScreen() {
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
@@ -107,7 +109,7 @@ export default function SupportTicketScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 84 : 0}
     >
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
           <ChevronLeft size={22} color={colors.text} />
         </TouchableOpacity>
@@ -182,7 +184,7 @@ export default function SupportTicketScreen() {
           accessibilityRole="button"
           accessibilityLabel="إرسال الرد"
         >
-          {sending ? <ActivityIndicator size="small" color="#fff" /> : <Send size={18} color="#fff" />}
+          {sending ? <ActivityIndicator size="small" color={colors.text} /> : <Send size={18} color={colors.text} />}
         </TouchableOpacity>
       </View>
       <Text style={styles.privacyNote}>لا تشارك كلمات المرور أو رموز التحقق ضمن المحادثة.</Text>
@@ -195,12 +197,12 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 16, paddingTop: 58, paddingBottom: 14 },
   backButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   headerCopy: { flex: 1, minWidth: 0 },
-  eyebrow: { color: colors.teal, fontSize: 9, fontWeight: '900' },
-  title: { color: colors.text, fontSize: 16, fontWeight: '900', marginTop: 3 },
+  eyebrow: { color: colors.teal, fontSize: 9, fontFamily: fonts.black },
+  title: { color: colors.text, fontSize: 16, fontFamily: fonts.black, marginTop: 3 },
   refreshButton: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tealSoft },
   ticketStatus: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, alignSelf: 'center', paddingHorizontal: 11, paddingVertical: 6, borderRadius: 11, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.teal },
-  statusText: { color: colors.textSecondary, fontSize: 10, fontWeight: '700' },
+  statusText: { color: colors.textSecondary, fontSize: 10, fontFamily: fonts.semibold },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   messageList: { flexGrow: 1, padding: 16, paddingBottom: 24, gap: 11 },
   messageRow: { flexDirection: 'row', justifyContent: 'flex-start' },
@@ -208,8 +210,8 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '84%', padding: 12, borderRadius: 16, borderWidth: 1 },
   ownBubble: { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderBottomRightRadius: 5 },
   staffBubble: { backgroundColor: colors.surface, borderColor: colors.border, borderBottomLeftRadius: 5 },
-  senderName: { color: colors.teal, fontSize: 9, fontWeight: '900', textAlign: 'right', marginBottom: 5 },
-  ownSenderName: { color: '#D8BCFF' },
+  senderName: { color: colors.teal, fontSize: 9, fontFamily: fonts.black, textAlign: 'right', marginBottom: 5 },
+  ownSenderName: { color: colors.primaryLight },
   messageText: { color: colors.text, fontSize: 12, lineHeight: 19, textAlign: 'right' },
   time: { color: colors.textSecondary, fontSize: 9, textAlign: 'left', marginTop: 7 },
   ownTime: { textAlign: 'right' },

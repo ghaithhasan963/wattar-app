@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Check, Clock3, Sparkles, Target } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -34,6 +35,7 @@ interface DailyMission {
 }
 
 export default function MissionsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const loadProfile = useAuthStore((state) => state.loadProfile);
   const [missions, setMissions] = useState<DailyMission[]>([]);
@@ -96,7 +98,7 @@ export default function MissionsScreen() {
   };
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
           <ArrowLeft size={20} color={colors.text} />

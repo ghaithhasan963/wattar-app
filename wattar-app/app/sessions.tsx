@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, LogOut, ShieldCheck, Smartphone } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -25,6 +26,7 @@ import {
 } from '@/lib/sessions';
 
 export default function SessionsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { signOut } = useAuthStore();
   const [sessions, setSessions] = useState<SessionDevice[]>([]);
@@ -102,7 +104,7 @@ export default function SessionsScreen() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />}
     >
       <View style={styles.header}>

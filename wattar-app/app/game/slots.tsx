@@ -14,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '@/store/auth';
 import { callFunction } from '@/lib/supabase';
 import { colors, fonts } from '@/lib/theme';
@@ -39,6 +40,7 @@ const IDLE_REELS = ['🍋', '⭐', '🍇'];
 const REEL_DURATIONS = [820, 1080, 1340];
 
 export default function SlotsGame() {
+  const insets = useSafeAreaInsets();
   const { profile, loadProfile } = useAuthStore();
   const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
   const { find } = usePublicGames();
@@ -173,7 +175,7 @@ export default function SlotsGame() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
       keyboardShouldPersistTaps="handled"
     >
       <GameHeader

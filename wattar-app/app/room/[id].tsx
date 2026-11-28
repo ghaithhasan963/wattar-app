@@ -1541,7 +1541,7 @@ export default function RoomScreen() {
       {/* Seats Grid */}
       <View style={styles.seatsContainer}>
         <LinearGradient
-          colors={['rgba(169,71,245,0.10)', 'rgba(88,214,193,0.03)', 'rgba(10,7,18,0)']}
+          colors={gradients.stageFade}
           start={{ x: 0.5, y: 0 }}
           end={{ x: 0.5, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -1738,7 +1738,7 @@ export default function RoomScreen() {
           accessibilityRole="button"
           accessibilityLabel="إرسال الرسالة"
         >
-          <Send size={18} color="#fff" />
+          <Send size={18} color={colors.text} />
         </TouchableOpacity>
       </View>
 
@@ -1754,8 +1754,8 @@ export default function RoomScreen() {
             accessibilityState={{ disabled: micLoading }}
           >
             {micLoading
-              ? <ActivityIndicator size="small" color="#fff" />
-              : isMuted ? <MicOff size={22} color="#fff" /> : <Mic size={22} color="#fff" />}
+              ? <ActivityIndicator size="small" color={colors.text} />
+              : isMuted ? <MicOff size={22} color={colors.text} /> : <Mic size={22} color={colors.text} />}
             <Text style={styles.micText}>{micLoading ? 'جارٍ التحديث...' : isMuted ? 'مكتوم' : 'تتحدث'}</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -2656,9 +2656,9 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: colors.glassStrong,
     borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.22)',
+    borderColor: colors.borderLight,
     borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2667,9 +2667,9 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: colors.glassLine,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: colors.glassEdge,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2678,7 +2678,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: 10,
     lineHeight: 15,
-    textShadowColor: 'rgba(0,0,0,0.75)',
+    textShadowColor: colors.textShadow,
     textShadowRadius: 4,
   },
   seatLockedText: {
@@ -2686,7 +2686,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: 10,
     lineHeight: 15,
-    textShadowColor: 'rgba(0,0,0,0.75)',
+    textShadowColor: colors.textShadow,
     textShadowRadius: 4,
   },
   seatAvatarWrap: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center' },
@@ -2733,7 +2733,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
     maxWidth: 70,
     textAlign: 'center',
-    textShadowColor: 'rgba(0,0,0,0.85)',
+    textShadowColor: colors.textShadowStrong,
     textShadowRadius: 5,
   },
   micIcon: {

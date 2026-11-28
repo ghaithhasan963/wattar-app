@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronRight, UserRoundX } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -13,6 +14,7 @@ interface BlockedUser {
 }
 
 export default function BlockedUsersScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [users, setUsers] = useState<BlockedUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,7 +55,7 @@ export default function BlockedUsersScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityLabel="رجوع">
           <ChevronRight size={22} color={colors.textSecondary} />
         </TouchableOpacity>

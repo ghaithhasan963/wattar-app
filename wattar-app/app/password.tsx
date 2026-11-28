@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, KeyRound } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -7,6 +8,7 @@ import { colors, fonts } from '@/lib/theme';
 import { useAuthStore } from '@/store/auth';
 
 export default function PasswordScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuthStore();
   const emailIdentity = user?.identities?.some((identity) => identity.provider === 'email') ?? false;
@@ -49,7 +51,7 @@ export default function PasswordScreen() {
   };
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
           <ChevronLeft size={22} color={colors.textSecondary} />

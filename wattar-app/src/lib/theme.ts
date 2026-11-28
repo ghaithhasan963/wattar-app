@@ -54,6 +54,7 @@ export const colors = {
   glass: 'rgba(255, 255, 255, 0.05)',
   glassStrong: 'rgba(255, 255, 255, 0.10)',
   glassLine: 'rgba(255, 255, 255, 0.06)',
+  glassEdge: 'rgba(255, 255, 255, 0.14)',
   borderLight: 'rgba(255, 255, 255, 0.22)',
 
   /* — أسطح الشاشات — */
@@ -87,6 +88,12 @@ export const colors = {
   primaryOrbFaint: 'rgba(169, 71, 245, 0.09)',
   tealOrb: 'rgba(88, 214, 193, 0.10)',
   goldOrb: 'rgba(244, 189, 85, 0.07)',
+
+  /* — حبر التحذير وظلال النص — */
+  dangerHaze: 'rgba(255, 113, 142, 0.08)',
+  dangerLine: 'rgba(255, 113, 142, 0.33)',
+  textShadow: 'rgba(0, 0, 0, 0.75)',
+  textShadowStrong: 'rgba(0, 0, 0, 0.85)',
 } as const;
 
 /**
@@ -148,6 +155,7 @@ export const gradients = {
   stageGlow: ['rgba(169, 71, 245, 0.20)', 'rgba(169, 71, 245, 0.04)', 'rgba(10, 7, 18, 0)'] as const,
   spotlight: ['rgba(244, 189, 85, 0.26)', 'rgba(169, 71, 245, 0.10)', 'rgba(0, 0, 0, 0)'] as const,
   ticker: ['rgba(244, 189, 85, 0.20)', 'rgba(169, 71, 245, 0.10)'] as const,
+  stageFade: ['rgba(169, 71, 245, 0.10)', 'rgba(88, 214, 193, 0.03)', 'rgba(10, 7, 18, 0)'] as const,
 } as const;
 
 export const radius = {

@@ -7,6 +7,7 @@ import React, { useRef, useState } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, Alert, ScrollView, Animated, Easing,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { callFunction } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { Dice5, Minus, Plus, TrendingUp, TrendingDown } from 'lucide-react-native';
@@ -29,6 +30,7 @@ interface DiceResponse {
 }
 
 export default function DiceGame() {
+  const insets = useSafeAreaInsets();
   const { profile, loadProfile } = useAuthStore();
   const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
   const { find } = usePublicGames();
@@ -146,7 +148,7 @@ export default function DiceGame() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled">
       <StatusBar style="light" />
       <GameHeader
         title={game?.display_name ?? 'نرد'}

@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { ChevronLeft, CircleHelp, Plus, Send, TicketCheck } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -43,6 +44,7 @@ const ticketStatus = (status: string) => {
 };
 
 export default function SupportScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,7 +104,7 @@ export default function SupportScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
           <ChevronLeft size={22} color={colors.text} />
         </TouchableOpacity>

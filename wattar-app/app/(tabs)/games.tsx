@@ -5,6 +5,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, View, Text, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Gamepad2, Dice5, Plane, ChevronDown, Users, Gift, Gem, Sparkles } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
@@ -29,6 +30,7 @@ function iconFor(game: PublicGame) {
 }
 
 export default function GamesScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useAuthStore();
   const loadProfile = useAuthStore((state) => state.loadProfile);
@@ -84,7 +86,7 @@ export default function GamesScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Text style={styles.title}>الألعاب</Text>
         <View style={styles.balanceCard}>
           <View style={styles.balanceHeading}>

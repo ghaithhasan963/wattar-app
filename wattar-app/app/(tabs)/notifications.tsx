@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   BadgeCheck,
@@ -99,6 +100,7 @@ function matchesFilter(item: NotificationRow, filter: FilterKey): boolean {
 }
 
 export default function NotificationsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const profileId = useAuthStore((state) => state.profile?.id);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
@@ -218,7 +220,7 @@ export default function NotificationsScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Pressable style={styles.backButton} onPress={() => router.back()} accessibilityLabel="رجوع">
           <ChevronLeft size={21} color={colors.text} />
         </Pressable>

@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Coins, Gift, Sparkles } from 'lucide-react-native';
 import { callFunction, supabase } from '@/lib/supabase';
@@ -85,6 +86,7 @@ const typeLabels: Record<string, string> = {
 };
 
 export default function StoreScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile, loadProfile } = useAuthStore();
   const [gifts, setGifts] = useState<GiftItem[]>([]);
@@ -197,7 +199,7 @@ export default function StoreScreen() {
   };
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
           <ArrowLeft size={20} color={colors.text} />

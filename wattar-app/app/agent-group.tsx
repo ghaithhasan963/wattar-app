@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowRight, Check, Clock3, Flag, Send, Shield, Users } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -60,6 +61,7 @@ const palette = {
 } as const;
 
 export default function AgentGroupScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [groups, setGroups] = useState<AgentGroup[]>([]);
   const [availableGroups, setAvailableGroups] = useState<AgentGroup[]>([]);
@@ -233,7 +235,7 @@ export default function AgentGroupScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityRole="button">
           <ArrowRight size={20} color={palette.text} />
         </TouchableOpacity>

@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Dices, MessageCircle, MoreHorizontal, Search, UserCheck, UserPlus, Users } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -107,6 +108,7 @@ function SectionHeading({ text, count }: { text: string; count?: number }) {
 }
 
 export default function FriendsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const currentUserId = useAuthStore((state) => state.user?.id);
   const [activeTab, setActiveTab] = useState<SocialTab>('friends');
@@ -790,7 +792,7 @@ export default function FriendsScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <View style={styles.titleRow}>
           <View style={styles.titleIcon}><Users size={20} color={socialPalette.gold} /></View>
           <View>

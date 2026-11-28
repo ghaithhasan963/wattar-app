@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronRight, Gavel, ShieldAlert } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -48,6 +49,7 @@ function formatDateTime(value: string) {
 }
 
 export default function ModerationScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [status, setStatus] = useState<ModerationStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -106,7 +108,7 @@ export default function ModerationScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityLabel="رجوع">
           <ChevronRight size={22} color={colors.textSecondary} />
         </TouchableOpacity>

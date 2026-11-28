@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { supabase, callFunction } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
@@ -12,6 +13,7 @@ import { Mic, Lock, Globe } from 'lucide-react-native';
 import { colors, fonts } from '@/lib/theme';
 
 export default function CreateRoomScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useAuthStore();
   const [name, setName] = useState('');
@@ -92,7 +94,7 @@ export default function CreateRoomScreen() {
 
   return (
     <ScrollView style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Text style={styles.title}>إنشاء غرفة جديدة</Text>
         <Text style={styles.subtitle}>أنشئ غرفتك وادعو أصدقاءك</Text>
       </View>

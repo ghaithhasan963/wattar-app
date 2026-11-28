@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   BadgeCheck,
@@ -74,6 +75,7 @@ const palette = {
 } as const;
 
 export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile, signOut, updateProfileVisibility } = useAuthStore();
   const [progress, setProgress] = useState<SocialProgress | null>(null);
@@ -205,7 +207,7 @@ export default function ProfileScreen() {
   const giftsReceived = Number(profile?.total_gifts_received ?? 0);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} showsVerticalScrollIndicator={false}>
       <View style={styles.topBar}>
         <View>
           <Text style={styles.pageTitle}>ملفي الشخصي</Text>

@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Award, Flame, Sparkles, Trophy } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
@@ -64,6 +65,7 @@ const palette = {
 } as const;
 
 export default function LoyaltyScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [state, setState] = useState<LoyaltyState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -121,7 +123,7 @@ export default function LoyaltyScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
           <ArrowLeft size={20} color={palette.text} />
         </TouchableOpacity>

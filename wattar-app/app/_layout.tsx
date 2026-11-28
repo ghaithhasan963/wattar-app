@@ -18,6 +18,7 @@ import {
 } from '@expo-google-fonts/cairo';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { syncSocialPushRegistration, watchPushTokenRotation } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts } from '@/lib/theme';
@@ -243,7 +244,7 @@ export default function RootLayout() {
   }
 
   return (
-    <>
+    <SafeAreaProvider>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" />
@@ -255,7 +256,7 @@ export default function RootLayout() {
         <Stack.Screen name="sessions" />
         <Stack.Screen name="privacy-settings" />
       </Stack>
-    </>
+    </SafeAreaProvider>
   );
 }
 

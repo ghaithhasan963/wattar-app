@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { Camera, ChevronRight, Save, User } from 'lucide-react-native';
@@ -22,6 +23,7 @@ import { colors, fonts } from '@/lib/theme';
 const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,30}$/;
 
 export default function EditProfileScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile, user, updateProfile } = useAuthStore();
   const [username, setUsername] = useState(profile?.username ?? '');
@@ -108,7 +110,7 @@ export default function EditProfileScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
           <TouchableOpacity
             style={styles.backButton}
             onPress={() => router.back()}

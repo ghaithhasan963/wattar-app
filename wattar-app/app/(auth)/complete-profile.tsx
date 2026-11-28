@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { LockKeyhole, ShieldCheck } from 'lucide-react-native';
 import { colors, fonts } from '@/lib/theme';
@@ -25,6 +26,7 @@ const genderOptions: { value: Gender; label: string }[] = [
 ];
 
 export default function CompleteProfileScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { completeOnboarding, signOut, loading } = useAuthStore();
   const [gender, setGender] = useState<Gender | null>(null);
@@ -69,7 +71,7 @@ export default function CompleteProfileScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled">
         <View style={styles.icon}><ShieldCheck size={27} color={colors.primary} /></View>
         <Text style={styles.title}>لنجهّز ملفك</Text>
         <Text style={styles.subtitle}>هذه المعلومات تساعدنا على حماية المجتمع وضبط خصوصية حسابك.</Text>

@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, Lock, Shield, UserCheck, Users, MessageCircle, Mail, Eye, DoorOpen } from 'lucide-react-native';
 import { colors, fonts } from '@/lib/theme';
@@ -30,6 +31,7 @@ const ICONS: Record<keyof PrivacySettings, React.ComponentType<{ size: number; c
 };
 
 export default function PrivacySettingsScreen() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { settings, loading, error, update } = usePrivacySettings();
   const [saving, setSaving] = useState<keyof PrivacySettings | null>(null);
@@ -67,7 +69,7 @@ export default function PrivacySettingsScreen() {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
           <ChevronLeft size={22} color={colors.textSecondary} />
