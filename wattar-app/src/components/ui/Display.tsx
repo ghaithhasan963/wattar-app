@@ -21,6 +21,7 @@ export function SectionHeader({
   caption,
   actionLabel,
   onAction,
+  action,
   accentColor = colors.gold,
   style,
 }: {
@@ -28,6 +29,7 @@ export function SectionHeader({
   caption?: string;
   actionLabel?: string;
   onAction?: () => void;
+  action?: React.ReactNode;
   accentColor?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -42,7 +44,9 @@ export function SectionHeader({
           ) : null}
         </View>
       </View>
-      {actionLabel && onAction ? (
+      {action ? (
+        <View>{action}</View>
+      ) : actionLabel && onAction ? (
         <AppText variant="label" color={colors.primary} onPress={onAction} suppressHighlighting>
           {actionLabel}
         </AppText>

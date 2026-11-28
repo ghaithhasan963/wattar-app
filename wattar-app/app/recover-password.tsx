@@ -1,18 +1,11 @@
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LockKeyhole, ShieldAlert } from 'lucide-react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { supabase } from '@/lib/supabase';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, motion, radius, space } from '@/lib/theme';
 import { describeAuthError } from '@/lib/authMessages';
 import {
   clearSessionMark,
@@ -20,6 +13,10 @@ import {
   readSessionMark,
   validateNewPassword,
 } from '@/lib/recovery';
+import { Screen } from '@/components/ui/Screen';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { AppText } from '@/components/ui';
 
 type Gate = 'checking' | 'ready' | 'blocked';
 
@@ -31,6 +28,15 @@ export default function RecoverPasswordScreen() {
   const [confirmation, setConfirmation] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, [entrance]);
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 12 }],
+  }));
 
   // بوابة إلزامية: لا تُقبل إعادة التعيين إلا من رابط استعادة حديث لنفس المستخدم.
   useEffect(() => {
@@ -93,88 +99,116 @@ export default function RecoverPasswordScreen() {
 
   if (gate === 'checking') {
     return (
-      <View style={styles.screen}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={styles.gateText}>{gateMessage}</Text>
-      </View>
+      <Screen style={styles.screen}>
+        <View style={styles.center}>
+          <Card padded style={styles.card}>
+            <AppText variant="body" color={colors.textSecondary} align="center">{gateMessage}</AppText>
+          </Card>
+        </View>
+      </Screen>
     );
   }
 
   if (gate === 'blocked') {
     return (
-      <View style={styles.screen}>
-        <View style={styles.card}>
-          <View style={styles.icon}><ShieldAlert size={23} color={colors.danger} /></View>
-          <Text style={styles.title}>رابط إعادة التعيين غير صالح</Text>
-          <Text style={styles.description}>{gateMessage}</Text>
-          <TouchableOpacity
-            style={styles.button}
-            onPress={() => router.replace('/(auth)/email')}
-            accessibilityRole="button"
-          >
-            <Text style={styles.buttonText}>طلب رابط جديد</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <Screen style={styles.screen}>
+        <Animated.View style={[styles.center, entranceStyle]}>
+          <Card padded style={styles.card}>
+            <View style={[styles.icon, styles.iconDanger]}><ShieldAlert size={24} color={colors.danger} /></View>
+            <AppText variant="h2" align="right" style={styles.title}>رابط إعادة التعيين غير صالح</AppText>
+            <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.description}>{gateMessage}</AppText>
+            <Button
+              label="طلب رابط جديد"
+              onPress={() => router.replace('/(auth)/email')}
+              variant="primary"
+              size="lg"
+              fullWidth
+            />
+          </Card>
+        </Animated.View>
+      </Screen>
     );
   }
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.card}>
-        <View style={styles.icon}><LockKeyhole size={23} color={colors.primary} /></View>
-        <Text style={styles.title}>اختيار كلمة مرور جديدة</Text>
-        <Text style={styles.description}>أنشئ كلمة مرور قوية لا تقل عن 8 أحرف.</Text>
-        <TextInput
-          style={styles.input}
-          value={password}
-          onChangeText={(value) => { setPassword(value); setError(null); }}
-          placeholder="كلمة المرور الجديدة"
-          placeholderTextColor={colors.textSecondary}
-          secureTextEntry
-          autoCapitalize="none"
-          autoComplete="new-password"
-          textContentType="newPassword"
-          editable={!loading}
-        />
-        <TextInput
-          style={styles.input}
-          value={confirmation}
-          onChangeText={(value) => { setConfirmation(value); setError(null); }}
-          placeholder="تأكيد كلمة المرور"
-          placeholderTextColor={colors.textSecondary}
-          secureTextEntry
-          autoCapitalize="none"
-          autoComplete="new-password"
-          textContentType="newPassword"
-          editable={!loading}
-        />
-        {error && <Text style={styles.error}>{error}</Text>}
-        <TouchableOpacity
-          style={[styles.button, loading && styles.disabled]}
-          onPress={() => void updatePassword()}
-          disabled={loading}
-          accessibilityRole="button"
-        >
-          {loading
-            ? <ActivityIndicator color={colors.background} />
-            : <Text style={styles.buttonText}>حفظ كلمة المرور</Text>}
-        </TouchableOpacity>
-      </View>
-    </View>
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.center, entranceStyle]}>
+        <Card padded style={styles.card}>
+          <View style={styles.icon}><LockKeyhole size={24} color={colors.primary} /></View>
+          <AppText variant="h2" align="right" style={styles.title}>اختيار كلمة مرور جديدة</AppText>
+          <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.description}>
+            أنشئ كلمة مرور قوية لا تقل عن 8 أحرف.
+          </AppText>
+
+          <TextInput
+            style={styles.input}
+            value={password}
+            onChangeText={(value) => { setPassword(value); setError(null); }}
+            placeholder="كلمة المرور الجديدة"
+            placeholderTextColor={colors.textSecondary}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            editable={!loading}
+          />
+          <TextInput
+            style={styles.input}
+            value={confirmation}
+            onChangeText={(value) => { setConfirmation(value); setError(null); }}
+            placeholder="تأكيد كلمة المرور"
+            placeholderTextColor={colors.textSecondary}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="new-password"
+            textContentType="newPassword"
+            editable={!loading}
+          />
+          {error ? <AppText variant="caption" color={colors.danger} align="right" style={styles.error}>{error}</AppText> : null}
+          <Button
+            label={loading ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور'}
+            onPress={() => void updatePassword()}
+            disabled={loading}
+            loading={loading}
+            variant="primary"
+            size="lg"
+            fullWidth
+          />
+        </Card>
+      </Animated.View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: 'center', backgroundColor: colors.background, padding: 20 },
-  card: { padding: 22, borderRadius: 24, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  icon: { width: 48, height: 48, borderRadius: 16, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  title: { color: colors.text, fontSize: 20, fontFamily: fonts.bold, textAlign: 'right' },
-  description: { color: colors.textSecondary, fontSize: 13, textAlign: 'right', lineHeight: 20, marginTop: 8, marginBottom: 18 },
-  gateText: { color: colors.textSecondary, fontSize: 14, textAlign: 'center', marginTop: 16, lineHeight: 21 },
-  input: { minHeight: 52, borderRadius: 15, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 15, color: colors.text, fontSize: 15, marginBottom: 12, textAlign: 'right' },
-  error: { color: colors.danger, fontSize: 13, textAlign: 'right', marginBottom: 10 },
-  button: { minHeight: 52, borderRadius: 15, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  disabled: { opacity: 0.5 },
-  buttonText: { color: colors.background, fontSize: 15, fontFamily: fonts.bold },
+  screen: { flex: 1 },
+  center: { flex: 1, justifyContent: 'center', paddingHorizontal: space.lg },
+  card: { gap: 0 },
+  icon: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.md,
+    alignSelf: 'flex-end',
+  },
+  iconDanger: { backgroundColor: colors.dangerHaze },
+  title: { marginBottom: space.xs },
+  description: { lineHeight: 20, marginBottom: space.lg },
+  input: {
+    minHeight: 52,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: space.md,
+    color: colors.text,
+    fontSize: 15,
+    fontFamily: fonts.medium,
+    marginBottom: space.sm,
+    textAlign: 'right',
+  },
+  error: { marginBottom: space.sm },
 });

@@ -67,6 +67,7 @@ interface Message {
   user_id: string;
   message: string;
   is_system: boolean;
+  system_kind?: 'respect' | 'monitoring' | 'encouragement' | 'soulmate' | null;
   created_at: string;
   pending?: boolean;
   user?: { username: string; display_name: string | null; avatar_url: string | null; level?: number | null; country_code?: string | null } | null;
@@ -169,36 +170,8 @@ export default function RoomScreen() {
     ], { cancelable: false });
   }, [room?.status, router]);
 
-  // رسائل نظام دورية: تذكير بالاحترام والمراقبة، محلية للعرض (لا تُكتب في قاعدة البيانات).
-  useEffect(() => {
-    const notices = [
-      'تواصلوا باحترام ولطف — مجتمع وتر يرحّب بالجميع 🤍',
-      'فريق وتر يراقب الغرف على مدار الساعة لضمان بيئة آمنة.',
-      'أي إساءة أو مخالفة؟ استخدم الإبلاغ وسنتعامل معها فورًا.',
-      'استمتعوا بوقّتكم، وخلّوا الحوار راقياً وممتعاً للجميع.',
-    ];
-    let index = 0;
-    const pushNotice = () => {
-      const text = notices[index % notices.length];
-      index += 1;
-      const localNotice: Message = {
-        id: `sys-local-${Date.now()}-${index}`,
-        user_id: 'system',
-        message: text,
-        is_system: true,
-        created_at: new Date().toISOString(),
-      };
-      setMessages((previous) => {
-        const next = [...previous, localNotice];
-        return next.length > 120 ? next.slice(next.length - 120) : next;
-      });
-    };
-    // أول رسالة بعد دقيقة، ثم كل 8 دقائق.
-    const first = setTimeout(pushNotice, 60_000);
-    const interval = setInterval(pushNotice, 8 * 60_000);
-    return () => { clearTimeout(first); clearInterval(interval); };
-  }, []);
-
+  // رسائل النظام الدورية (احترام/مراقبة/تشجيع/توأم روح) تُدرج من الخادم في room_messages
+  // وتصل عبر Realtime INSERT + مزامنة syncNewMessages — لا تُنشأ محلياً.
   /** إضافة هدية إلى الشريط الحيّ وإزالتها تلقائيًا بعد ٨ ثوانٍ. */
   const pushGiftFeed = (entry: Omit<GiftFeedEntry, 'id'>) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -823,7 +796,7 @@ export default function RoomScreen() {
       let query = supabase
         .from('room_messages')
         .select(`
-          id, room_id, user_id, message, is_system, created_at,
+          *,
           user:users(username, display_name, avatar_url, level, country_code)
         `)
         .eq('room_id', id)

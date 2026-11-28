@@ -1,32 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  SectionList,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import {
-  BadgeCheck,
-  Bell,
-  CheckCheck,
-  ChevronLeft,
-  Gift,
-  MessageCircle,
-  Mic,
-  UserCheck,
-  UserPlus,
-  Wallet,
-} from 'lucide-react-native';
+import { BadgeCheck, Bell, CheckCheck, ChevronLeft, Gift, MessageCircle, Mic, UserCheck, UserPlus, Wallet } from 'lucide-react-native';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts, radius } from '@/lib/theme';
+import { colors, fonts, radius, space, motion, gradients } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { AppText, EmptyState, Reveal, Skeleton } from '@/components/ui';
+import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 
 interface NotificationRow {
   id: string;
@@ -100,7 +84,6 @@ function matchesFilter(item: NotificationRow, filter: FilterKey): boolean {
 }
 
 export default function NotificationsScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const profileId = useAuthStore((state) => state.profile?.id);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
@@ -108,6 +91,15 @@ export default function NotificationsScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
   const [filter, setFilter] = useState<FilterKey>('all');
+
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, []);
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 12 }],
+  }));
 
   const loadNotifications = useCallback(async (showLoader = false) => {
     if (!profileId) return;
@@ -219,118 +211,138 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable style={styles.backButton} onPress={() => router.back()} accessibilityLabel="رجوع">
-          <ChevronLeft size={21} color={colors.text} />
-        </Pressable>
-        <View style={styles.headerCopy}>
-          <Text style={styles.title}>الإشعارات</Text>
-          <Text style={styles.subtitle}>
-            {unreadCount > 0 ? `${unreadCount} إشعار غير مقروء` : 'كل شيء مقروء'}
-          </Text>
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, entranceStyle]}>
+        <View style={styles.header}>
+          <Button
+            label="رجوع"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+            accessibilityLabel="رجوع"
+            icon={<ChevronLeft size={20} color={colors.text} />}
+          />
+          <View style={styles.headerCopy}>
+            <AppText variant="h1" align="right">الإشعارات</AppText>
+            <AppText variant="caption" color={colors.textSecondary} align="right">
+              {unreadCount > 0 ? `${unreadCount} إشعار غير مقروء` : 'كل شيء مقروء'}
+            </AppText>
+          </View>
+          <Pressable
+            style={[styles.markAllButton, markingAll && styles.disabled]}
+            onPress={() => void markAllRead()}
+            disabled={markingAll || unreadCount === 0}
+            accessibilityRole="button"
+            accessibilityLabel="تعليم الكل كمقروء"
+          >
+            {markingAll ? <ActivityIndicator size="small" color={colors.primary} /> : <CheckCheck size={19} color={colors.primary} />}
+          </Pressable>
         </View>
-        <Pressable
-          style={[styles.markAllButton, markingAll && styles.disabled]}
-          onPress={() => void markAllRead()}
-          disabled={markingAll || unreadCount === 0}
-          accessibilityRole="button"
-          accessibilityLabel="تعليم الكل كمقروء"
-        >
-          {markingAll ? <ActivityIndicator size="small" color={colors.primary} /> : <CheckCheck size={19} color={colors.primary} />}
-        </Pressable>
-      </View>
 
-      <View style={styles.filterWrap}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          {filters.map((item) => {
-            const active = filter === item.key;
-            return (
-              <Pressable
-                key={item.key}
-                style={[styles.filterChip, active && styles.filterChipActive]}
-                onPress={() => setFilter(item.key)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-              >
-                <Text style={[styles.filterText, active && styles.filterTextActive]}>{item.label}</Text>
-                {item.key === 'unread' && unreadCount > 0 ? (
-                  <View style={styles.filterBadge}><Text style={styles.filterBadgeText}>{unreadCount}</Text></View>
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {loadError ? (
-        <Pressable style={styles.errorCard} onPress={() => void loadNotifications(true)}>
-          <Text style={styles.errorText}>{loadError}</Text>
-          <Text style={styles.retryText}>اضغط لإعادة المحاولة</Text>
-        </Pressable>
-      ) : null}
-
-      {loading && notifications.length === 0 ? (
-        <View style={styles.state}><ActivityIndicator size="large" color={colors.primary} /></View>
-      ) : sections.length === 0 ? (
-        <View style={styles.state}>
-          <View style={styles.emptyIcon}><Bell size={26} color={colors.primary} /></View>
-          <Text style={styles.emptyTitle}>
-            {filter === 'all' ? 'لا توجد إشعارات بعد' : 'لا توجد إشعارات في هذا القسم'}
-          </Text>
-          <Text style={styles.emptyCopy}>
-            سنُظهر هنا أسماء المرسلين وتفاصيل الرسائل والهدايا وتحديثات المعاملات.
-          </Text>
-        </View>
-      ) : (
-        <SectionList
-          sections={sections.map((section) => ({ ...section, title: section.title }))}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          stickySectionHeadersEnabled={false}
-          onRefresh={() => void loadNotifications(true)}
-          refreshing={loading}
-          renderSectionHeader={({ section }) => (
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionLine} />
-              <Text style={styles.sectionLabel}>{formatDayLabel(section.data[0]?.created_at ?? new Date().toISOString())}</Text>
-              <View style={styles.sectionLine} />
-            </View>
-          )}
-          renderItem={({ item }) => (
-            <Pressable
-              style={[styles.notification, !item.read_at && styles.unread]}
-              onPress={() => void openNotification(item)}
-              accessibilityRole="button"
-            >
-              <View style={[styles.notificationIcon, { backgroundColor: `${eventColors[item.event_type] ?? colors.primary}22` }]}>
-                {item.actor_avatar ? (
-                  <Image source={{ uri: item.actor_avatar }} style={styles.actorAvatar} />
-                ) : (
-                  <EventIcon type={item.event_type} />
-                )}
-              </View>
-              <View style={styles.notificationCopy}>
-                <View style={styles.notificationTitleRow}>
-                  <Text style={styles.notificationTitle} numberOfLines={1}>{item.title}</Text>
-                  {!item.read_at && <View style={styles.unreadDot} />}
-                </View>
-                <Text style={styles.notificationBody} numberOfLines={2}>{item.body}</Text>
-                <View style={styles.metaRow}>
-                  {item.actor_name ? (
-                    <Text style={styles.actorName} numberOfLines={1}>{item.actor_name}</Text>
+        <View style={styles.filterWrap}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+            {filters.map((item) => {
+              const active = filter === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  style={[styles.filterChip, active && styles.filterChipActive]}
+                  onPress={() => setFilter(item.key)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                >
+                  <AppText variant="label" color={active ? colors.text : colors.textSecondary}>{item.label}</AppText>
+                  {item.key === 'unread' && unreadCount > 0 ? (
+                    <View style={styles.filterBadge}><AppText variant="micro" color={colors.text}>{unreadCount}</AppText></View>
                   ) : null}
-                  <Text style={styles.timestamp}>
-                    {new Date(item.created_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}
-                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {loadError ? (
+          <Card padded style={styles.errorCard} onPress={() => void loadNotifications(true)}>
+            <AppText variant="body" color={colors.danger} align="right">{loadError}</AppText>
+            <AppText variant="caption" color={colors.textSecondary} align="right">اضغط لإعادة المحاولة</AppText>
+          </Card>
+        ) : null}
+
+        {loading && notifications.length === 0 ? (
+          <View style={styles.skeletonList}>
+            {[...Array(5)].map((_, i) => (
+              <Card key={i} padded style={styles.skeletonCard}>
+                <View style={styles.skeletonRow}>
+                  <Skeleton width={44} height={44} borderRadius={radius.md} />
+                  <View style={styles.skeletonLines}>
+                    <Skeleton width="60%" height={14} borderRadius={radius.xs} />
+                    <Skeleton width="90%" height={10} borderRadius={radius.xs} />
+                    <Skeleton width="40%" height={8} borderRadius={radius.xs} />
+                  </View>
                 </View>
+              </Card>
+            ))}
+          </View>
+        ) : sections.length === 0 ? (
+          <View style={styles.state}>
+            <EmptyState
+              icon={<Bell size={28} color={colors.primary} />}
+              title={filter === 'all' ? 'لا توجد إشعارات بعد' : 'لا توجد إشعارات في هذا القسم'}
+              caption="سنُظهر هنا أسماء المرسلين وتفاصيل الرسائل والهدايا وتحديثات المعاملات."
+            />
+          </View>
+        ) : (
+          <SectionList
+            sections={sections.map((section) => ({ ...section, title: section.title }))}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={styles.list}
+            stickySectionHeadersEnabled={false}
+            onRefresh={() => void loadNotifications(true)}
+            refreshing={loading}
+            renderSectionHeader={({ section }) => (
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionLine} />
+                <AppText variant="micro" color={colors.textSecondary}>{formatDayLabel(section.data[0]?.created_at ?? new Date().toISOString())}</AppText>
+                <View style={styles.sectionLine} />
               </View>
-              <ChevronLeft size={16} color={colors.textSecondary} />
-            </Pressable>
-          )}
-        />
-      )}
-    </View>
+            )}
+            renderItem={({ item, index }) => (
+              <Reveal index={Math.min(index, 6)}>
+                <Pressable
+                  style={[styles.notification, !item.read_at && styles.unread]}
+                  onPress={() => void openNotification(item)}
+                  accessibilityRole="button"
+                >
+                  <View style={[styles.notificationIcon, { backgroundColor: `${eventColors[item.event_type] ?? colors.primary}22` }]}>
+                    {item.actor_avatar ? (
+                      <Image source={{ uri: item.actor_avatar }} style={styles.actorAvatar} />
+                    ) : (
+                      <EventIcon type={item.event_type} />
+                    )}
+                  </View>
+                  <View style={styles.notificationCopy}>
+                    <View style={styles.notificationTitleRow}>
+                      <AppText variant="label" color={colors.text} numberOfLines={1} style={styles.notificationTitle}>{item.title}</AppText>
+                      {!item.read_at && <View style={styles.unreadDot} />}
+                    </View>
+                    <AppText variant="caption" color={colors.textSecondary} numberOfLines={2} align="right">{item.body}</AppText>
+                    <View style={styles.metaRow}>
+                      {item.actor_name ? (
+                        <AppText variant="micro" color={colors.gold} numberOfLines={1} style={styles.actorName}>{item.actor_name}</AppText>
+                      ) : null}
+                      <AppText variant="micro" color={colors.textSecondary}>
+                        {new Date(item.created_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}
+                      </AppText>
+                    </View>
+                  </View>
+                  <ChevronLeft size={16} color={colors.textSecondary} />
+                </Pressable>
+              </Reveal>
+            )}
+          />
+        )}
+      </Animated.View>
+    </Screen>
   );
 }
 
@@ -356,43 +368,72 @@ function resolveNotificationRoute(route: string | null): '/(tabs)/friends' | '/(
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 58, paddingBottom: 12, gap: 12 },
-  backButton: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.md },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: space.sm },
   headerCopy: { flex: 1 },
-  title: { color: colors.text, fontSize: 20, fontFamily: fonts.black, textAlign: 'right' },
-  subtitle: { color: colors.textSecondary, fontSize: 11, fontFamily: fonts.regular, marginTop: 3, textAlign: 'right' },
-  markAllButton: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  markAllButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   disabled: { opacity: 0.4 },
-  filterWrap: { paddingBottom: 10 },
-  filterRow: { paddingHorizontal: 14, gap: 7 },
-  filterChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 13, minHeight: 35, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  filterWrap: { paddingBottom: space.sm },
+  filterRow: { gap: space.xs, paddingVertical: space.xs },
+  filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    minHeight: 36,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   filterChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
-  filterText: { color: colors.textSecondary, fontSize: 11, fontFamily: fonts.bold },
-  filterTextActive: { color: colors.text },
-  filterBadge: { minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
-  filterBadgeText: { color: colors.text, fontSize: 9, fontFamily: fonts.black },
-  list: { paddingHorizontal: 14, paddingBottom: 34 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, marginBottom: 9, paddingHorizontal: 4 },
-  sectionLine: { flex: 1, height: 1, backgroundColor: colors.border },
-  sectionLabel: { color: colors.textSecondary, fontSize: 10, fontFamily: fonts.bold },
-  notification: { minHeight: 82, flexDirection: 'row', alignItems: 'center', gap: 11, padding: 13, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, marginBottom: 8 },
+  filterBadge: {
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+  },
+  list: { paddingBottom: space.xxxl },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md, marginBottom: space.sm, paddingHorizontal: space.xs },
+  sectionLine: { flex: 1, height: 1, backgroundColor: colors.borderSoft },
+  notification: {
+    minHeight: 82,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: space.sm,
+  },
   unread: { borderColor: colors.primaryGlow, backgroundColor: colors.surfaceElevated },
   notificationIcon: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   actorAvatar: { width: '100%', height: '100%' },
-  notificationCopy: { flex: 1, alignItems: 'flex-end' },
-  notificationTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
-  notificationTitle: { color: colors.text, fontSize: 13, fontFamily: fonts.bold, textAlign: 'right', flexShrink: 1 },
+  notificationCopy: { flex: 1, alignItems: 'flex-end', gap: 2 },
+  notificationTitleRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '100%' },
+  notificationTitle: { flexShrink: 1, textAlign: 'right' },
   unreadDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.primary },
-  notificationBody: { color: colors.textSecondary, fontSize: 11, lineHeight: 17, fontFamily: fonts.regular, marginTop: 4, textAlign: 'right' },
-  metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6, marginTop: 5 },
-  actorName: { color: colors.gold, fontSize: 9, fontFamily: fonts.bold, maxWidth: 120 },
-  timestamp: { color: colors.textSecondary, fontSize: 9, fontFamily: fonts.regular },
-  state: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
-  emptyIcon: { width: 58, height: 58, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft, marginBottom: 13 },
-  emptyTitle: { color: colors.text, fontSize: 16, fontFamily: fonts.black },
-  emptyCopy: { color: colors.textSecondary, fontSize: 12, lineHeight: 19, fontFamily: fonts.regular, textAlign: 'center', marginTop: 7, maxWidth: 280 },
-  errorCard: { marginHorizontal: 16, padding: 12, borderRadius: radius.sm, backgroundColor: colors.dangerSoft, borderWidth: 1, borderColor: colors.danger },
-  errorText: { color: colors.danger, fontSize: 11, fontFamily: fonts.regular, textAlign: 'right' },
-  retryText: { color: colors.text, fontSize: 11, fontFamily: fonts.semibold, marginTop: 5, textAlign: 'right' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.xs, marginTop: 2 },
+  actorName: { maxWidth: 120 },
+  state: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  errorCard: { marginBottom: space.sm },
+  skeletonList: { gap: space.sm, paddingTop: space.sm },
+  skeletonCard: { marginBottom: 0 },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  skeletonLines: { flex: 1, gap: space.xs },
 });

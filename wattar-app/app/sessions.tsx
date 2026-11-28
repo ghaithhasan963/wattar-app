@@ -1,20 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, LogOut, ShieldCheck, Smartphone } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, radius, space, motion, gradients } from '@/lib/theme';
 import { deviceIdentity } from '@/lib/device';
 import {
   formatLastUsed,
@@ -24,15 +14,28 @@ import {
   toSessionDevices,
   type SessionDevice,
 } from '@/lib/sessions';
+import { Screen } from '@/components/ui/Screen';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { AppText, EmptyState, Reveal, Skeleton } from '@/components/ui';
+import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 
 export default function SessionsScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { signOut } = useAuthStore();
   const [sessions, setSessions] = useState<SessionDevice[]>([]);
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [revoking, setRevoking] = useState(false);
+
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, []);
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 12 }],
+  }));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -102,103 +105,155 @@ export default function SessionsScreen() {
   };
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} />}
-    >
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
-          <ChevronLeft size={22} color={colors.textSecondary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>الأجهزة والجلسات</Text>
-      </View>
-
-      <View style={styles.noteCard}>
-        <ShieldCheck size={20} color={colors.primary} />
-        <Text style={styles.noteText}>
-          هذه الأجهزة سجّلت الدخول إلى حسابك. إنهاء جميع الجلسات الأخرى يخرجها فعليًا،
-          بينما إنهاء جهاز واحد يُبعده عن هذه القائمة فقط.
-        </Text>
-      </View>
-
-      {loading && sessions.length === 0 ? (
-        <ActivityIndicator size="large" color={colors.primary} style={styles.loader} />
-      ) : sessions.length === 0 ? (
-        <Text style={styles.empty}>لا توجد جلسات مسجّلة بعد.</Text>
-      ) : (
-        <View style={styles.group}>
-          {sessions.map((session, index) => {
-            const current = isThisDevice(session, deviceId);
-            return (
-              <View
-                key={session.id}
-                style={[styles.row, index < sessions.length - 1 && styles.rowBorder]}
-              >
-                <View style={styles.rowIcon}>
-                  <Smartphone size={18} color={colors.primary} />
-                </View>
-                <View style={styles.rowCopy}>
-                  <View style={styles.nameLine}>
-                    <Text style={styles.rowLabel}>{getPlatformLabel(session)}</Text>
-                    {current && <View style={styles.badge}><Text style={styles.badgeText}>هذا الجهاز</Text></View>}
-                  </View>
-                  <Text style={styles.rowDescription}>{getDeviceSubtitle(session)}</Text>
-                  <Text style={styles.rowMeta}>
-                    {session.is_active ? 'نشطة' : 'منتهية'} · آخر استخدام {formatLastUsed(session.last_used_at)}
-                  </Text>
-                </View>
-              </View>
-            );
-          })}
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, entranceStyle]}>
+        <View style={styles.header}>
+          <Button
+            label="رجوع"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+            accessibilityLabel="رجوع"
+            icon={<ChevronLeft size={20} color={colors.text} />}
+          />
+          <AppText variant="h1" style={styles.title}>الأجهزة والجلسات</AppText>
+          <View style={{ width: 44 }} />
         </View>
-      )}
 
-      <TouchableOpacity
-        style={[styles.secondaryButton, revoking && styles.disabledButton]}
-        onPress={revokeOthers}
-        disabled={revoking || loading}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: revoking || loading }}
-      >
-        <LogOut size={18} color={colors.text} />
-        <Text style={styles.secondaryText}>
-          {revoking ? 'جارٍ إنهاء الجلسات...' : 'إنهاء جميع الجلسات الأخرى'}
-        </Text>
-      </TouchableOpacity>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={colors.primary} />}
+        >
+          <Reveal index={0}>
+            <Card padded style={styles.noteCard}>
+              <View style={styles.noteRow}>
+                <ShieldCheck size={20} color={colors.primary} />
+                <AppText variant="caption" color={colors.textSecondary} style={styles.noteText}>
+                  هذه الأجهزة سجّلت الدخول إلى حسابك. إنهاء جميع الجلسات الأخرى يخرجها فعليًا، بينما إنهاء جهاز واحد يُبعده عن هذه القائمة فقط.
+                </AppText>
+              </View>
+            </Card>
+          </Reveal>
 
-      <TouchableOpacity style={styles.signOutButton} onPress={signOutThisDevice} accessibilityRole="button">
-        <LogOut size={18} color={colors.danger} />
-        <Text style={styles.signOutText}>تسجيل الخروج من هذا الجهاز</Text>
-      </TouchableOpacity>
-    </ScrollView>
+          {loading && sessions.length === 0 ? (
+            <Reveal index={1}>
+              <View style={styles.skeletonList}>
+                {[...Array(3)].map((_, i) => (
+                  <Card key={i} padded style={styles.skeletonCard}>
+                    <View style={styles.skeletonRow}>
+                      <Skeleton width={34} height={34} borderRadius={11} />
+                      <View style={styles.skeletonLines}>
+                        <Skeleton width="50%" height={14} borderRadius={radius.xs} />
+                        <Skeleton width="70%" height={10} borderRadius={radius.xs} />
+                        <Skeleton width="40%" height={10} borderRadius={radius.xs} />
+                      </View>
+                    </View>
+                  </Card>
+                ))}
+              </View>
+            </Reveal>
+          ) : sessions.length === 0 ? (
+            <Reveal index={1}>
+              <Card padded style={styles.emptyCard}>
+                <EmptyState
+                  icon={<Smartphone size={24} color={colors.textSecondary} />}
+                  title="لا توجد جلسات مسجّلة بعد"
+                  caption="عند تسجيل الدخول من أجهزة أخرى، ستظهر هنا."
+                />
+              </Card>
+            </Reveal>
+          ) : (
+            <Reveal index={1}>
+              <Card padded={false} style={styles.group}>
+                {sessions.map((session, index) => {
+                  const current = isThisDevice(session, deviceId);
+                  return (
+                    <View
+                      key={session.id}
+                      style={[styles.row, index < sessions.length - 1 && styles.rowBorder]}
+                    >
+                      <View style={styles.rowIcon}>
+                        <Smartphone size={18} color={colors.primary} />
+                      </View>
+                      <View style={styles.rowCopy}>
+                        <View style={styles.nameLine}>
+                          <AppText variant="label" color={colors.text}>{getPlatformLabel(session)}</AppText>
+                          {current ? (
+                            <View style={styles.badge}>
+                              <AppText variant="micro" color={colors.primary}>هذا الجهاز</AppText>
+                            </View>
+                          ) : null}
+                        </View>
+                        <AppText variant="caption" color={colors.textSecondary}>{getDeviceSubtitle(session)}</AppText>
+                        <AppText variant="micro" color={colors.textSecondary}>
+                          {session.is_active ? 'نشطة' : 'منتهية'} · آخر استخدام {formatLastUsed(session.last_used_at)}
+                        </AppText>
+                      </View>
+                    </View>
+                  );
+                })}
+              </Card>
+            </Reveal>
+          )}
+
+          <Reveal index={2}>
+            <Button
+              label={revoking ? 'جارٍ إنهاء الجلسات...' : 'إنهاء جميع الجلسات الأخرى'}
+              onPress={revokeOthers}
+              disabled={revoking || loading}
+              loading={revoking}
+              variant="ghost"
+              size="lg"
+              fullWidth
+              icon={<LogOut size={18} color={colors.text} />}
+              style={styles.secondaryButton}
+            />
+
+            <Button
+              label="تسجيل الخروج من هذا الجهاز"
+              onPress={signOutThisDevice}
+              variant="danger"
+              size="lg"
+              fullWidth
+              icon={<LogOut size={18} color={colors.text} />}
+              style={styles.signOutButton}
+            />
+          </Reveal>
+        </ScrollView>
+      </Animated.View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: 20, paddingTop: 58, paddingBottom: 36 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
-  backButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  title: { color: colors.text, fontSize: 24, fontFamily: fonts.semibold },
-  noteCard: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 14, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, marginBottom: 18 },
-  noteText: { flex: 1, color: colors.textSecondary, fontSize: 12, lineHeight: 19 },
-  loader: { marginTop: 40 },
-  empty: { color: colors.textSecondary, textAlign: 'center', marginTop: 40, fontSize: 13 },
-  group: { overflow: 'hidden', borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  row: { minHeight: 74, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
-  rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  rowIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
-  rowCopy: { flex: 1, gap: 3 },
-  nameLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  rowLabel: { color: colors.text, fontSize: 14, fontFamily: fonts.semibold },
-  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.primarySoft },
-  badgeText: { color: colors.primary, fontSize: 10, fontFamily: fonts.semibold },
-  rowDescription: { color: colors.textSecondary, fontSize: 11 },
-  rowMeta: { color: colors.textSecondary, fontSize: 11 },
-  secondaryButton: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, marginTop: 22 },
-  secondaryText: { color: colors.text, fontSize: 14, fontFamily: fonts.semibold },
-  disabledButton: { opacity: 0.6 },
-  signOutButton: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: 16, backgroundColor: colors.dangerSoft, marginTop: 12 },
-  signOutText: { color: colors.danger, fontSize: 14, fontFamily: fonts.semibold },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
+  title: { flex: 1, textAlign: 'center' },
+  content: { paddingBottom: space.xxxl },
+  noteCard: { marginBottom: space.md },
+  noteRow: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  noteText: { flex: 1, lineHeight: 20, textAlign: 'right' },
+  skeletonList: { gap: space.sm },
+  skeletonCard: { marginBottom: 0 },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  skeletonLines: { flex: 1, gap: space.xs },
+  emptyCard: { marginTop: space.md },
+  group: { marginBottom: space.md, overflow: 'hidden' },
+  row: { minHeight: 74, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, paddingVertical: space.md, gap: space.sm },
+  rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
+  rowIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
+  },
+  rowCopy: { flex: 1, gap: 2, alignItems: 'flex-end' },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  badge: { paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
+  secondaryButton: { marginTop: space.sm },
+  signOutButton: { marginTop: space.sm },
 });

@@ -5,9 +5,7 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,7 +13,10 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronLeft, RefreshCw, Send } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, radius, space, shadow } from '@/lib/theme';
+import { Button } from '@/components/ui/Button';
+import { AppText, EmptyState } from '@/components/ui';
+import { Card } from '@/components/ui/Card';
 
 interface TicketMessage {
   message_id: string;
@@ -57,32 +58,37 @@ export default function SupportTicketScreen() {
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
 
-  const loadTicket = useCallback(async (showLoader = true) => {
-    if (!id) return;
-    if (showLoader) setLoading(true);
-    setError(null);
-    try {
-      const [ticketsResult, messagesResult] = await Promise.all([
-        supabase.rpc('list_my_support_tickets', { p_limit: 50, p_offset: 0 }),
-        supabase.rpc('list_support_ticket_messages', { p_ticket_id: id }),
-      ]);
-      if (ticketsResult.error) throw ticketsResult.error;
-      if (messagesResult.error) throw messagesResult.error;
-      const found = ((ticketsResult.data ?? []) as TicketDetails[])
-        .find((item) => item.ticket_id === id) ?? null;
-      if (!found) throw new Error('طلب الدعم غير موجود أو لم يعد متاحًا لحسابك.');
-      setTicket(found);
-      setMessages((messagesResult.data ?? []) as TicketMessage[]);
-    } catch (loadError: unknown) {
-      setError(loadError instanceof Error ? loadError.message : 'تعذر تحميل المحادثة.');
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
+  const loadTicket = useCallback(
+    async (showLoader = true) => {
+      if (!id) return;
+      if (showLoader) setLoading(true);
+      setError(null);
+      try {
+        const [ticketsResult, messagesResult] = await Promise.all([
+          supabase.rpc('list_my_support_tickets', { p_limit: 50, p_offset: 0 }),
+          supabase.rpc('list_support_ticket_messages', { p_ticket_id: id }),
+        ]);
+        if (ticketsResult.error) throw ticketsResult.error;
+        if (messagesResult.error) throw messagesResult.error;
+        const found =
+          ((ticketsResult.data ?? []) as TicketDetails[]).find((item) => item.ticket_id === id) ?? null;
+        if (!found) throw new Error('طلب الدعم غير موجود أو لم يعد متاحًا لحسابك.');
+        setTicket(found);
+        setMessages((messagesResult.data ?? []) as TicketMessage[]);
+      } catch (loadError: unknown) {
+        setError(loadError instanceof Error ? loadError.message : 'تعذر تحميل المحادثة.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [id],
+  );
 
-  useFocusEffect(useCallback(() => {
-    void loadTicket();
-  }, [loadTicket]));
+  useFocusEffect(
+    useCallback(() => {
+      void loadTicket();
+    }, [loadTicket]),
+  );
 
   const sendMessage = async () => {
     const body = draft.trim();
@@ -110,62 +116,90 @@ export default function SupportTicketScreen() {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 84 : 0}
     >
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
-          <ChevronLeft size={22} color={colors.text} />
-        </TouchableOpacity>
+        <Button
+          label="رجوع"
+          variant="ghost"
+          size="sm"
+          onPress={() => router.back()}
+          accessibilityLabel="رجوع"
+          icon={<ChevronLeft size={20} color={colors.text} />}
+        />
         <View style={styles.headerCopy}>
-          <Text style={styles.eyebrow}>طلب دعم خاص</Text>
-          <Text style={styles.title} numberOfLines={1}>{ticket?.subject ?? 'المحادثة'}</Text>
+          <AppText variant="micro" color={colors.teal} align="right">طلب دعم خاص</AppText>
+          <AppText variant="title" color={colors.text} align="right" numberOfLines={1}>
+            {ticket?.subject ?? 'المحادثة'}
+          </AppText>
         </View>
-        <TouchableOpacity
-          style={styles.refreshButton}
-          onPress={() => {
-            void loadTicket(false);
-          }}
-          accessibilityRole="button"
+        <Button
+          label="تحديث"
+          variant="ghost"
+          size="sm"
+          onPress={() => void loadTicket(false)}
           accessibilityLabel="تحديث المحادثة"
-        >
-          <RefreshCw size={17} color={colors.teal} />
-        </TouchableOpacity>
+          icon={<RefreshCw size={17} color={colors.teal} />}
+        />
       </View>
 
-      {ticket && (
+      {ticket ? (
         <View style={styles.ticketStatus}>
           <View style={styles.statusDot} />
-          <Text style={styles.statusText}>{statusLabel(ticket.status)}</Text>
+          <AppText variant="micro" color={colors.textSecondary}>{statusLabel(ticket.status)}</AppText>
         </View>
-      )}
+      ) : null}
 
       {loading ? (
-        <View style={styles.loading}><ActivityIndicator color={colors.primary} size="large" /></View>
+        <View style={styles.loading}>
+          <ActivityIndicator color={colors.primary} size="large" />
+        </View>
       ) : (
         <ScrollView
           ref={scrollRef}
           contentContainerStyle={styles.messageList}
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+          keyboardShouldPersistTaps="handled"
         >
-          {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
+          {error ? (
+            <Card padded style={styles.errorCard}>
+              <AppText variant="caption" color={colors.danger} align="right">{error}</AppText>
+            </Card>
+          ) : null}
+
           {messages.map((item) => {
             const ownMessage = item.sender_id === user?.id;
             return (
               <View key={item.message_id} style={[styles.messageRow, ownMessage && styles.ownMessageRow]}>
                 <View style={[styles.bubble, ownMessage ? styles.ownBubble : styles.staffBubble]}>
-                  <Text style={[styles.senderName, ownMessage && styles.ownSenderName]}>
+                  <AppText variant="micro" color={ownMessage ? colors.primaryLight : colors.teal} align="right" style={styles.senderName}>
                     {ownMessage ? 'أنت' : item.sender_name || 'فريق الدعم'}
-                  </Text>
-                  <Text style={styles.messageText}>{item.body}</Text>
-                  <Text style={[styles.time, ownMessage && styles.ownTime]}>
-                    {new Date(item.created_at).toLocaleString('ar', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}
-                  </Text>
+                  </AppText>
+                  <AppText variant="body" color={colors.text} align="right" style={styles.messageText}>
+                    {item.body}
+                  </AppText>
+                  <AppText variant="micro" color={colors.textSecondary} align={ownMessage ? 'right' : 'left'} style={styles.time}>
+                    {new Date(item.created_at).toLocaleString('ar', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      day: 'numeric',
+                      month: 'short',
+                    })}
+                  </AppText>
                 </View>
               </View>
             );
           })}
-          {messages.length === 0 && <Text style={styles.empty}>لا توجد رسائل في هذا الطلب.</Text>}
+
+          {messages.length === 0 ? (
+            <Card padded style={styles.emptyCard}>
+              <EmptyState
+                title="لا توجد رسائل"
+                caption="لا توجد رسائل في هذا الطلب بعد."
+              />
+            </Card>
+          ) : null}
         </ScrollView>
       )}
 
-      <View style={styles.composer}>
+      <View style={[styles.composer, { paddingBottom: Math.max(insets.bottom, 10) }]}>
         <TextInput
           style={styles.input}
           value={draft}
@@ -177,49 +211,79 @@ export default function SupportTicketScreen() {
           editable={!sending}
           accessibilityLabel="رسالة للدعم"
         />
-        <TouchableOpacity
-          style={[styles.sendButton, (!draft.trim() || sending) && styles.disabled]}
+        <Button
+          label="إرسال"
+          variant="primary"
+          size="sm"
           onPress={() => void sendMessage()}
           disabled={!draft.trim() || sending}
-          accessibilityRole="button"
+          loading={sending}
           accessibilityLabel="إرسال الرد"
-        >
-          {sending ? <ActivityIndicator size="small" color={colors.text} /> : <Send size={18} color={colors.text} />}
-        </TouchableOpacity>
+          icon={!sending ? <Send size={18} color={colors.text} /> : undefined}
+        />
       </View>
-      <Text style={styles.privacyNote}>لا تشارك كلمات المرور أو رموز التحقق ضمن المحادثة.</Text>
+      <AppText variant="micro" color={colors.textSecondary} align="center" style={[styles.privacyNote, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+        لا تشارك كلمات المرور أو رموز التحقق ضمن المحادثة.
+      </AppText>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 16, paddingTop: 58, paddingBottom: 14 },
-  backButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  headerCopy: { flex: 1, minWidth: 0 },
-  eyebrow: { color: colors.teal, fontSize: 9, fontFamily: fonts.black },
-  title: { color: colors.text, fontSize: 16, fontFamily: fonts.black, marginTop: 3 },
-  refreshButton: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tealSoft },
-  ticketStatus: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, alignSelf: 'center', paddingHorizontal: 11, paddingVertical: 6, borderRadius: 11, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.md },
+  headerCopy: { flex: 1, minWidth: 0, gap: 2 },
+  ticketStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs,
+    alignSelf: 'center',
+    paddingHorizontal: space.md,
+    paddingVertical: 6,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: space.sm,
+  },
   statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.teal },
-  statusText: { color: colors.textSecondary, fontSize: 10, fontFamily: fonts.semibold },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  messageList: { flexGrow: 1, padding: 16, paddingBottom: 24, gap: 11 },
+  messageList: { flexGrow: 1, padding: space.lg, paddingBottom: space.xl, gap: space.sm },
+  errorCard: { marginBottom: space.sm },
   messageRow: { flexDirection: 'row', justifyContent: 'flex-start' },
   ownMessageRow: { justifyContent: 'flex-end' },
-  bubble: { maxWidth: '84%', padding: 12, borderRadius: 16, borderWidth: 1 },
-  ownBubble: { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderBottomRightRadius: 5 },
-  staffBubble: { backgroundColor: colors.surface, borderColor: colors.border, borderBottomLeftRadius: 5 },
-  senderName: { color: colors.teal, fontSize: 9, fontFamily: fonts.black, textAlign: 'right', marginBottom: 5 },
-  ownSenderName: { color: colors.primaryLight },
-  messageText: { color: colors.text, fontSize: 12, lineHeight: 19, textAlign: 'right' },
-  time: { color: colors.textSecondary, fontSize: 9, textAlign: 'left', marginTop: 7 },
-  ownTime: { textAlign: 'right' },
-  empty: { color: colors.textSecondary, textAlign: 'center', marginTop: 24, fontSize: 12 },
-  error: { color: colors.danger, fontSize: 11, textAlign: 'right', marginBottom: 10 },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 9, paddingHorizontal: 14, paddingTop: 11, borderTopWidth: 1, borderTopColor: colors.border },
-  input: { flex: 1, minHeight: 46, maxHeight: 120, paddingHorizontal: 13, paddingVertical: 11, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, color: colors.text, fontSize: 12, textAlign: 'right' },
-  sendButton: { width: 45, height: 45, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
-  disabled: { opacity: 0.45 },
-  privacyNote: { color: colors.textSecondary, fontSize: 9, textAlign: 'center', paddingTop: 7, paddingBottom: 12 },
+  bubble: { maxWidth: '84%', padding: space.md, borderRadius: radius.lg, borderWidth: 1, ...shadow.card },
+  ownBubble: { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderBottomRightRadius: 6 },
+  staffBubble: { backgroundColor: colors.surface, borderColor: colors.border, borderBottomLeftRadius: 6 },
+  senderName: { marginBottom: space.xs },
+  messageText: { lineHeight: 22 },
+  time: { marginTop: space.sm },
+  emptyCard: { marginTop: space.md },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+    backgroundColor: colors.bar,
+  },
+  input: {
+    flex: 1,
+    minHeight: 46,
+    maxHeight: 120,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    color: colors.text,
+    fontSize: 13,
+    fontFamily: fonts.medium,
+    textAlign: 'right',
+  },
+  privacyNote: { paddingTop: space.xs, paddingHorizontal: space.lg, backgroundColor: colors.bar },
 });

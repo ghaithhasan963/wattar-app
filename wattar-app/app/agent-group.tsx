@@ -6,16 +6,19 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
-  TouchableOpacity,
   View,
+  Pressable,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ArrowRight, Check, Clock3, Flag, Send, Shield, Users } from 'lucide-react-native';
+import { ArrowLeft, Check, Clock3, Flag, Send, Shield, Users } from 'lucide-react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { supabase } from '@/lib/supabase';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { AppText, EmptyState, Reveal } from '@/components/ui';
 
 interface AgentGroup {
   group_id: string;
@@ -47,21 +50,7 @@ interface GroupMember {
   muted_until: string | null;
 }
 
-const palette = {
-  background: colors.background,
-  surface: colors.surface,
-  elevated: colors.surfaceElevated,
-  border: colors.border,
-  text: colors.text,
-  muted: colors.textSecondary,
-  primary: colors.primary,
-  gold: colors.gold,
-  success: colors.success,
-  danger: colors.danger,
-} as const;
-
 export default function AgentGroupScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [groups, setGroups] = useState<AgentGroup[]>([]);
   const [availableGroups, setAvailableGroups] = useState<AgentGroup[]>([]);
@@ -72,6 +61,15 @@ export default function AgentGroupScreen() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, [entrance]);
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 12 }],
+  }));
 
   const selectedGroup = groups.find((group) => group.group_id === selectedGroupId)
     ?? groups.find((group) => group.membership_status === 'active' || group.is_agent)
@@ -234,216 +232,250 @@ export default function AgentGroupScreen() {
   );
 
   return (
-    <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityRole="button">
-          <ArrowRight size={20} color={palette.text} />
-        </TouchableOpacity>
-        <View style={styles.titleIcon}><Users size={20} color={palette.gold} /></View>
-        <View style={styles.headerCopy}>
-          <Text style={styles.title}>مجموعة الوكيل</Text>
-          <Text style={styles.subtitle}>مجموعة خاصة ومحادثة بإشراف الوكيل</Text>
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, entranceStyle]}>
+        <View style={styles.header}>
+          <Button
+            label="رجوع"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+            accessibilityLabel="رجوع"
+            icon={<ArrowLeft size={20} color={colors.text} />}
+          />
+          <View style={styles.headerCopy}>
+            <AppText variant="h1" align="right">مجموعة الوكيل</AppText>
+            <AppText variant="caption" color={colors.textSecondary} align="right">مجموعة خاصة ومحادثة بإشراف الوكيل</AppText>
+          </View>
+          <View style={styles.titleIcon}><Users size={20} color={colors.gold} /></View>
         </View>
-      </View>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => loadScreen()} tintColor={palette.gold} />}
-      >
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={() => loadScreen()} tintColor={colors.gold} />}
+        >
+          {error ? (
+            <Card padded style={styles.errorCard}>
+              <AppText variant="caption" color={colors.danger} align="right">{error}</AppText>
+            </Card>
+          ) : null}
 
-        {selectedGroup && hasActiveGroup ? (
-          <View style={styles.card}>
-            <View style={styles.groupHeading}>
-              <View style={styles.groupIcon}><Shield size={19} color={palette.gold} /></View>
-              <View style={styles.headerCopy}>
-                <Text style={styles.cardTitle}>{selectedGroup.group_name}</Text>
-                <Text style={styles.meta}>بإشراف {selectedGroup.agent_name}</Text>
-              </View>
-              <View style={styles.privateBadge}><Text style={styles.privateText}>خاصة</Text></View>
-            </View>
-
-            <View style={styles.messageList}>
-              {messages.length ? messages.map((message) => (
-                <View key={message.message_id} style={styles.messageRow}>
-                  {message.sender_avatar
-                    ? <Image source={{ uri: message.sender_avatar }} style={styles.avatar} />
-                    : <View style={[styles.avatar, styles.avatarFallback]}><Text style={styles.avatarLetter}>{message.sender_name.slice(0, 1)}</Text></View>}
-                  <View style={styles.messageBody}>
-                    <View style={styles.messageTop}>
-                      <Text style={styles.sender}>{message.sender_name}</Text>
-                      <Text style={styles.time}>{new Date(message.created_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}</Text>
-                    </View>
-                    <Text style={styles.messageText}>{message.body}</Text>
-                  </View>
-                  {!selectedGroup.is_agent ? (
-                    <TouchableOpacity onPress={() => reportMessage(message)} accessibilityLabel="الإبلاغ عن الرسالة">
-                      <Flag size={16} color={palette.muted} />
-                    </TouchableOpacity>
-                  ) : null}
-                </View>
-              )) : <Text style={styles.empty}>لا توجد رسائل بعد. ابدأ الحديث مع مجموعتك.</Text>}
-            </View>
-
-            <View style={styles.composer}>
-              <TextInput
-                style={styles.input}
-                value={draft}
-                onChangeText={setDraft}
-                placeholder="اكتب رسالة للمجموعة..."
-                placeholderTextColor={palette.muted}
-                maxLength={2000}
-                multiline
-              />
-              <TouchableOpacity
-                style={[styles.sendButton, (!draft.trim() || busy) && styles.disabled]}
-                onPress={sendMessage}
-                disabled={!draft.trim() || busy}
-                accessibilityRole="button"
-                accessibilityLabel="إرسال الرسالة"
-              >
-                {busy ? <ActivityIndicator size="small" color={colors.text} /> : <Send size={17} color={colors.text} />}
-              </TouchableOpacity>
-            </View>
-          </View>
-        ) : null}
-
-        {selectedGroup?.membership_status === 'pending' && !hasActiveGroup ? (
-          <View style={styles.statusCard}>
-            <Clock3 size={20} color={palette.gold} />
-            <View style={styles.headerCopy}>
-              <Text style={styles.cardTitle}>طلبك قيد المراجعة</Text>
-              <Text style={styles.meta}>ستظهر المجموعة بعد موافقة الوكيل أو الإدارة.</Text>
-            </View>
-          </View>
-        ) : null}
-
-        {!hasActiveGroup ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>اختر وكيلًا للانضمام</Text>
-            <Text style={styles.sectionHint}>المحفظة والشحن يتاحان بعد قبول طلبك من وكيل نشط.</Text>
-            {availableGroups.map((group) => {
-              const isPending = group.membership_status === 'pending' || myPendingAgentIds.has(group.agent_id);
-              const isActive = group.membership_status === 'active';
-              return (
-                <View key={group.group_id} style={styles.agentCard}>
-                  <View style={styles.groupIcon}><Users size={18} color={palette.primary} /></View>
+          {selectedGroup && hasActiveGroup ? (
+            <Reveal index={0}>
+              <Card padded style={styles.card}>
+                <View style={styles.groupHeading}>
+                  <View style={styles.groupIcon}><Shield size={19} color={colors.gold} /></View>
                   <View style={styles.headerCopy}>
-                    <Text style={styles.cardTitle}>{group.agent_name}</Text>
-                    <Text style={styles.meta}>{group.group_name} · مجموعة خاصة</Text>
+                    <AppText variant="label" color={colors.text} align="right">{selectedGroup.group_name}</AppText>
+                    <AppText variant="micro" color={colors.textSecondary} align="right">بإشراف {selectedGroup.agent_name}</AppText>
                   </View>
-                  {isActive ? (
-                    <Text style={styles.activeText}>عضو</Text>
-                  ) : (
-                    <TouchableOpacity
-                      style={[styles.requestButton, (isPending || busy) && styles.disabled]}
-                      onPress={() => requestMembership(group.agent_id)}
-                      disabled={isPending || busy}
-                    >
-                      <Text style={styles.requestText}>{isPending ? 'قيد المراجعة' : 'طلب انضمام'}</Text>
-                    </TouchableOpacity>
+                  <View style={styles.privateBadge}><AppText variant="micro" color={colors.gold}>خاصة</AppText></View>
+                </View>
+
+                <View style={styles.messageList}>
+                  {messages.length ? messages.map((message) => (
+                    <View key={message.message_id} style={styles.messageRow}>
+                      {message.sender_avatar
+                        ? <Image source={{ uri: message.sender_avatar }} style={styles.avatar} />
+                        : <View style={[styles.avatar, styles.avatarFallback]}><AppText variant="micro" color={colors.gold}>{message.sender_name.slice(0, 1)}</AppText></View>}
+                      <View style={styles.messageBody}>
+                        <View style={styles.messageTop}>
+                          <AppText variant="micro" color={colors.gold}>{message.sender_name}</AppText>
+                          <AppText variant="micro" color={colors.textSecondary}>{new Date(message.created_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}</AppText>
+                        </View>
+                        <AppText variant="caption" color={colors.text} align="right" style={styles.messageText}>{message.body}</AppText>
+                      </View>
+                      {!selectedGroup.is_agent ? (
+                        <Pressable onPress={() => reportMessage(message)} accessibilityLabel="الإبلاغ عن الرسالة" style={styles.flagBtn}>
+                          <Flag size={16} color={colors.textSecondary} />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  )) : (
+                    <EmptyState title="لا توجد رسائل بعد" caption="ابدأ الحديث مع مجموعتك." />
                   )}
                 </View>
-              );
-            })}
-            {!availableGroups.length && !loading ? (
-              <Text style={styles.empty}>لا يوجد وكلاء نشطون متاحون حاليًا.</Text>
-            ) : null}
-          </View>
-        ) : null}
 
-        {selectedGroup?.is_agent ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>إدارة الأعضاء والطلبات</Text>
-            {members.map((member) => (
-              <View key={member.membership_id} style={styles.memberRow}>
-                <View style={styles.headerCopy}>
-                  <Text style={styles.cardTitle}>{member.display_name || member.username}</Text>
-                  <Text style={styles.meta}>
-                    {member.membership_status === 'pending' ? 'طلب انضمام جديد' : `@${member.username}`}
-                  </Text>
+                <View style={styles.composer}>
+                  <TextInput
+                    style={styles.input}
+                    value={draft}
+                    onChangeText={setDraft}
+                    placeholder="اكتب رسالة للمجموعة..."
+                    placeholderTextColor={colors.textSecondary}
+                    maxLength={2000}
+                    multiline
+                  />
+                  <Button
+                    label="إرسال"
+                    variant="primary"
+                    size="sm"
+                    onPress={() => void sendMessage()}
+                    disabled={!draft.trim() || busy}
+                    loading={busy}
+                    accessibilityLabel="إرسال الرسالة"
+                    icon={!busy ? <Send size={16} color={colors.text} /> : undefined}
+                  />
                 </View>
-                {member.membership_status === 'pending' ? (
-                  <>
-                    <TouchableOpacity onPress={() => reviewMembership(member.membership_id, true)} disabled={busy} style={styles.iconAction}>
-                      <Check size={18} color={palette.success} />
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => reviewMembership(member.membership_id, false)} disabled={busy} style={styles.iconAction}>
-                      <Text style={styles.decline}>رفض</Text>
-                    </TouchableOpacity>
-                  </>
-                ) : (
-                  <>
-                    <TouchableOpacity
-                      onPress={() => moderateMember(member, member.muted_until ? 'unmute' : 'mute')}
-                      disabled={busy}
-                      style={styles.iconAction}
-                    >
-                      <Text style={styles.decline}>{member.muted_until ? 'إلغاء الكتم' : 'كتم 24س'}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => Alert.alert('إزالة العضو؟', 'سيحتاج إلى طلب جديد للانضمام مرة أخرى.', [
-                        { text: 'إلغاء', style: 'cancel' },
-                        { text: 'إزالة', style: 'destructive', onPress: () => { void moderateMember(member, 'remove'); } },
-                      ])}
-                      disabled={busy}
-                      style={styles.iconAction}
-                    >
-                      <Text style={styles.decline}>إزالة</Text>
-                    </TouchableOpacity>
-                  </>
-                )}
-              </View>
-            ))}
-            {!members.length ? <Text style={styles.empty}>لا توجد طلبات أو أعضاء لعرضهم.</Text> : null}
-          </View>
-        ) : null}
-      </ScrollView>
-    </View>
+              </Card>
+            </Reveal>
+          ) : null}
+
+          {selectedGroup?.membership_status === 'pending' && !hasActiveGroup ? (
+            <Reveal index={0}>
+              <Card padded style={styles.statusCard}>
+                <Clock3 size={22} color={colors.gold} />
+                <View style={styles.headerCopy}>
+                  <AppText variant="label" color={colors.text} align="right">طلبك قيد المراجعة</AppText>
+                  <AppText variant="caption" color={colors.textSecondary} align="right">ستظهر المجموعة بعد موافقة الوكيل أو الإدارة.</AppText>
+                </View>
+              </Card>
+            </Reveal>
+          ) : null}
+
+          {!hasActiveGroup ? (
+            <Reveal index={1}>
+              <Card padded style={styles.section}>
+                <AppText variant="h2" align="right">اختر وكيلًا للانضمام</AppText>
+                <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.sectionHint}>
+                  المحفظة والشحن يتاحان بعد قبول طلبك من وكيل نشط.
+                </AppText>
+                {availableGroups.map((group) => {
+                  const isPending = group.membership_status === 'pending' || myPendingAgentIds.has(group.agent_id);
+                  const isActive = group.membership_status === 'active';
+                  return (
+                    <View key={group.group_id} style={styles.agentCard}>
+                      <View style={styles.groupIcon}><Users size={18} color={colors.primary} /></View>
+                      <View style={styles.headerCopy}>
+                        <AppText variant="label" color={colors.text} align="right">{group.agent_name}</AppText>
+                        <AppText variant="micro" color={colors.textSecondary} align="right">{group.group_name} · مجموعة خاصة</AppText>
+                      </View>
+                      {isActive ? (
+                        <AppText variant="micro" color={colors.success}>عضو</AppText>
+                      ) : (
+                        <Button
+                          label={isPending ? 'قيد المراجعة' : 'طلب انضمام'}
+                          variant={isPending ? 'ghost' : 'primary'}
+                          size="sm"
+                          onPress={() => void requestMembership(group.agent_id)}
+                          disabled={isPending || busy}
+                        />
+                      )}
+                    </View>
+                  );
+                })}
+                {!availableGroups.length && !loading ? (
+                  <EmptyState title="لا يوجد وكلاء متاحون" caption="لا يوجد وكلاء نشطون متاحون حاليًا." />
+                ) : null}
+              </Card>
+            </Reveal>
+          ) : null}
+
+          {selectedGroup?.is_agent ? (
+            <Reveal index={2}>
+              <Card padded style={styles.section}>
+                <AppText variant="h2" align="right">إدارة الأعضاء والطلبات</AppText>
+                {members.map((member) => (
+                  <View key={member.membership_id} style={styles.memberRow}>
+                    <View style={styles.headerCopy}>
+                      <AppText variant="label" color={colors.text} align="right">{member.display_name || member.username}</AppText>
+                      <AppText variant="micro" color={colors.textSecondary} align="right">
+                        {member.membership_status === 'pending' ? 'طلب انضمام جديد' : `@${member.username}`}
+                      </AppText>
+                    </View>
+                    {member.membership_status === 'pending' ? (
+                      <View style={styles.memberActions}>
+                        <Pressable onPress={() => void reviewMembership(member.membership_id, true)} disabled={busy} style={styles.iconAction} accessibilityLabel="قبول">
+                          <Check size={18} color={colors.success} />
+                        </Pressable>
+                        <Pressable onPress={() => void reviewMembership(member.membership_id, false)} disabled={busy} style={styles.iconAction} accessibilityLabel="رفض">
+                          <AppText variant="micro" color={colors.danger}>رفض</AppText>
+                        </Pressable>
+                      </View>
+                    ) : (
+                      <View style={styles.memberActions}>
+                        <Pressable
+                          onPress={() => void moderateMember(member, member.muted_until ? 'unmute' : 'mute')}
+                          disabled={busy}
+                          style={styles.iconAction}
+                        >
+                          <AppText variant="micro" color={colors.danger}>{member.muted_until ? 'إلغاء الكتم' : 'كتم 24س'}</AppText>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => Alert.alert('إزالة العضو؟', 'سيحتاج إلى طلب جديد للانضمام مرة أخرى.', [
+                            { text: 'إلغاء', style: 'cancel' },
+                            { text: 'إزالة', style: 'destructive', onPress: () => { void moderateMember(member, 'remove'); } },
+                          ])}
+                          disabled={busy}
+                          style={styles.iconAction}
+                        >
+                          <AppText variant="micro" color={colors.danger}>إزالة</AppText>
+                        </Pressable>
+                      </View>
+                    )}
+                  </View>
+                ))}
+                {!members.length ? <EmptyState title="لا توجد طلبات" caption="لا توجد طلبات أو أعضاء لعرضهم." /> : null}
+              </Card>
+            </Reveal>
+          ) : null}
+        </ScrollView>
+      </Animated.View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.background },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingTop: 54, paddingBottom: 16 },
-  backButton: { width: 38, height: 38, borderRadius: 13, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center' },
-  titleIcon: { width: 44, height: 44, borderRadius: 15, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.borderStrong },
-  headerCopy: { flex: 1 },
-  title: { color: palette.text, fontSize: 21, fontFamily: fonts.bold, textAlign: 'right' },
-  subtitle: { color: palette.muted, fontSize: 12, marginTop: 3, textAlign: 'right' },
-  content: { paddingHorizontal: 14, paddingBottom: 40, gap: 16 },
-  card: { backgroundColor: palette.surface, borderRadius: 20, borderWidth: 1, borderColor: palette.border, padding: 14 },
-  groupHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: palette.border },
-  groupIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: palette.elevated, alignItems: 'center', justifyContent: 'center' },
-  cardTitle: { color: palette.text, fontSize: 14, fontFamily: fonts.semibold, textAlign: 'right' },
-  meta: { color: palette.muted, fontSize: 11, marginTop: 3, textAlign: 'right' },
-  privateBadge: { backgroundColor: colors.goldSoft, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 5 },
-  privateText: { color: palette.gold, fontSize: 10, fontFamily: fonts.semibold },
-  messageList: { gap: 12, paddingVertical: 14 },
-  messageRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
+  headerCopy: { flex: 1, minWidth: 0 },
+  titleIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  content: { paddingBottom: space.xxxl, gap: space.md },
+  errorCard: { backgroundColor: colors.dangerHaze, borderColor: colors.dangerLine },
+  card: { gap: 0 },
+  groupHeading: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: colors.border },
+  groupIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
+  privateBadge: { backgroundColor: colors.goldSoft, borderRadius: radius.sm, paddingHorizontal: space.sm, paddingVertical: 5, borderWidth: 1, borderColor: colors.goldLine },
+  messageList: { gap: space.md, paddingVertical: space.md },
+  messageRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   avatar: { width: 34, height: 34, borderRadius: 17 },
-  avatarFallback: { backgroundColor: palette.elevated, alignItems: 'center', justifyContent: 'center' },
-  avatarLetter: { color: palette.gold, fontFamily: fonts.semibold },
-  messageBody: { flex: 1, backgroundColor: palette.elevated, borderRadius: 13, padding: 10 },
-  messageTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 },
-  sender: { color: palette.gold, fontSize: 11, fontFamily: fonts.semibold },
-  time: { color: palette.muted, fontSize: 9 },
-  messageText: { color: palette.text, fontSize: 13, lineHeight: 19, textAlign: 'right' },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 9, borderTopWidth: 1, borderTopColor: palette.border, paddingTop: 12 },
-  input: { flex: 1, minHeight: 42, maxHeight: 100, backgroundColor: palette.elevated, borderRadius: 13, paddingHorizontal: 12, paddingVertical: 10, color: palette.text, textAlign: 'right', fontSize: 13 },
-  sendButton: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.primary },
-  disabled: { opacity: 0.5 },
-  section: { backgroundColor: palette.surface, borderRadius: 20, borderWidth: 1, borderColor: palette.border, padding: 14, gap: 10 },
-  sectionTitle: { color: palette.text, fontSize: 15, fontFamily: fonts.bold, textAlign: 'right' },
-  sectionHint: { color: palette.muted, fontSize: 12, lineHeight: 18, textAlign: 'right', marginBottom: 4 },
-  agentCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 11, borderRadius: 15, backgroundColor: palette.elevated },
-  requestButton: { backgroundColor: palette.primary, paddingHorizontal: 11, paddingVertical: 9, borderRadius: 11 },
-  requestText: { color: colors.text, fontSize: 11, fontFamily: fonts.semibold },
-  activeText: { color: palette.success, fontSize: 11, fontFamily: fonts.semibold },
-  statusCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 15, backgroundColor: palette.surface, borderRadius: 17, borderWidth: 1, borderColor: palette.border },
-  memberRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: palette.border },
-  iconAction: { padding: 7, minHeight: 34, justifyContent: 'center' },
-  decline: { color: palette.danger, fontSize: 10, fontFamily: fonts.semibold },
-  empty: { color: palette.muted, fontSize: 12, lineHeight: 18, textAlign: 'center', paddingVertical: 18 },
-  error: { color: palette.danger, fontSize: 12, textAlign: 'center' },
+  avatarFallback: { backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
+  messageBody: { flex: 1, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: space.sm, borderWidth: 1, borderColor: colors.borderSoft },
+  messageTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  messageText: { lineHeight: 20 },
+  flagBtn: { padding: 6 },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.md },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 100,
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    color: colors.text,
+    textAlign: 'right',
+    fontSize: 13,
+    fontFamily: fonts.medium,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  statusCard: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  section: { gap: space.sm },
+  sectionHint: { lineHeight: 18, marginBottom: space.xs },
+  agentCard: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.borderSoft },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  memberActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  iconAction: { padding: space.sm, minHeight: 36, justifyContent: 'center' },
 });

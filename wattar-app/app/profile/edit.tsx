@@ -1,29 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, Image, Platform, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { Camera, ChevronRight, Save, User } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
 import { uploadImage } from '@/lib/supabase';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, radius, space, motion } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { SectionHeader } from '@/components/ui/Display';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { AppText, Avatar } from '@/components/ui';
+import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,30}$/;
 
 export default function EditProfileScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile, user, updateProfile } = useAuthStore();
   const [username, setUsername] = useState(profile?.username ?? '');
@@ -32,6 +24,17 @@ export default function EditProfileScreen() {
   const [avatarUri, setAvatarUri] = useState<string | null>(profile?.avatar_url ?? null);
   const [localAvatarUri, setLocalAvatarUri] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Entrance animation
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(80, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, []);
+
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 20 }],
+  }));
 
   useEffect(() => {
     setUsername(profile?.username ?? '');
@@ -104,177 +107,161 @@ export default function EditProfileScreen() {
 
   const displayedAvatar = localAvatarUri ?? avatarUri;
 
+  const containerStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 20 }],
+  }));
+
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="رجوع"
-          >
-            <ChevronRight size={22} color={colors.textSecondary} />
-          </TouchableOpacity>
-          <Text style={styles.title}>تعديل الملف الشخصي</Text>
-        </View>
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, containerStyle] as any}>
+        <SectionHeader
+          title="تعديل الملف الشخصي"
+          caption="غيّر صورتك واسمك ونبذتك — تُحدّث فوراً."
+        />
 
-        <TouchableOpacity
-          style={styles.avatarPicker}
-          onPress={pickAvatar}
-          disabled={saving}
-          accessibilityRole="button"
-          accessibilityLabel="اختيار صورة شخصية"
-        >
-          <View style={styles.avatar}>
-            {displayedAvatar ? (
-              <Image source={{ uri: displayedAvatar }} style={styles.avatarImage} />
-            ) : (
-              <User size={38} color={colors.primary} />
-            )}
+        <Card padded style={[styles.avatarCard, containerStyle] as any}>
+          <View style={styles.avatarWrapper}>
+            <TouchableOpacity
+              onPress={pickAvatar}
+              disabled={saving}
+              accessibilityRole="button"
+              accessibilityLabel="اختيار صورة شخصية"
+              style={styles.avatarButton}
+            >
+              <Avatar
+                uri={displayedAvatar}
+                name={displayName ?? username}
+                size={104}
+                ringColor={colors.primary}
+                ringWidth={2}
+              />
+              <View style={styles.cameraBadge}>
+                <Camera size={18} color={colors.text} />
+              </View>
+            </TouchableOpacity>
+            <AppText variant="caption" color={colors.primary} style={styles.avatarHint}>
+              تغيير الصورة
+            </AppText>
           </View>
-          <View style={styles.cameraBadge}><Camera size={16} color={colors.text} /></View>
-          <Text style={styles.avatarHint}>تغيير الصورة</Text>
-        </TouchableOpacity>
+        </Card>
 
-        <View style={styles.form}>
-          <Text style={styles.label}>الاسم الظاهر</Text>
-          <TextInput
-            style={styles.input}
-            value={displayName}
-            onChangeText={setDisplayName}
-            placeholder="اكتب الاسم الذي يظهر للآخرين"
-            placeholderTextColor={colors.textSecondary}
-            maxLength={80}
-            editable={!saving}
-            returnKeyType="next"
-          />
+        <Card padded style={[styles.formCard, containerStyle] as any}>
+          <View style={styles.form}>
 
-          <Text style={styles.label}>اسم المستخدم</Text>
-          <TextInput
-            style={styles.input}
-            value={username}
-            onChangeText={(value) => setUsername(value.replace(/\s/g, '').toLowerCase())}
-            placeholder="username"
-            placeholderTextColor={colors.textSecondary}
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={30}
-            editable={!saving}
-            returnKeyType="next"
-          />
-          <Text style={styles.helper}>3 إلى 30 حرفًا، أرقام أو شرطة سفلية.</Text>
+            <View style={styles.field}>
+              <AppText variant="label">الاسم الظاهر</AppText>
+              <TextInput
+                style={styles.input}
+                value={displayName}
+                onChangeText={setDisplayName}
+                placeholder="اكتب الاسم الذي يظهر للآخرين"
+                placeholderTextColor={colors.textSecondary}
+                maxLength={80}
+                editable={!saving}
+                returnKeyType="next"
+                autoCapitalize="words"
+              />
+            </View>
 
-          <Text style={styles.label}>نبذة عنك</Text>
-          <TextInput
-            style={[styles.input, styles.bioInput]}
-            value={bio}
-            onChangeText={setBio}
-            placeholder="اكتب نبذة قصيرة عنك"
-            placeholderTextColor={colors.textSecondary}
-            multiline
-            maxLength={160}
-            editable={!saving}
-            textAlignVertical="top"
-          />
-          <Text style={styles.counter}>{bio.length}/160</Text>
-        </View>
+            <View style={styles.field}>
+              <AppText variant="label">اسم المستخدم</AppText>
+              <TextInput
+                style={styles.input}
+                value={username}
+                onChangeText={(value) => setUsername(value.replace(/\s/g, '').toLowerCase())}
+                placeholder="username"
+                placeholderTextColor={colors.textSecondary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={30}
+                editable={!saving}
+                returnKeyType="next"
+              />
+              <AppText variant="caption" color={colors.textSecondary} style={styles.helper}>
+                3 إلى 30 حرفًا، أرقام أو شرطة سفلية فقط.
+              </AppText>
+            </View>
 
-        <TouchableOpacity
-          style={[styles.saveButton, saving && styles.disabledButton]}
+            <View style={styles.field}>
+              <AppText variant="label">نبذة عنك</AppText>
+              <TextInput
+                style={[styles.input, styles.bioInput]}
+                value={bio}
+                onChangeText={setBio}
+                placeholder="اكتب نبذة قصيرة عنك"
+                placeholderTextColor={colors.textSecondary}
+                multiline
+                maxLength={160}
+                editable={!saving}
+                textAlignVertical="top"
+              />
+              <AppText variant="micro" color={colors.textSecondary} style={styles.counter}>
+                {bio.length}/160
+              </AppText>
+            </View>
+
+          </View>
+        </Card>
+
+        <Button
+          label="حفظ التغييرات"
           onPress={save}
           disabled={saving}
-          accessibilityRole="button"
-        >
-          {saving ? (
-            <ActivityIndicator color={colors.text} />
-          ) : (
-            <>
-              <Save size={18} color={colors.text} />
-              <Text style={styles.saveText}>حفظ التغييرات</Text>
-            </>
-          )}
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+          loading={saving}
+          variant="primary"
+          size="lg"
+          fullWidth
+          icon={<Save size={18} color={colors.text} />}
+          style={[styles.saveButton, containerStyle] as any}
+        />
+
+      </Animated.View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 32 },
-  header: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: Platform.OS === 'android' ? 8 : 24,
-  },
-  backButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: { color: colors.text, fontSize: 19, fontFamily: fonts.semibold },
-  avatarPicker: { alignItems: 'center', marginTop: 22, marginBottom: 28 },
-  avatar: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primarySoft,
-    borderWidth: 2,
-    borderColor: colors.primary,
-    overflow: 'hidden',
-  },
-  avatarImage: { width: '100%', height: '100%' },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg, paddingBottom: space.xxl },
+  avatarCard: { marginTop: space.md, marginBottom: space.md },
+  avatarWrapper: { alignItems: 'center', gap: space.sm },
+  avatarButton: { position: 'relative' },
   cameraBadge: {
     position: 'absolute',
-    top: 72,
-    left: '50%',
-    marginLeft: 26,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    bottom: 4,
+    right: 4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primary,
     borderWidth: 2,
     borderColor: colors.background,
+    shadowColor: colors.primaryGlow,
+    shadowOpacity: 0.5,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 6,
   },
-  avatarHint: { color: colors.primary, fontSize: 13, fontFamily: fonts.semibold, marginTop: 12 },
-  form: { gap: 9 },
-  label: { color: colors.text, fontSize: 14, fontFamily: fonts.semibold, marginTop: 8 },
+  avatarHint: { fontFamily: fonts.semibold },
+  formCard: { marginBottom: space.lg },
+  form: { gap: space.md },
+  field: { gap: space.xs },
   input: {
-    minHeight: 50,
+    minHeight: 52,
     color: colors.text,
     fontSize: 15,
+    fontFamily: fonts.regular,
     backgroundColor: colors.surface,
     borderColor: colors.border,
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
   },
-  helper: { color: colors.textSecondary, fontSize: 12, marginTop: -3 },
-  bioInput: { minHeight: 112, paddingTop: 13 },
-  counter: { color: colors.textSecondary, fontSize: 12, textAlign: 'left', marginTop: -4 },
-  saveButton: {
-    minHeight: 52,
-    marginTop: 28,
-    borderRadius: 15,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 9,
-  },
-  disabledButton: { opacity: 0.7 },
-  saveText: { color: colors.text, fontSize: 15, fontFamily: fonts.semibold },
+  bioInput: { minHeight: 120, paddingTop: space.sm },
+  helper: { marginTop: -space.xs },
+  counter: { textAlign: 'left', marginTop: -space.xs },
+  saveButton: { marginTop: space.lg },
 });

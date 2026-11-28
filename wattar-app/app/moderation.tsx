@@ -1,10 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronRight, Gavel, ShieldAlert } from 'lucide-react-native';
+import { ChevronLeft, Gavel, ShieldAlert } from 'lucide-react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { supabase } from '@/lib/supabase';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { SectionHeader } from '@/components/ui/Display';
+import { AppText, EmptyState, Reveal, Skeleton } from '@/components/ui';
 
 interface ActivePenalty {
   id: string;
@@ -49,13 +54,21 @@ function formatDateTime(value: string) {
 }
 
 export default function ModerationScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [status, setStatus] = useState<ModerationStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [appealingPenaltyId, setAppealingPenaltyId] = useState<string | null>(null);
   const [appealText, setAppealText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, [entrance]);
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 12 }],
+  }));
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
@@ -71,11 +84,13 @@ export default function ModerationScreen() {
   }, []);
 
   useEffect(() => {
-    loadStatus();
+    void loadStatus();
   }, [loadStatus]);
 
   const pendingAppealPenaltyIds = new Set(
-    (status?.appeals ?? []).filter((appeal) => appeal.status === 'pending' && appeal.penalty_id).map((appeal) => appeal.penalty_id as string),
+    (status?.appeals ?? [])
+      .filter((appeal) => appeal.status === 'pending' && appeal.penalty_id)
+      .map((appeal) => appeal.penalty_id as string),
   );
 
   const submitAppeal = async () => {
@@ -107,142 +122,243 @@ export default function ModerationScreen() {
   const appeals = status?.appeals ?? [];
 
   return (
-    <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} accessibilityLabel="رجوع">
-          <ChevronRight size={22} color={colors.textSecondary} />
-        </TouchableOpacity>
-        <View>
-          <Text style={styles.title}>المخالفات والعقوبات</Text>
-          <Text style={styles.subtitle}>سجل مخالفاتك وعقوباتك السارية واعتراضاتك</Text>
-        </View>
-      </View>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={loadStatus} tintColor={colors.primary} />}
-      >
-        <View style={styles.summaryCard}>
-          <ShieldAlert size={22} color={colors.primary} />
-          <View style={styles.summaryTexts}>
-            <Text style={styles.summaryValue}>
-              {status ? `${status.violations_in_window} مخالفة` : '—'}
-            </Text>
-            <Text style={styles.summaryLabel}>
-              خلال آخر {status?.window_days ?? 90} يوماً — تُرفع العقوبات تلقائياً عند تكرار المخالفات
-            </Text>
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, entranceStyle]}>
+        <View style={styles.header}>
+          <Button
+            label="رجوع"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+            accessibilityLabel="رجوع"
+            icon={<ChevronLeft size={20} color={colors.text} />}
+          />
+          <View style={styles.headerCopy}>
+            <AppText variant="h1" align="right">المخالفات والعقوبات</AppText>
+            <AppText variant="caption" color={colors.textSecondary} align="right">
+              سجلك الحالي واعتراضاتك
+            </AppText>
           </View>
+          <View style={{ width: 44 }} />
         </View>
 
-        <Text style={styles.sectionTitle}>العقوبات السارية</Text>
-        {penalties.length === 0 && !loading && (
-          <Text style={styles.empty}>لا توجد عقوبات سارية عليك.</Text>
-        )}
-        {penalties.map((penalty) => (
-          <View key={penalty.id} style={styles.penaltyCard}>
-            <View style={styles.penaltyHeader}>
-              <Gavel size={16} color={colors.primary} />
-              <Text style={styles.penaltyType}>{PENALTY_LABELS[penalty.penalty_type] ?? penalty.penalty_type}</Text>
-            </View>
-            <Text style={styles.penaltyReason}>{penalty.reason}</Text>
-            <Text style={styles.penaltyMeta}>
-              {penalty.ends_at ? `حتى ${formatDateTime(penalty.ends_at)}` : 'بدون مدة محددة'}
-            </Text>
-            {penalty.penalty_type !== 'warning' && !pendingAppealPenaltyIds.has(penalty.id) && (
-              appealingPenaltyId === penalty.id ? (
-                <View style={styles.appealForm}>
-                  <TextInput
-                    style={styles.appealInput}
-                    value={appealText}
-                    onChangeText={setAppealText}
-                    placeholder="اكتب سبب اعتراضك (10 أحرف على الأقل)..."
-                    placeholderTextColor={colors.textSecondary}
-                    multiline
-                    textAlignVertical="top"
-                    editable={!submitting}
-                  />
-                  <View style={styles.appealActions}>
-                    <TouchableOpacity
-                      style={styles.cancelButton}
-                      onPress={() => { setAppealingPenaltyId(null); setAppealText(''); }}
-                      disabled={submitting}
-                    >
-                      <Text style={styles.cancelText}>إلغاء</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.submitButton} onPress={() => void submitAppeal()} disabled={submitting}>
-                      <Text style={styles.submitText}>{submitting ? 'جاري الإرسال...' : 'إرسال الاعتراض'}</Text>
-                    </TouchableOpacity>
-                  </View>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void loadStatus()} tintColor={colors.primary} />}
+        >
+          <Reveal index={0}>
+            <Card padded style={styles.summaryCard}>
+              <View style={styles.summaryRow}>
+                <View style={styles.summaryIcon}>
+                  <ShieldAlert size={20} color={colors.primary} />
                 </View>
-              ) : (
-                <TouchableOpacity
-                  style={styles.appealButton}
-                  onPress={() => setAppealingPenaltyId(penalty.id)}
-                >
-                  <Text style={styles.appealButtonText}>تقديم اعتراض</Text>
-                </TouchableOpacity>
-              )
-            )}
-            {pendingAppealPenaltyIds.has(penalty.id) && (
-              <Text style={styles.pendingNote}>اعتراضك قيد المراجعة</Text>
-            )}
-          </View>
-        ))}
+                <View style={styles.summaryTexts}>
+                  <AppText variant="title" color={colors.text} align="right">
+                    {status ? `${status.violations_in_window} مخالفة` : '—'}
+                  </AppText>
+                  <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.summaryLabel}>
+                    خلال آخر {status?.window_days ?? 90} يوماً — تُرفع العقوبات تلقائياً عند تكرار المخالفات.
+                  </AppText>
+                </View>
+              </View>
+            </Card>
+          </Reveal>
 
-        <Text style={styles.sectionTitle}>الاعتراضات</Text>
-        {appeals.length === 0 && !loading && (
-          <Text style={styles.empty}>لم تقدم أي اعتراض بعد.</Text>
-        )}
-        {appeals.map((appeal) => (
-          <View key={appeal.id} style={styles.appealCard}>
-            <View style={styles.appealCardHeader}>
-              <Text style={[styles.appealStatusBase, { color: appeal.status === 'approved' ? colors.success : appeal.status === 'rejected' ? colors.danger : colors.primary }]}>
-                {APPEAL_STATUS_LABELS[appeal.status] ?? appeal.status}
-              </Text>
-              <Text style={styles.appealDate}>{formatDateTime(appeal.created_at)}</Text>
+          <Reveal index={1}>
+            <SectionHeader title="العقوبات السارية" accentColor={colors.danger} />
+          </Reveal>
+
+          {loading && penalties.length === 0 ? (
+            <View style={styles.skeletonList}>
+              {[...Array(2)].map((_, i) => (
+                <Card key={i} padded style={styles.skeletonCard}>
+                  <Skeleton width="45%" height={14} borderRadius={radius.xs} />
+                  <Skeleton width="100%" height={12} borderRadius={radius.xs} style={{ marginTop: space.sm }} />
+                  <Skeleton width="60%" height={10} borderRadius={radius.xs} style={{ marginTop: space.xs }} />
+                </Card>
+              ))}
             </View>
-            <Text style={styles.appealStatement}>{appeal.statement}</Text>
-            {appeal.review_note ? (
-              <Text style={styles.appealNote}>ملاحظة المراجعة: {appeal.review_note}</Text>
-            ) : null}
-          </View>
-        ))}
-      </ScrollView>
-    </View>
+          ) : penalties.length === 0 ? (
+            <Reveal index={2}>
+              <Card padded style={styles.emptyCard}>
+                <EmptyState
+                  icon={<Gavel size={24} color={colors.textSecondary} />}
+                  title="لا توجد عقوبات سارية"
+                  caption="حسابك خالٍ من العقوبات النشطة حالياً."
+                />
+              </Card>
+            </Reveal>
+          ) : (
+            penalties.map((penalty, index) => (
+              <Reveal key={penalty.id} index={Math.min(index + 2, 8)}>
+                <Card padded style={styles.penaltyCard}>
+                  <View style={styles.penaltyHeader}>
+                    <Gavel size={16} color={colors.danger} />
+                    <AppText variant="bodyStrong" color={colors.text} align="right" style={styles.penaltyType}>
+                      {PENALTY_LABELS[penalty.penalty_type] ?? penalty.penalty_type}
+                    </AppText>
+                  </View>
+                  <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.penaltyReason}>
+                    {penalty.reason}
+                  </AppText>
+                  <AppText variant="micro" color={colors.textSecondary} align="right" style={styles.penaltyMeta}>
+                    {penalty.ends_at ? `حتى ${formatDateTime(penalty.ends_at)}` : 'بدون مدة محددة'}
+                  </AppText>
+
+                  {penalty.penalty_type !== 'warning' && !pendingAppealPenaltyIds.has(penalty.id) ? (
+                    appealingPenaltyId === penalty.id ? (
+                      <View style={styles.appealForm}>
+                        <TextInput
+                          style={styles.appealInput}
+                          value={appealText}
+                          onChangeText={setAppealText}
+                          placeholder="اكتب سبب اعتراضك (10 أحرف على الأقل)..."
+                          placeholderTextColor={colors.textSecondary}
+                          multiline
+                          textAlignVertical="top"
+                          editable={!submitting}
+                        />
+                        <View style={styles.appealActions}>
+                          <Button
+                            label="إلغاء"
+                            variant="ghost"
+                            size="sm"
+                            onPress={() => {
+                              setAppealingPenaltyId(null);
+                              setAppealText('');
+                            }}
+                            disabled={submitting}
+                          />
+                          <Button
+                            label={submitting ? 'جارٍ الإرسال...' : 'إرسال الاعتراض'}
+                            variant="primary"
+                            size="sm"
+                            onPress={() => void submitAppeal()}
+                            disabled={submitting}
+                            loading={submitting}
+                          />
+                        </View>
+                      </View>
+                    ) : (
+                      <Button
+                        label="تقديم اعتراض"
+                        variant="ghost"
+                        size="sm"
+                        onPress={() => setAppealingPenaltyId(penalty.id)}
+                        style={styles.appealButton}
+                      />
+                    )
+                  ) : null}
+
+                  {pendingAppealPenaltyIds.has(penalty.id) ? (
+                    <AppText variant="micro" color={colors.gold} align="right" style={styles.pendingNote}>
+                      اعتراضك قيد المراجعة
+                    </AppText>
+                  ) : null}
+                </Card>
+              </Reveal>
+            ))
+          )}
+
+          <Reveal index={4}>
+            <SectionHeader title="الاعتراضات" accentColor={colors.primary} />
+          </Reveal>
+
+          {appeals.length === 0 && !loading ? (
+            <Reveal index={5}>
+              <Card padded style={styles.emptyCard}>
+                <EmptyState
+                  icon={<ShieldAlert size={24} color={colors.textSecondary} />}
+                  title="لا توجد اعتراضات"
+                  caption="لم تقدم أي اعتراض بعد."
+                />
+              </Card>
+            </Reveal>
+          ) : (
+            appeals.map((appeal, index) => (
+              <Reveal key={appeal.id} index={Math.min(index + 5, 8)}>
+                <Card padded style={styles.appealCard}>
+                  <View style={styles.appealCardHeader}>
+                    <AppText
+                      variant="label"
+                      color={
+                        appeal.status === 'approved'
+                          ? colors.success
+                          : appeal.status === 'rejected'
+                            ? colors.danger
+                            : colors.gold
+                      }
+                    >
+                      {APPEAL_STATUS_LABELS[appeal.status] ?? appeal.status}
+                    </AppText>
+                    <AppText variant="micro" color={colors.textSecondary}>
+                      {formatDateTime(appeal.created_at)}
+                    </AppText>
+                  </View>
+                  <AppText variant="caption" color={colors.text} align="right" style={styles.appealStatement}>
+                    {appeal.statement}
+                  </AppText>
+                  {appeal.review_note ? (
+                    <AppText variant="micro" color={colors.textSecondary} align="right" style={styles.appealNote}>
+                      ملاحظة المراجعة: {appeal.review_note}
+                    </AppText>
+                  ) : null}
+                </Card>
+              </Reveal>
+            ))
+          )}
+        </ScrollView>
+      </Animated.View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingTop: 54, paddingBottom: 18 },
-  backButton: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  title: { color: colors.text, fontSize: 18, fontFamily: fonts.semibold },
-  subtitle: { color: colors.textSecondary, fontSize: 11, marginTop: 3 },
-  content: { paddingHorizontal: 16, paddingBottom: 32 },
-  summaryCard: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderWidth: 1, borderColor: colors.border, borderRadius: 15, backgroundColor: colors.surface },
-  summaryTexts: { flex: 1 },
-  summaryValue: { color: colors.text, fontSize: 15, fontFamily: fonts.semibold },
-  summaryLabel: { color: colors.textSecondary, fontSize: 11, marginTop: 4, lineHeight: 16 },
-  sectionTitle: { color: colors.text, fontSize: 14, fontFamily: fonts.semibold, marginTop: 22, marginBottom: 10 },
-  empty: { color: colors.textSecondary, textAlign: 'center', marginTop: 12, fontSize: 13 },
-  penaltyCard: { padding: 14, borderWidth: 1, borderColor: colors.border, borderRadius: 15, backgroundColor: colors.surface, marginBottom: 10 },
-  penaltyHeader: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  penaltyType: { color: colors.text, fontSize: 14, fontFamily: fonts.semibold },
-  penaltyReason: { color: colors.textSecondary, fontSize: 12, marginTop: 8, lineHeight: 18 },
-  penaltyMeta: { color: colors.textSecondary, fontSize: 11, marginTop: 6 },
-  appealButton: { alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.primarySoft },
-  appealButtonText: { color: colors.primary, fontSize: 11, fontFamily: fonts.semibold },
-  pendingNote: { color: colors.textSecondary, fontSize: 11, marginTop: 10 },
-  appealForm: { marginTop: 10 },
-  appealInput: { borderWidth: 1, borderColor: colors.border, borderRadius: 11, backgroundColor: colors.background, color: colors.text, paddingHorizontal: 12, paddingVertical: 10, fontSize: 12, minHeight: 84, textAlign: 'right' },
-  appealActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 9 },
-  cancelButton: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.surface },
-  cancelText: { color: colors.textSecondary, fontSize: 11, fontFamily: fonts.semibold },
-  submitButton: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.primarySoft },
-  submitText: { color: colors.primary, fontSize: 11, fontFamily: fonts.semibold },
-  appealCard: { padding: 14, borderWidth: 1, borderColor: colors.border, borderRadius: 15, backgroundColor: colors.surface, marginBottom: 10 },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
+  headerCopy: { flex: 1 },
+  content: { paddingBottom: space.xxxl },
+  summaryCard: { marginBottom: space.sm },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  summaryIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primarySoft,
+  },
+  summaryTexts: { flex: 1, gap: 2, alignItems: 'flex-end' },
+  summaryLabel: { lineHeight: 18 },
+  skeletonList: { gap: space.sm },
+  skeletonCard: { marginBottom: 0 },
+  emptyCard: { marginBottom: space.md },
+  penaltyCard: { marginBottom: space.sm },
+  penaltyHeader: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  penaltyType: { flex: 1 },
+  penaltyReason: { marginTop: space.sm, lineHeight: 20 },
+  penaltyMeta: { marginTop: space.xs },
+  appealButton: { alignSelf: 'flex-start', marginTop: space.sm },
+  pendingNote: { marginTop: space.sm },
+  appealForm: { marginTop: space.md },
+  appealInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    color: colors.text,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    fontSize: 13,
+    fontFamily: fonts.medium,
+    minHeight: 88,
+    textAlign: 'right',
+  },
+  appealActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm, marginTop: space.sm },
+  appealCard: { marginBottom: space.sm },
   appealCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  appealStatusBase: { fontSize: 12, fontFamily: fonts.semibold },
-  appealDate: { color: colors.textSecondary, fontSize: 10 },
-  appealStatement: { color: colors.text, fontSize: 12, marginTop: 8, lineHeight: 18 },
-  appealNote: { color: colors.textSecondary, fontSize: 11, marginTop: 8, lineHeight: 16 },
+  appealStatement: { marginTop: space.sm, lineHeight: 20 },
+  appealNote: { marginTop: space.sm, lineHeight: 18 },
 });

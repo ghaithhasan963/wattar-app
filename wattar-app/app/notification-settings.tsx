@@ -2,24 +2,19 @@
  * Wattar — تفضيلات الإشعارات (M9.3)
  * كل القراءة والكتابة عبر RPCs: get_my_notification_preferences /
  * set_my_notification_preference / reset_my_notification_preferences.
- * الأنواع تأتي من كتالوج الخادم، فأي نوع جديد يظهر هنا بلا تعديل كود.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Bell, ChevronLeft, RotateCcw } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, radius, space, motion, gradients } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { SectionHeader } from '@/components/ui/Display';
+import { AppText, EmptyState, Reveal, Skeleton } from '@/components/ui';
+import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 
 interface NotificationPreference {
   event_type: string;
@@ -45,13 +40,21 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export default function NotificationSettingsScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [items, setItems] = useState<NotificationPreference[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
+
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, []);
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 12 }],
+  }));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -73,7 +76,6 @@ export default function NotificationSettingsScreen() {
   const applyPreference = useCallback(
     async (item: NotificationPreference, nextInApp: boolean, nextPush: boolean) => {
       setSaving(item.event_type);
-      // تحديث متفائل حتى تكون الاستجابة فورية، ونرجع للحالة السابقة عند الفشل
       setItems((prev) =>
         prev.map((row) =>
           row.event_type === item.event_type ? { ...row, in_app: nextInApp, push: nextPush, is_default: false } : row,
@@ -138,132 +140,154 @@ export default function NotificationSettingsScreen() {
   })).filter((group) => group.rows.length > 0);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
-          <ChevronLeft size={22} color={colors.textSecondary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>الإشعارات</Text>
-      </View>
-
-      <View style={styles.descCard}>
-        <Bell size={20} color={colors.primary} />
-        <Text style={styles.descText}>
-          اختر لكل نوع من الإشعارات إن كان يظهر داخل التطبيق أو يصل كإشعار على جهازك.
-          إشعارات الأمان والعمليات المالية تبقى داخل التطبيق دائماً.
-        </Text>
-      </View>
-
-      {loading ? (
-        <View style={styles.loader}>
-          <ActivityIndicator color={colors.primary} />
-          <Text style={styles.loaderText}>جارٍ تحميل تفضيلاتك…</Text>
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, entranceStyle]}>
+        <View style={styles.header}>
+          <Button
+            label="رجوع"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+            accessibilityLabel="رجوع"
+            icon={<ChevronLeft size={20} color={colors.text} />}
+          />
+          <AppText variant="h1" style={styles.title}>الإشعارات</AppText>
+          <View style={{ width: 44 }} />
         </View>
-      ) : loadError ? (
-        <View style={styles.errorCard}>
-          <Text style={styles.errorText}>{loadError}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={() => void load()}>
-            <Text style={styles.retryText}>إعادة المحاولة</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <>
-          {grouped.map((group) => (
-            <View key={group.category} style={styles.section}>
-              <Text style={styles.sectionTitle}>{group.label}</Text>
-              <View style={styles.group}>
-                {group.rows.map((item, index) => {
-                  const isLast = index === group.rows.length - 1;
-                  const busy = saving === item.event_type;
-                  return (
-                    <View key={item.event_type} style={[styles.row, !isLast && styles.rowBorder]}>
-                      <View style={styles.rowCopy}>
-                        <Text style={styles.rowLabel}>{item.label_ar}</Text>
-                        {item.description_ar ? (
-                          <Text style={styles.rowDescription}>{item.description_ar}</Text>
-                        ) : null}
-                        <View style={styles.switchLine}>
-                          <View style={styles.switchItem}>
-                            <Text style={styles.switchLabel}>داخل التطبيق</Text>
-                            <Switch
-                              value={item.in_app}
-                              onValueChange={(value) => toggleInApp(item, value)}
-                              disabled={busy || !item.can_disable_in_app}
-                              trackColor={{ false: colors.border, true: colors.primary }}
-                              thumbColor={colors.text}
-                              accessibilityLabel={`${item.label_ar} داخل التطبيق`}
-                            />
-                          </View>
-                          <View style={styles.switchItem}>
-                            <Text style={styles.switchLabel}>على الجهاز</Text>
-                            <Switch
-                              value={item.push}
-                              onValueChange={(value) => togglePush(item, value)}
-                              disabled={busy}
-                              trackColor={{ false: colors.border, true: colors.primary }}
-                              thumbColor={colors.text}
-                              accessibilityLabel={`${item.label_ar} على الجهاز`}
-                            />
+
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <Reveal index={0}>
+            <Card padded style={styles.descCard}>
+              <View style={styles.descRow}>
+                <Bell size={20} color={colors.primary} />
+                <AppText variant="caption" color={colors.textSecondary} style={styles.descText}>
+                  اختر لكل نوع من الإشعارات إن كان يظهر داخل التطبيق أو يصل كإشعار على جهازك. إشعارات الأمان والعمليات المالية تبقى داخل التطبيق دائماً.
+                </AppText>
+              </View>
+            </Card>
+          </Reveal>
+
+          {loading ? (
+            <Reveal index={1}>
+              <View style={styles.skeletonList}>
+                {[...Array(4)].map((_, i) => (
+                  <Card key={i} padded style={styles.skeletonCard}>
+                    <Skeleton width="50%" height={14} borderRadius={radius.xs} />
+                    <Skeleton width="100%" height={40} borderRadius={radius.sm} style={{ marginTop: space.sm }} />
+                  </Card>
+                ))}
+              </View>
+            </Reveal>
+          ) : loadError ? (
+            <Reveal index={1}>
+              <Card padded style={styles.errorCard}>
+                <AppText variant="body" color={colors.danger} align="right">{loadError}</AppText>
+                <Button label="إعادة المحاولة" onPress={() => void load()} variant="ghost" size="sm" style={styles.retryButton} />
+              </Card>
+            </Reveal>
+          ) : (
+            <>
+              {grouped.map((group, groupIndex) => (
+                <Reveal key={group.category} index={Math.min(groupIndex + 1, 8)}>
+                  <SectionHeader title={group.label} accentColor={colors.primary} />
+                  <Card padded={false} style={styles.group}>
+                    {group.rows.map((item, index) => {
+                      const isLast = index === group.rows.length - 1;
+                      const busy = saving === item.event_type;
+                      return (
+                        <View key={item.event_type} style={[styles.row, !isLast && styles.rowBorder]}>
+                          <View style={styles.rowCopy}>
+                            <AppText variant="label" color={colors.text}>{item.label_ar}</AppText>
+                            {item.description_ar ? (
+                              <AppText variant="caption" color={colors.textSecondary}>{item.description_ar}</AppText>
+                            ) : null}
+                            <View style={styles.switchLine}>
+                              <View style={styles.switchItem}>
+                                <AppText variant="micro" color={colors.textSecondary}>داخل التطبيق</AppText>
+                                <Switch
+                                  value={item.in_app}
+                                  onValueChange={(value) => toggleInApp(item, value)}
+                                  disabled={busy || !item.can_disable_in_app}
+                                  trackColor={{ false: colors.border, true: colors.primary }}
+                                  thumbColor={colors.text}
+                                  accessibilityLabel={`${item.label_ar} داخل التطبيق`}
+                                />
+                              </View>
+                              <View style={styles.switchItem}>
+                                <AppText variant="micro" color={colors.textSecondary}>على الجهاز</AppText>
+                                <Switch
+                                  value={item.push}
+                                  onValueChange={(value) => togglePush(item, value)}
+                                  disabled={busy}
+                                  trackColor={{ false: colors.border, true: colors.primary }}
+                                  thumbColor={colors.text}
+                                  accessibilityLabel={`${item.label_ar} على الجهاز`}
+                                />
+                              </View>
+                            </View>
+                            {!item.can_disable_in_app ? (
+                              <AppText variant="micro" color={colors.gold}>إشعار إلزامي — يبقى داخل التطبيق دائماً.</AppText>
+                            ) : null}
                           </View>
                         </View>
-                        {!item.can_disable_in_app ? (
-                          <Text style={styles.mandatoryHint}>إشعار إلزامي — يبقى داخل التطبيق دائماً.</Text>
-                        ) : null}
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-          ))}
+                      );
+                    })}
+                  </Card>
+                </Reveal>
+              ))}
 
-          {grouped.length === 0 ? (
-            <Text style={styles.emptyText}>لا توجد أنواع إشعارات متاحة حالياً.</Text>
-          ) : (
-            <TouchableOpacity
-              style={[styles.resetButton, resetting && styles.disabledButton]}
-              onPress={resetAll}
-              disabled={resetting}
-              accessibilityRole="button"
-            >
-              <RotateCcw size={17} color={colors.textSecondary} />
-              <Text style={styles.resetText}>{resetting ? 'جارٍ الاستعادة…' : 'استعادة الإعداد الافتراضي'}</Text>
-            </TouchableOpacity>
+              {grouped.length === 0 ? (
+                <Reveal index={1}>
+                  <Card padded style={styles.emptyCard}>
+                    <EmptyState
+                      icon={<Bell size={24} color={colors.textSecondary} />}
+                      title="لا توجد أنواع إشعارات متاحة حالياً"
+                      caption="تحقق لاحقاً عند إضافة أنواع جديدة."
+                    />
+                  </Card>
+                </Reveal>
+              ) : (
+                <Reveal index={8}>
+                  <Button
+                    label={resetting ? 'جارٍ الاستعادة…' : 'استعادة الإعداد الافتراضي'}
+                    onPress={resetAll}
+                    disabled={resetting}
+                    loading={resetting}
+                    variant="ghost"
+                    size="md"
+                    fullWidth
+                    icon={<RotateCcw size={17} color={colors.textSecondary} />}
+                    style={styles.resetButton}
+                  />
+                </Reveal>
+              )}
+            </>
           )}
-        </>
-      )}
-    </ScrollView>
+        </ScrollView>
+      </Animated.View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: 20, paddingTop: 58, paddingBottom: 40 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
-  backButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  title: { color: colors.text, fontSize: 24, fontFamily: fonts.semibold },
-  descCard: { flexDirection: 'row', gap: 10, padding: 16, borderRadius: 18, backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.border, marginBottom: 22 },
-  descText: { flex: 1, color: colors.textSecondary, fontSize: 12, lineHeight: 19 },
-  loader: { alignItems: 'center', gap: 10, paddingVertical: 40 },
-  loaderText: { color: colors.textSecondary, fontSize: 13 },
-  errorCard: { padding: 16, borderRadius: 16, backgroundColor: colors.dangerSoft, borderWidth: 1, borderColor: colors.danger, gap: 12 },
-  errorText: { color: colors.danger, fontSize: 13 },
-  retryButton: { alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.surface },
-  retryText: { color: colors.text, fontSize: 12, fontFamily: fonts.semibold },
-  section: { marginBottom: 20 },
-  sectionTitle: { color: colors.textSecondary, fontSize: 13, fontFamily: fonts.semibold, marginBottom: 10, marginHorizontal: 4 },
-  group: { overflow: 'hidden', borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  row: { paddingHorizontal: 14, paddingVertical: 14 },
-  rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  rowCopy: { gap: 6 },
-  rowLabel: { color: colors.text, fontSize: 14, fontFamily: fonts.semibold },
-  rowDescription: { color: colors.textSecondary, fontSize: 11, lineHeight: 17 },
-  switchLine: { flexDirection: 'row', gap: 22, marginTop: 4 },
-  switchItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  switchLabel: { color: colors.textSecondary, fontSize: 11 },
-  mandatoryHint: { color: colors.gold, fontSize: 10, marginTop: 2 },
-  emptyText: { color: colors.textSecondary, fontSize: 13, textAlign: 'center', paddingVertical: 30 },
-  resetButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, marginTop: 4 },
-  resetText: { color: colors.textSecondary, fontSize: 13, fontFamily: fonts.semibold },
-  disabledButton: { opacity: 0.6 },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
+  title: { flex: 1, textAlign: 'center' },
+  content: { paddingBottom: space.xxxl },
+  descCard: { marginBottom: space.md },
+  descRow: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  descText: { flex: 1, lineHeight: 20, textAlign: 'right' },
+  skeletonList: { gap: space.sm },
+  skeletonCard: { marginBottom: space.sm },
+  errorCard: { alignItems: 'flex-end', gap: space.sm },
+  retryButton: { alignSelf: 'flex-start' },
+  group: { marginBottom: space.lg, overflow: 'hidden' },
+  row: { paddingHorizontal: space.md, paddingVertical: space.md },
+  rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
+  rowCopy: { gap: space.xs, alignItems: 'flex-end' },
+  switchLine: { flexDirection: 'row', gap: space.lg, marginTop: space.xs },
+  switchItem: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  emptyCard: { marginBottom: space.md },
+  resetButton: { marginTop: space.sm },
 });

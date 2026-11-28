@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Check, ShieldCheck, X } from 'lucide-react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { supabase, callFunction } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { SectionHeader } from '@/components/ui/Display';
+import { AppText, EmptyState, Reveal, Skeleton } from '@/components/ui';
 
 interface ProtectionProductPublic {
   id: string;
@@ -32,19 +29,6 @@ interface MyProtection {
   active: boolean;
 }
 
-const palette = {
-  background: colors.background,
-  surface: colors.surface,
-  elevated: colors.surfaceElevated,
-  border: colors.border,
-  text: colors.text,
-  muted: colors.textSecondary,
-  primary: colors.primary,
-  gold: colors.gold,
-  teal: colors.teal,
-  danger: colors.danger,
-} as const;
-
 const kindLabels: Record<string, string> = {
   anti_kick: 'مانع الطرد',
   anti_ban: 'مانع الحظر',
@@ -56,7 +40,6 @@ const kindDescriptions: Record<string, string> = {
 };
 
 export default function ProtectionScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile, loadProfile } = useAuthStore();
   const [products, setProducts] = useState<ProtectionProductPublic[]>([]);
@@ -65,6 +48,15 @@ export default function ProtectionScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const purchaseAttempt = useRef<{ productId: string; key: string } | null>(null);
+
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, [entrance]);
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 12 }],
+  }));
 
   const loadProtections = useCallback(async () => {
     setLoading(true);
@@ -148,151 +140,211 @@ export default function ProtectionScreen() {
   };
 
   return (
-    <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
-          <ArrowLeft size={20} color={palette.text} />
-        </TouchableOpacity>
-        <Text style={styles.title}>حمايات الغرف</Text>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
-          <View style={styles.heroIcon}><ShieldCheck size={24} color={palette.teal} /></View>
-          <Text style={styles.heroTitle}>أدوات الحماية المدفوعة</Text>
-          <Text style={styles.heroCopy}>
-            مانع الطرد ومانع الحظر — دائم أو اشتراك أو باقة، تُشترى بكوين من محفظتك فقط. تمنع إدارة الغرفة (المالك والمشرفين) فقط؛ لا تنفع ضد قرار الإدارة والمخالفات الجسيمة.
-          </Text>
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, entranceStyle]}>
+        <View style={styles.header}>
+          <Button
+            label="رجوع"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+            accessibilityLabel="رجوع"
+            icon={<ArrowLeft size={20} color={colors.text} />}
+          />
+          <AppText variant="h1" style={styles.title}>حمايات الغرف</AppText>
+          <View style={{ width: 44 }} />
         </View>
 
-        <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>رصيد Coin المتاح</Text>
-          <Text style={styles.balance}>{balance.toLocaleString()}</Text>
-        </View>
-
-        {myProtections.length > 0 ? (
-          <View style={styles.activeCard}>
-            {myProtections.map((p, index) => (
-              <View key={p.kind} style={index > 0 ? styles.activeRow : undefined}>
-                <Check size={16} color={p.active ? palette.teal : palette.muted} />
-                <Text style={styles.activeTitle}>
-                  {kindLabels[p.kind] ?? p.kind} —{' '}
-                  {p.active
-                    ? p.permanent
-                      ? 'دائم'
-                      : `ينتهي في ${new Date(p.expires_at as string).toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' })}`
-                    : 'منتهي'}
-                </Text>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <Reveal index={0}>
+            <Card padded style={styles.hero}>
+              <View style={styles.heroIcon}>
+                <ShieldCheck size={24} color={colors.teal} />
               </View>
-            ))}
-          </View>
-        ) : null}
+              <AppText variant="h2" color={colors.text} align="center" style={styles.heroTitle}>
+                أدوات الحماية المدفوعة
+              </AppText>
+              <AppText variant="caption" color={colors.textSecondary} align="center" style={styles.heroCopy}>
+                مانع الطرد ومانع الحظر — دائم أو اشتراك أو باقة، تُشترى بكوين من محفظتك فقط. تمنع إدارة الغرفة (المالك والمشرفون) فقط؛ لا تنفع ضد قرار الإدارة والمخالفات الجسيمة.
+              </AppText>
+            </Card>
+          </Reveal>
 
-        {error ? (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorText}>{error}</Text>
-            <TouchableOpacity onPress={() => void loadProtections()}><Text style={styles.retry}>إعادة المحاولة</Text></TouchableOpacity>
-          </View>
-        ) : null}
+          <Reveal index={1}>
+            <Card padded style={styles.balanceCard}>
+              <View style={styles.balanceRow}>
+                <AppText variant="label" color={colors.textSecondary}>رصيد Coin المتاح</AppText>
+                <AppText variant="numeric" color={colors.gold}>{balance.toLocaleString()}</AppText>
+              </View>
+            </Card>
+          </Reveal>
 
-        <View style={styles.sectionHeading}>
-          <Text style={styles.sectionTitle}>المنتجات المتاحة</Text>
-          <Text style={styles.sectionSubtitle}>الأسعار تحددها إدارة Wattar</Text>
-        </View>
-
-        {loading ? (
-          <View style={styles.state}><ActivityIndicator color={palette.primary} /></View>
-        ) : products.length === 0 && !error ? (
-          <View style={styles.state}><Text style={styles.emptyText}>لا توجد منتجات متاحة حاليًا.</Text></View>
-        ) : (
-          products.map((product) => {
-            const busy = busyId === product.id;
-            const canAfford = balance >= product.price_coins;
-            const current = activeByKind[product.kind];
-            const alreadyPermanent = product.mode === 'permanent' && current?.permanent;
-            return (
-              <View key={product.id} style={styles.planCard}>
-                <View style={styles.planHeading}>
-                  <View style={styles.planIcon}><ShieldCheck size={18} color={palette.teal} /></View>
-                  <View style={styles.planCopy}>
-                    <Text style={styles.planName}>{product.name_ar}</Text>
-                    <Text style={styles.planDuration}>
-                      {product.mode === 'permanent'
-                        ? 'دائم — بلا تاريخ انتهاء'
-                        : `${product.duration_days} يومًا · تُمدد من تاريخ الانتهاء`}
-                    </Text>
+          {myProtections.length > 0 ? (
+            <Reveal index={2}>
+              <Card padded style={styles.activeCard}>
+                {myProtections.map((p, index) => (
+                  <View key={p.kind} style={[styles.activeRow, index > 0 && styles.activeRowSpaced]}>
+                    <Check size={16} color={p.active ? colors.teal : colors.textSecondary} />
+                    <AppText variant="caption" color={p.active ? colors.teal : colors.textSecondary} align="right" style={styles.activeTitle}>
+                      {kindLabels[p.kind] ?? p.kind} —{' '}
+                      {p.active
+                        ? p.permanent
+                          ? 'دائم'
+                          : `ينتهي في ${new Date(p.expires_at as string).toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' })}`
+                        : 'منتهي'}
+                    </AppText>
                   </View>
-                  <Text style={styles.price}>{product.price_coins.toLocaleString()} Coin</Text>
-                </View>
-                <Text style={styles.kindDesc}>{kindDescriptions[product.kind] ?? ''}</Text>
-                <TouchableOpacity
-                  style={[styles.buyButton, (!canAfford || busyId !== null || alreadyPermanent) && styles.buyDisabled]}
-                  disabled={!canAfford || busyId !== null || alreadyPermanent}
-                  onPress={() => void purchase(product)}
-                  accessibilityRole="button"
-                >
-                  {busy ? <ActivityIndicator size="small" color={palette.background} /> : null}
-                  <Text style={styles.buyText}>
-                    {busy
-                      ? 'جارٍ إتمام الطلب...'
-                      : alreadyPermanent
-                        ? 'لديك حماية دائمة من هذا النوع'
-                        : canAfford
-                          ? 'شراء بعملة Coin'
-                          : 'رصيد Coin غير كافٍ'}
-                  </Text>
-                </TouchableOpacity>
-                {busyId !== null && !busy ? (
-                  <View style={styles.busyNote}><X size={12} color={palette.muted} /><Text style={styles.busyText}>انتظر انتهاء الطلب الجاري.</Text></View>
-                ) : null}
-              </View>
-            );
-          })
-        )}
-        <Text style={styles.disclaimer}>
-          الحمايات تُشترى حصراً بكوين من محفظتك ولا تتضمن أي دفع حقيقي عبر متجر التطبيقات. قرار الإدارة والمخالفات الجسيمة يتجاوز كل الحمايات.
-        </Text>
-      </ScrollView>
-    </View>
+                ))}
+              </Card>
+            </Reveal>
+          ) : null}
+
+          {error ? (
+            <Reveal index={2}>
+              <Card padded style={styles.errorCard}>
+                <AppText variant="body" color={colors.danger} align="right">{error}</AppText>
+                <Button label="إعادة المحاولة" onPress={() => void loadProtections()} variant="ghost" size="sm" style={styles.retryButton} />
+              </Card>
+            </Reveal>
+          ) : null}
+
+          <Reveal index={3}>
+            <SectionHeader title="المنتجات المتاحة" caption="الأسعار تحددها إدارة Wattar" accentColor={colors.teal} />
+          </Reveal>
+
+          {loading ? (
+            <View style={styles.skeletonList}>
+              {[...Array(3)].map((_, i) => (
+                <Card key={i} padded style={styles.skeletonCard}>
+                  <Skeleton width="60%" height={14} borderRadius={radius.xs} />
+                  <Skeleton width="100%" height={12} borderRadius={radius.xs} style={{ marginTop: space.sm }} />
+                  <Skeleton width="100%" height={40} borderRadius={radius.md} style={{ marginTop: space.md }} />
+                </Card>
+              ))}
+            </View>
+          ) : products.length === 0 && !error ? (
+            <Reveal index={4}>
+              <Card padded style={styles.emptyCard}>
+                <EmptyState
+                  icon={<ShieldCheck size={24} color={colors.textSecondary} />}
+                  title="لا توجد منتجات متاحة حالياً"
+                  caption="تحقق لاحقاً عند توفر منتجات حماية."
+                />
+              </Card>
+            </Reveal>
+          ) : (
+            products.map((product, index) => {
+              const busy = busyId === product.id;
+              const canAfford = balance >= product.price_coins;
+              const current = activeByKind[product.kind];
+              const alreadyPermanent = product.mode === 'permanent' && current?.permanent;
+              const buttonLabel = busy
+                ? 'جارٍ إتمام الطلب...'
+                : alreadyPermanent
+                  ? 'لديك حماية دائمة من هذا النوع'
+                  : canAfford
+                    ? 'شراء بعملة Coin'
+                    : 'رصيد Coin غير كافٍ';
+              return (
+                <Reveal key={product.id} index={Math.min(index + 4, 8)}>
+                  <Card padded style={styles.planCard}>
+                    <View style={styles.planHeading}>
+                      <View style={styles.planIcon}>
+                        <ShieldCheck size={18} color={colors.teal} />
+                      </View>
+                      <View style={styles.planCopy}>
+                        <AppText variant="title" color={colors.text} align="right">{product.name_ar}</AppText>
+                        <AppText variant="micro" color={colors.textSecondary} align="right">
+                          {product.mode === 'permanent'
+                            ? 'دائم — بلا تاريخ انتهاء'
+                            : `${product.duration_days} يومًا · تُمدد من تاريخ الانتهاء`}
+                        </AppText>
+                      </View>
+                      <AppText variant="bodyStrong" color={colors.gold}>
+                        {product.price_coins.toLocaleString()} Coin
+                      </AppText>
+                    </View>
+
+                    <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.kindDesc}>
+                      {kindDescriptions[product.kind] ?? ''}
+                    </AppText>
+
+                    <Button
+                      label={buttonLabel}
+                      onPress={() => void purchase(product)}
+                      disabled={!canAfford || busyId !== null || alreadyPermanent}
+                      loading={busy}
+                      variant={canAfford && !alreadyPermanent ? 'primary' : 'ghost'}
+                      size="md"
+                      fullWidth
+                      style={styles.buyButton}
+                    />
+
+                    {busyId !== null && !busy ? (
+                      <View style={styles.busyNote}>
+                        <X size={12} color={colors.textSecondary} />
+                        <AppText variant="micro" color={colors.textSecondary}>انتظر انتهاء الطلب الجاري.</AppText>
+                      </View>
+                    ) : null}
+                  </Card>
+                </Reveal>
+              );
+            })
+          )}
+
+          <Reveal index={8}>
+            <AppText variant="micro" color={colors.textSecondary} align="center" style={styles.disclaimer}>
+              الحمايات تُشترى حصراً بكوين من محفظتك ولا تتضمن أي دفع حقيقي عبر متجر التطبيقات. قرار الإدارة والمخالفات الجسيمة يتجاوز كل الحمايات.
+            </AppText>
+          </Reveal>
+        </ScrollView>
+      </Animated.View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.background },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 54, paddingBottom: 12 },
-  backButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
-  title: { color: palette.text, fontSize: 21, fontFamily: fonts.bold },
-  content: { paddingHorizontal: 16, paddingBottom: 36 },
-  hero: { alignItems: 'center', padding: 21, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: colors.tealEdge },
-  heroIcon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tealSoft },
-  heroTitle: { color: palette.text, fontSize: 20, fontFamily: fonts.bold, marginTop: 13 },
-  heroCopy: { color: palette.muted, fontSize: 12, lineHeight: 20, textAlign: 'center', marginTop: 8 },
-  balanceCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, marginTop: 12, borderRadius: 16, backgroundColor: palette.elevated, borderWidth: 1, borderColor: palette.border },
-  balanceLabel: { color: palette.muted, fontSize: 12 },
-  balance: { color: palette.gold, fontSize: 18, fontFamily: fonts.bold },
-  activeCard: { padding: 14, marginTop: 12, borderRadius: 16, backgroundColor: colors.tealSoft, borderWidth: 1, borderColor: colors.tealEdge, gap: 8 },
-  activeRow: { marginTop: 8 },
-  activeTitle: { color: palette.teal, fontSize: 13, fontFamily: fonts.semibold, flex: 1, textAlign: 'right' },
-  sectionHeading: { marginTop: 22, marginBottom: 10 },
-  sectionTitle: { color: palette.text, fontSize: 16, fontFamily: fonts.bold, textAlign: 'right' },
-  sectionSubtitle: { color: palette.muted, fontSize: 11, marginTop: 4, textAlign: 'right' },
-  planCard: { padding: 15, marginBottom: 11, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
-  planHeading: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  planIcon: { width: 39, height: 39, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tealSoft },
-  planCopy: { flex: 1 },
-  planName: { color: palette.text, fontSize: 14, fontFamily: fonts.bold, textAlign: 'right' },
-  planDuration: { color: palette.muted, fontSize: 10, marginTop: 5, textAlign: 'right' },
-  kindDesc: { color: palette.muted, fontSize: 11, lineHeight: 18, marginTop: 10, textAlign: 'right' },
-  price: { color: palette.gold, fontSize: 12, fontFamily: fonts.bold },
-  buyButton: { minHeight: 43, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 14, borderRadius: 12, backgroundColor: palette.teal },
-  buyDisabled: { opacity: 0.55 },
-  buyText: { color: palette.background, fontSize: 12, fontFamily: fonts.bold },
-  busyNote: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 },
-  busyText: { color: palette.muted, fontSize: 10 },
-  state: { alignItems: 'center', padding: 25 },
-  emptyText: { color: palette.muted, fontSize: 12 },
-  errorCard: { padding: 13, marginTop: 12, borderRadius: 14, backgroundColor: colors.dangerSoft },
-  errorText: { color: palette.danger, fontSize: 12, textAlign: 'right' },
-  retry: { color: palette.gold, marginTop: 8, textAlign: 'right' },
-  disclaimer: { color: palette.muted, fontSize: 10, lineHeight: 17, textAlign: 'center', marginTop: 12, paddingHorizontal: 4 },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
+  title: { flex: 1, textAlign: 'center' },
+  content: { paddingBottom: space.xxxl },
+  hero: { alignItems: 'center', marginBottom: space.md, borderColor: colors.tealEdge },
+  heroIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.tealSoft,
+    marginBottom: space.sm,
+  },
+  heroTitle: { marginBottom: space.xs },
+  heroCopy: { lineHeight: 20, maxWidth: 320 },
+  balanceCard: { marginBottom: space.md },
+  balanceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  activeCard: { marginBottom: space.md, borderColor: colors.tealEdge, backgroundColor: colors.tealSoft },
+  activeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  activeRowSpaced: { marginTop: space.sm },
+  activeTitle: { flex: 1 },
+  errorCard: { alignItems: 'flex-end', gap: space.sm, marginBottom: space.md },
+  retryButton: { alignSelf: 'flex-start' },
+  skeletonList: { gap: space.sm },
+  skeletonCard: { marginBottom: 0 },
+  emptyCard: { marginBottom: space.md },
+  planCard: { marginBottom: space.sm },
+  planHeading: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  planIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.tealSoft,
+  },
+  planCopy: { flex: 1, gap: 2, alignItems: 'flex-end' },
+  kindDesc: { marginTop: space.sm, lineHeight: 20 },
+  buyButton: { marginTop: space.md },
+  busyNote: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.sm },
+  disclaimer: { marginTop: space.md, lineHeight: 18, paddingHorizontal: space.xs },
 });

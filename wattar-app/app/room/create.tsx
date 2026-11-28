@@ -1,19 +1,18 @@
-/**
- * Wattar App — صفحة إنشاء غرفة صوتية جديدة
- */
 import React, { useEffect, useState } from 'react';
-import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, ScrollView, StyleSheet, TextInput, View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
-import { supabase, callFunction } from '@/lib/supabase';
+import { ArrowLeft, Globe, Lock, Mic } from 'lucide-react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { Mic, Lock, Globe } from 'lucide-react-native';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { SectionHeader } from '@/components/ui/Display';
+import { AppText, Reveal } from '@/components/ui';
 
 export default function CreateRoomScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useAuthStore();
   const [name, setName] = useState('');
@@ -25,8 +24,16 @@ export default function CreateRoomScreen() {
   const [category, setCategory] = useState('chat');
   const [loading, setLoading] = useState(false);
 
+  const entrance = useSharedValue(0);
   useEffect(() => {
-    // خيارات المقاعد يحددها الأدمن (M6.2) — القراءة من الإعدادات العامة
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, [entrance]);
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 12 }],
+  }));
+
+  useEffect(() => {
     supabase
       .from('admin_settings')
       .select('value')
@@ -37,12 +44,12 @@ export default function CreateRoomScreen() {
         const value = data?.value;
         if (Array.isArray(value)) {
           const options = value
-            .map(v => (typeof v === 'number' && Number.isInteger(v) ? v : Number(v)))
+            .map((v) => (typeof v === 'number' && Number.isInteger(v) ? v : Number(v)))
             .filter((n, i, arr) => Number.isInteger(n) && n >= 2 && n <= 16 && arr.indexOf(n) === i)
             .sort((a, b) => a - b);
           if (options.length > 0) {
             setSeatOptions(options);
-            setSeatCount(current => (options.includes(current) ? current : options[0]));
+            setSeatCount((current) => (options.includes(current) ? current : options[0]));
           }
         }
       });
@@ -65,7 +72,6 @@ export default function CreateRoomScreen() {
 
     setLoading(true);
     try {
-      // M6.6: الإنشاء عبر دالة خادمية — كلمة المرور تُخزَّن مشفرة ولا تُرسل نصاً صريحاً للقاعدة
       const { data: roomId, error } = await supabase.rpc('create_wattar_room', {
         p_name: name.trim(),
         p_description: description.trim() || null,
@@ -77,8 +83,8 @@ export default function CreateRoomScreen() {
 
       if (error) throw error;
       router.replace(`/room/${roomId}`);
-    } catch (err: any) {
-      Alert.alert('خطأ', err.message);
+    } catch (err: unknown) {
+      Alert.alert('خطأ', err instanceof Error ? err.message : 'تعذر إنشاء الغرفة.');
     } finally {
       setLoading(false);
     }
@@ -93,183 +99,206 @@ export default function CreateRoomScreen() {
   ];
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Text style={styles.title}>إنشاء غرفة جديدة</Text>
-        <Text style={styles.subtitle}>أنشئ غرفتك وادعو أصدقاءك</Text>
-      </View>
-
-      <View style={styles.formCard}>
-        <Text style={styles.label}>اسم الغرفة *</Text>
-        <TextInput
-          style={styles.input}
-          value={name}
-          onChangeText={setName}
-          placeholder="مثال: جلسة مسائية"
-          placeholderTextColor={colors.textMuted}
-          maxLength={100}
-        />
-
-        <Text style={styles.label}>الوصف (اختياري)</Text>
-        <TextInput
-          style={[styles.input, styles.textarea]}
-          value={description}
-          onChangeText={setDescription}
-          placeholder="عن ماذا الغرفة؟"
-          placeholderTextColor={colors.textMuted}
-          multiline
-          numberOfLines={3}
-          maxLength={200}
-        />
-
-        <Text style={styles.label}>عدد المقاعد</Text>
-        <View style={styles.seatsRow}>
-          {seatOptions.map(n => (
-            <TouchableOpacity
-              key={n}
-              style={[styles.seatBtn, seatCount === n && styles.seatBtnActive]}
-              onPress={() => setSeatCount(n)}
-            >
-              <Mic size={18} color={seatCount === n ? colors.text : colors.textMuted} />
-              <Text style={[styles.seatText, seatCount === n && styles.seatTextActive]}>{n} مقاعد</Text>
-            </TouchableOpacity>
-          ))}
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, entranceStyle]}>
+        <View style={styles.header}>
+          <Button
+            label="رجوع"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+            accessibilityLabel="رجوع"
+            icon={<ArrowLeft size={20} color={colors.text} />}
+          />
+          <View style={styles.headerCopy}>
+            <AppText variant="h1" align="right">إنشاء غرفة جديدة</AppText>
+            <AppText variant="caption" color={colors.textSecondary} align="right">أنشئ غرفتك وادعُ أصدقاءك</AppText>
+          </View>
+          <View style={{ width: 44 }} />
         </View>
 
-        <Text style={styles.label}>التصنيف</Text>
-        <View style={styles.categoriesRow}>
-          {categories.map(c => (
-            <TouchableOpacity
-              key={c.id}
-              style={[styles.catBtn, category === c.id && styles.catBtnActive]}
-              onPress={() => setCategory(c.id)}
-            >
-              <Text style={styles.catIcon}>{c.icon}</Text>
-              <Text style={[styles.catText, category === c.id && styles.catTextActive]}>{c.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <Reveal index={0}>
+            <Card padded style={styles.formCard}>
+              <AppText variant="label" color={colors.textSecondary} align="right" style={styles.label}>اسم الغرفة *</AppText>
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                placeholder="مثال: جلسة مسائية"
+                placeholderTextColor={colors.textSecondary}
+                maxLength={100}
+              />
 
-        <Text style={styles.label}>نوع الغرفة</Text>
-        <View style={styles.typeRow}>
-          <TouchableOpacity
-            style={[styles.typeBtn, !isPrivate && styles.typeBtnActive]}
-            onPress={() => setIsPrivate(false)}
-          >
-            <Globe size={18} color={!isPrivate ? colors.text : colors.textMuted} />
-            <Text style={[styles.typeText, !isPrivate && styles.typeTextActive]}>عامة</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.typeBtn, isPrivate && styles.typeBtnActive]}
-            onPress={() => setIsPrivate(true)}
-          >
-            <Lock size={18} color={isPrivate ? colors.text : colors.textMuted} />
-            <Text style={[styles.typeText, isPrivate && styles.typeTextActive]}>خاصة</Text>
-          </TouchableOpacity>
-        </View>
+              <AppText variant="label" color={colors.textSecondary} align="right" style={styles.label}>الوصف (اختياري)</AppText>
+              <TextInput
+                style={[styles.input, styles.textarea]}
+                value={description}
+                onChangeText={setDescription}
+                placeholder="عن ماذا الغرفة؟"
+                placeholderTextColor={colors.textSecondary}
+                multiline
+                numberOfLines={3}
+                maxLength={200}
+              />
 
-        {isPrivate && (
-          <>
-            <Text style={styles.label}>كلمة المرور</Text>
-            <TextInput
-              style={styles.input}
-              value={password}
-              onChangeText={setPassword}
-              placeholder="••••"
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry
-            />
-          </>
-        )}
+              <SectionHeader title="عدد المقاعد" accentColor={colors.primary} />
+              <View style={styles.seatsRow}>
+                {seatOptions.map((n) => {
+                  const active = seatCount === n;
+                  return (
+                    <Pressable
+                      key={n}
+                      style={[styles.seatBtn, active && styles.seatBtnActive]}
+                      onPress={() => setSeatCount(n)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Mic size={18} color={active ? colors.text : colors.textSecondary} />
+                      <AppText variant="label" color={active ? colors.text : colors.textSecondary}>{n} مقاعد</AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-        <TouchableOpacity
-          style={[styles.createButton, loading && styles.createButtonDisabled]}
-          onPress={handleCreate}
-          disabled={loading}
-        >
-          <Text style={styles.createButtonText}>
-            {loading ? 'جاري الإنشاء...' : 'إنشاء الغرفة'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </ScrollView>
+              <SectionHeader title="التصنيف" accentColor={colors.teal} />
+              <View style={styles.categoriesRow}>
+                {categories.map((c) => {
+                  const active = category === c.id;
+                  return (
+                    <Pressable
+                      key={c.id}
+                      style={[styles.catBtn, active && styles.catBtnActive]}
+                      onPress={() => setCategory(c.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <AppText variant="body">{c.icon}</AppText>
+                      <AppText variant="caption" color={active ? colors.text : colors.textSecondary} style={active ? styles.catTextActive : undefined}>
+                        {c.label}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <SectionHeader title="نوع الغرفة" accentColor={colors.gold} />
+              <View style={styles.typeRow}>
+                <Pressable
+                  style={[styles.typeBtn, !isPrivate && styles.typeBtnActive]}
+                  onPress={() => setIsPrivate(false)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: !isPrivate }}
+                >
+                  <Globe size={18} color={!isPrivate ? colors.text : colors.textSecondary} />
+                  <AppText variant="label" color={!isPrivate ? colors.text : colors.textSecondary}>عامة</AppText>
+                </Pressable>
+                <Pressable
+                  style={[styles.typeBtn, isPrivate && styles.typeBtnActive]}
+                  onPress={() => setIsPrivate(true)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isPrivate }}
+                >
+                  <Lock size={18} color={isPrivate ? colors.text : colors.textSecondary} />
+                  <AppText variant="label" color={isPrivate ? colors.text : colors.textSecondary}>خاصة</AppText>
+                </Pressable>
+              </View>
+
+              {isPrivate ? (
+                <>
+                  <AppText variant="label" color={colors.textSecondary} align="right" style={styles.label}>كلمة المرور</AppText>
+                  <TextInput
+                    style={styles.input}
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder="••••"
+                    placeholderTextColor={colors.textSecondary}
+                    secureTextEntry
+                  />
+                </>
+              ) : null}
+
+              <Button
+                label={loading ? 'جارٍ الإنشاء...' : 'إنشاء الغرفة'}
+                onPress={() => void handleCreate()}
+                disabled={loading}
+                loading={loading}
+                variant="primary"
+                size="lg"
+                fullWidth
+                style={styles.createButton}
+              />
+            </Card>
+          </Reveal>
+        </ScrollView>
+      </Animated.View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  header: { padding: 16, paddingTop: 60, paddingBottom: 24 },
-  title: { color: colors.text, fontSize: 24, fontFamily: fonts.bold },
-  subtitle: { color: colors.textSecondary, fontSize: 14, marginTop: 4 },
-  formCard: { padding: 16, gap: 12 },
-  label: { color: colors.textSecondary, fontSize: 13, marginBottom: 4 },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
+  headerCopy: { flex: 1, gap: 2 },
+  content: { paddingBottom: space.xxxl },
+  formCard: { gap: space.xs },
+  label: { marginTop: space.sm, marginBottom: space.xs },
   input: {
-    backgroundColor: colors.surface,
+    minHeight: 50,
+    backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
     color: colors.text,
-    fontSize: 15,
+    fontSize: 14,
+    fontFamily: fonts.medium,
+    textAlign: 'right',
   },
-  textarea: { minHeight: 70, textAlignVertical: 'top' },
-  seatsRow: { flexDirection: 'row', gap: 8 },
+  textarea: { minHeight: 84, textAlignVertical: 'top' },
+  seatsRow: { flexDirection: 'row', gap: space.sm, marginBottom: space.sm },
   seatBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
+    gap: space.xs,
+    paddingVertical: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  seatBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  seatText: { color: colors.textSecondary, fontSize: 14 },
-  seatTextActive: { color: colors.text, fontFamily: fonts.semibold },
-  categoriesRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  seatBtnActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  categoriesRow: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', marginBottom: space.sm },
   catBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: colors.surface,
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  catBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  catIcon: { fontSize: 14 },
-  catText: { color: colors.textSecondary, fontSize: 12 },
-  catTextActive: { color: colors.text },
-  typeRow: { flexDirection: 'row', gap: 8 },
+  catBtnActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  catTextActive: { fontFamily: fonts.semibold },
+  typeRow: { flexDirection: 'row', gap: space.sm, marginBottom: space.sm },
   typeBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
+    gap: space.xs,
+    paddingVertical: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  typeBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  typeText: { color: colors.textSecondary, fontSize: 14 },
-  typeTextActive: { color: colors.text, fontFamily: fonts.semibold },
-  createButton: {
-    backgroundColor: colors.primary,
-    height: 52,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 16,
-  },
-  createButtonDisabled: { opacity: 0.5 },
-  createButtonText: { color: colors.text, fontSize: 16, fontFamily: fonts.bold },
+  typeBtnActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  createButton: { marginTop: space.lg },
 });

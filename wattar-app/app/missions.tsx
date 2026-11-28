@@ -1,19 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { RefreshControl, ScrollView, StyleSheet, View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Check, Clock3, Sparkles, Target } from 'lucide-react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { AppText, EmptyState, Reveal, Skeleton } from '@/components/ui';
 
 interface DailyMission {
   mission_id: string;
@@ -35,7 +31,6 @@ interface DailyMission {
 }
 
 export default function MissionsScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const loadProfile = useAuthStore((state) => state.loadProfile);
   const [missions, setMissions] = useState<DailyMission[]>([]);
@@ -43,6 +38,15 @@ export default function MissionsScreen() {
   const [busyMission, setBusyMission] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, [entrance]);
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 12 }],
+  }));
 
   const loadMissions = useCallback(async () => {
     setLoading(true);
@@ -98,135 +102,185 @@ export default function MissionsScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
-          <ArrowLeft size={20} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.title}>مهمات اليوم</Text>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={loadMissions} tintColor={colors.gold} />}
-      >
-        <View style={styles.hero}>
-          <View style={styles.heroIcon}><Target size={23} color={colors.gold} /></View>
-          <Text style={styles.heroTitle}>تقدّم والعب مجانًا</Text>
-          <Text style={styles.heroCopy}>أكمل أهدافًا مجتمعية واستلم Coin وXP. كل مهمة تعطي حتى 100 Coin مجانًا، والـCoin عملة اللعب والهدايا داخل التطبيق.</Text>
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, entranceStyle]}>
+        <View style={styles.header}>
+          <Button
+            label="رجوع"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+            accessibilityLabel="رجوع"
+            icon={<ArrowLeft size={20} color={colors.text} />}
+          />
+          <AppText variant="h1" style={styles.title}>مهمات اليوم</AppText>
+          <View style={{ width: 44 }} />
         </View>
 
-        {notice ? <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text> : null}
-        {error ? (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorText}>{error}</Text>
-            <TouchableOpacity onPress={() => void loadMissions()}><Text style={styles.retry}>إعادة المحاولة</Text></TouchableOpacity>
-          </View>
-        ) : null}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={loadMissions} tintColor={colors.gold} />}
+        >
+          <Reveal index={0}>
+            <Card padded style={styles.hero}>
+              <View style={styles.heroIcon}><Target size={24} color={colors.gold} /></View>
+              <AppText variant="h2" align="right">تقدّم والعب مجانًا</AppText>
+              <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.heroCopy}>
+                أكمل أهدافًا مجتمعية واستلم Coin وXP. كل مهمة تعطي حتى 100 Coin مجانًا، والـCoin عملة اللعب والهدايا داخل التطبيق.
+              </AppText>
+            </Card>
+          </Reveal>
 
-        {loading && missions.length === 0 ? (
-          <View style={styles.state}><ActivityIndicator color={colors.primary} /></View>
-        ) : missions.length === 0 && !error ? (
-          <View style={styles.state}>
-            <Sparkles size={25} color={colors.primary} />
-            <Text style={styles.emptyTitle}>لا توجد مهمات نشطة الآن</Text>
-            <Text style={styles.emptyCopy}>ارجع لاحقًا لاكتشاف أهداف جديدة.</Text>
-          </View>
-        ) : missions.map((mission) => {
-          const progress = Math.min(mission.current_progress, mission.target_count);
-          const completed = progress >= mission.target_count;
-          return (
-            <View key={mission.mission_id} style={styles.card}>
-              <View style={styles.cardTop}>
-                <View style={styles.missionIcon}>
-                  {mission.is_claimed ? <Check size={18} color={colors.success} /> : <Clock3 size={18} color={colors.primary} />}
-                </View>
-                <View style={styles.missionCopy}>
-                  <Text style={styles.missionTitle}>{mission.title}</Text>
-                  <Text style={styles.missionDescription}>{mission.description}</Text>
-                </View>
-              </View>
+          {notice ? (
+            <Reveal index={1}>
+              <Card padded style={styles.noticeCard}>
+                <AppText variant="label" color={colors.success} align="right">{notice}</AppText>
+              </Card>
+            </Reveal>
+          ) : null}
 
-              <View style={styles.progressRow}>
-                <Text style={styles.progressLabel}>التقدم</Text>
-                <Text style={styles.progressValue}>{progress} / {mission.target_count}</Text>
-              </View>
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, { width: `${Math.min(100, (progress / mission.target_count) * 100)}%` }]} />
-              </View>
+          {error ? (
+            <Reveal index={1}>
+              <Card padded style={styles.errorCard}>
+                <AppText variant="caption" color={colors.danger} align="right">{error}</AppText>
+                <Button label="إعادة المحاولة" onPress={() => void loadMissions()} variant="ghost" size="sm" />
+              </Card>
+            </Reveal>
+          ) : null}
 
-              <View style={styles.rewardRow}>
-                <Text style={styles.rewardLabel}>المكافأة</Text>
-                <Text style={styles.rewardValue}>
-                  {[
-                    mission.reward_gold > 0 ? `${mission.reward_gold.toLocaleString()} Coin` : null,
-                    mission.reward_xp > 0 ? `${mission.reward_xp.toLocaleString()} XP` : null,
-                  ].filter(Boolean).join(' · ') || '—'}
-                </Text>
-              </View>
+          {loading && missions.length === 0 ? (
+            <Card padded style={styles.skeletonCard}>
+              <Skeleton width="70%" height={16} borderRadius={radius.xs} />
+              <Skeleton width="100%" height={10} borderRadius={radius.xs} style={{ marginTop: space.md }} />
+              <Skeleton width="100%" height={8} borderRadius={radius.xs} style={{ marginTop: space.sm }} />
+            </Card>
+          ) : missions.length === 0 && !error ? (
+            <Reveal index={2}>
+              <Card padded>
+                <EmptyState
+                  icon={<Sparkles size={24} color={colors.primary} />}
+                  title="لا توجد مهمات نشطة الآن"
+                  caption="ارجع لاحقًا لاكتشاف أهداف جديدة."
+                />
+              </Card>
+            </Reveal>
+          ) : missions.map((mission, index) => {
+            const progress = Math.min(mission.current_progress, mission.target_count);
+            const completed = progress >= mission.target_count;
+            const pct = Math.min(100, (progress / mission.target_count) * 100);
+            return (
+              <Reveal key={mission.mission_id} index={Math.min(index + 2, 8)}>
+                <Card padded style={styles.card}>
+                  <View style={styles.cardTop}>
+                    <View style={[styles.missionIcon, mission.is_claimed && styles.missionIconDone]}>
+                      {mission.is_claimed ? <Check size={18} color={colors.success} /> : <Clock3 size={18} color={colors.primary} />}
+                    </View>
+                    <View style={styles.missionCopy}>
+                      <AppText variant="label" color={colors.text} align="right">{mission.title}</AppText>
+                      <AppText variant="caption" color={colors.textSecondary} align="right">{mission.description}</AppText>
+                    </View>
+                  </View>
 
-              {mission.reward_gift_name ? (
-                <View style={styles.giftRow}>
-                  <Text style={styles.giftEmoji}>{mission.reward_gift_emoji ?? '🎁'}</Text>
-                  <Text style={styles.giftText}>
-                    هدية رمزية إلى حقيبتك: {mission.reward_gift_name}
-                    {Number(mission.reward_gift_quantity ?? 1) > 1 ? ` ×${mission.reward_gift_quantity}` : ''}
-                  </Text>
-                </View>
-              ) : null}
+                  <View style={styles.progressRow}>
+                    <AppText variant="micro" color={colors.textSecondary}>التقدم</AppText>
+                    <AppText variant="micro" color={colors.text}>{progress} / {mission.target_count}</AppText>
+                  </View>
+                  <View style={styles.progressTrack}>
+                    <View style={[styles.progressFill, { width: `${pct}%` }, completed && styles.progressFillDone]} />
+                  </View>
 
-              <TouchableOpacity
-                style={[styles.claimButton, (!completed || mission.is_claimed || busyMission === mission.mission_id) && styles.claimButtonDisabled]}
-                disabled={!completed || mission.is_claimed || busyMission === mission.mission_id}
-                onPress={() => void claimMission(mission)}
-              >
-                {busyMission === mission.mission_id
-                  ? <ActivityIndicator size="small" color={colors.background} />
-                  : <Text style={styles.claimText}>{mission.is_claimed ? 'تم الاستلام اليوم' : completed ? 'استلام المكافأة' : 'أكمل المهمة أولًا'}</Text>}
-              </TouchableOpacity>
-            </View>
-          );
-        })}
-      </ScrollView>
-    </View>
+                  <View style={styles.rewardRow}>
+                    <AppText variant="micro" color={colors.textSecondary}>المكافأة</AppText>
+                    <AppText variant="micro" color={colors.gold}>
+                      {[
+                        mission.reward_gold > 0 ? `${mission.reward_gold.toLocaleString()} Coin` : null,
+                        mission.reward_xp > 0 ? `${mission.reward_xp.toLocaleString()} XP` : null,
+                      ].filter(Boolean).join(' · ') || '—'}
+                    </AppText>
+                  </View>
+
+                  {mission.reward_gift_name ? (
+                    <View style={styles.giftRow}>
+                      <AppText variant="caption">{mission.reward_gift_emoji ?? '🎁'}</AppText>
+                      <AppText variant="micro" color={colors.primaryLight} align="right" style={styles.giftText}>
+                        هدية رمزية إلى حقيبتك: {mission.reward_gift_name}
+                        {Number(mission.reward_gift_quantity ?? 1) > 1 ? ` ×${mission.reward_gift_quantity}` : ''}
+                      </AppText>
+                    </View>
+                  ) : null}
+
+                  <Button
+                    label={mission.is_claimed ? 'تم الاستلام اليوم' : completed ? 'استلام المكافأة' : 'أكمل المهمة أولًا'}
+                    onPress={() => void claimMission(mission)}
+                    disabled={!completed || mission.is_claimed || busyMission === mission.mission_id}
+                    loading={busyMission === mission.mission_id}
+                    variant={completed && !mission.is_claimed ? 'gold' : 'ghost'}
+                    size="md"
+                    fullWidth
+                    style={styles.claimButton}
+                  />
+                </Card>
+              </Reveal>
+            );
+          })}
+        </ScrollView>
+      </Animated.View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background, paddingTop: 54 },
-  header: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, marginBottom: 14 },
-  backButton: { position: 'absolute', left: 16, padding: 8 },
-  title: { color: colors.text, fontSize: 20, fontFamily: fonts.bold },
-  content: { paddingHorizontal: 16, paddingBottom: 36, gap: 12 },
-  hero: { padding: 17, borderRadius: 22, backgroundColor: colors.primaryHaze, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'flex-end' },
-  heroIcon: { width: 42, height: 42, borderRadius: 15, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 11 },
-  heroTitle: { color: colors.text, fontSize: 17, fontFamily: fonts.black },
-  heroCopy: { color: colors.textSecondary, textAlign: 'right', lineHeight: 20, fontSize: 12, marginTop: 7 },
-  notice: { color: colors.success, textAlign: 'right', backgroundColor: colors.successSoft, padding: 12, borderRadius: 12 },
-  errorCard: { padding: 14, borderRadius: 14, backgroundColor: colors.dangerSoft, gap: 8 },
-  errorText: { color: colors.danger, textAlign: 'right' },
-  retry: { color: colors.gold, textAlign: 'right', fontFamily: fonts.bold },
-  state: { minHeight: 180, alignItems: 'center', justifyContent: 'center', gap: 9, padding: 20 },
-  emptyTitle: { color: colors.text, fontSize: 15, fontFamily: fonts.bold },
-  emptyCopy: { color: colors.textSecondary, textAlign: 'center', fontSize: 12 },
-  card: { padding: 15, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  missionIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  missionCopy: { flex: 1, gap: 4, alignItems: 'flex-end' },
-  missionTitle: { color: colors.text, fontSize: 14, fontFamily: fonts.bold, textAlign: 'right' },
-  missionDescription: { color: colors.textSecondary, fontSize: 11, lineHeight: 17, textAlign: 'right' },
-  progressRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, marginBottom: 7 },
-  progressLabel: { color: colors.textSecondary, fontSize: 11 },
-  progressValue: { color: colors.text, fontSize: 11, fontFamily: fonts.semibold },
-  progressTrack: { height: 7, borderRadius: 4, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
+  title: { flex: 1, textAlign: 'center' },
+  content: { paddingBottom: space.xxxl, gap: space.md },
+  hero: { gap: space.sm },
+  heroIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: colors.goldSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-end',
+    borderWidth: 1,
+    borderColor: colors.goldLine,
+  },
+  heroCopy: { lineHeight: 20 },
+  noticeCard: { backgroundColor: colors.successSoft, borderColor: colors.successLine },
+  errorCard: { gap: space.sm },
+  skeletonCard: { gap: 0 },
+  card: { gap: 0 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  missionIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  missionIconDone: { backgroundColor: colors.successSoft },
+  missionCopy: { flex: 1, gap: 4 },
+  progressRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.md, marginBottom: space.xs },
+  progressTrack: { height: 8, borderRadius: 4, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
   progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 4 },
-  rewardRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 13 },
-  rewardLabel: { color: colors.textSecondary, fontSize: 11 },
-  rewardValue: { color: colors.gold, fontSize: 11, fontFamily: fonts.bold },
-  giftRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 9, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.borderStrong },
-  giftEmoji: { fontSize: 15 },
-  giftText: { flex: 1, color: colors.primaryLight, fontSize: 11, lineHeight: 16, textAlign: 'right', fontFamily: fonts.semibold },
-  claimButton: { minHeight: 42, marginTop: 13, borderRadius: 13, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
-  claimButtonDisabled: { backgroundColor: colors.surfaceMuted },
-  claimText: { color: colors.background, fontSize: 12, fontFamily: fonts.black },
+  progressFillDone: { backgroundColor: colors.success },
+  rewardRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.md },
+  giftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    marginTop: space.sm,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  giftText: { flex: 1, lineHeight: 17 },
+  claimButton: { marginTop: space.md },
 });

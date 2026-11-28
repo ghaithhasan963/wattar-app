@@ -1,24 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Image,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, ActivityIndicator, Image, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Coins, Gift, Sparkles } from 'lucide-react-native';
 import { callFunction, supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, radius, space, motion, gradients } from '@/lib/theme';
 import { CurrencyIcon } from '@/components/CurrencyIcon';
 import { GiftEffectOverlay, GiftEffectPayload } from '@/components/GiftEffectOverlay';
+import { Screen } from '@/components/ui/Screen';
+import { SectionHeader } from '@/components/ui/Display';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Chip } from '@/components/ui/Controls';
+import { AppText, Avatar, EmptyState, Reveal, Skeleton } from '@/components/ui';
+import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 
 interface GiftItem {
   id: string;
@@ -66,14 +62,6 @@ const rarityLabels: Record<string, string> = {
   legendary: 'أسطورية',
 };
 
-const rarityColors: Record<string, string> = {
-  common: colors.textSecondary,
-  uncommon: colors.success,
-  rare: colors.primaryLight,
-  epic: colors.primary,
-  legendary: colors.gold,
-};
-
 const typeLabels: Record<string, string> = {
   normal: 'عادية',
   animated: 'متحركة',
@@ -83,6 +71,14 @@ const typeLabels: Record<string, string> = {
   rare: 'نادرة',
   collective: 'جماعية',
   occasion: 'مناسبات',
+};
+
+const rarityColors: Record<string, string> = {
+  common: colors.textSecondary,
+  uncommon: colors.success,
+  rare: colors.primaryLight,
+  epic: colors.primary,
+  legendary: colors.gold,
 };
 
 export default function StoreScreen() {
@@ -98,6 +94,17 @@ export default function StoreScreen() {
   const [category, setCategory] = useState<string | null>(null);
   const [effect, setEffect] = useState<GiftEffectPayload | null>(null);
   const sendAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
+
+  // Entrance animation
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, []);
+
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 16 }],
+  }));
 
   const loadStore = useCallback(async () => {
     setLoading(true);
@@ -199,253 +206,395 @@ export default function StoreScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
-          <ArrowLeft size={20} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.title}>متجر الهدايا</Text>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
-          <View style={styles.heroIcon}><Gift size={22} color={colors.gold} /></View>
-          <Text style={styles.heroTitle}>اختَر هدية وشاركها</Text>
-          <Text style={styles.heroCopy}>ادفع Coins عند الإرسال فقط. الهدايا تُسوّى بأمان، ولا يوجد تحويل بين عملة اللعب ورصيد Coin.</Text>
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, entranceStyle]}>
+        <View style={styles.header}>
+          <Button
+            label="رجوع"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+            accessibilityLabel="رجوع"
+            icon={<ArrowLeft size={20} color={colors.text} />}
+          />
+          <AppText variant="h1" style={{ flex: 1, textAlign: 'center' }}>متجر الهدايا</AppText>
+          <View style={{ width: 44 }} />
         </View>
 
-        <View style={styles.walletCard}>
-          <View style={styles.walletHeader}>
-            <View style={styles.currencyCopy}>
-              <Text style={styles.walletTitle}>رصيد Coin</Text>
-              <Text style={styles.currencyBalance}>{balance.toLocaleString()}</Text>
+        <Reveal index={0}>
+          <Card padded style={styles.heroCard} gradient={gradients.hero}>
+            <View style={styles.heroContent}>
+              <View style={styles.heroIcon}><Gift size={26} color={colors.gold} /></View>
+              <AppText variant="h2" color={colors.text} style={styles.heroTitle}>اختَر هدية وشاركها</AppText>
+              <AppText variant="caption" color={colors.textSecondary} style={styles.heroCopy}>
+                ادفع Coins عند الإرسال فقط. الهدايا تُسوّى بأمان، ولا يوجد تحويل بين عملة اللعب ورصيد Coin.
+              </AppText>
             </View>
-            <CurrencyIcon currency="coin" size={40} />
-          </View>
-          <Text style={styles.walletNote}>Coin للشحن والهدايا والألعاب داخل Wattar، ولا تُسحب نقدًا.</Text>
-        </View>
+          </Card>
+        </Reveal>
+
+        <Reveal index={1}>
+          <Card padded style={styles.walletCard} gradient={gradients.gold}>
+            <View style={styles.walletHeader}>
+              <View style={styles.currencyCopy}>
+                <AppText variant="label" color={colors.inkGold}>رصيد Coin</AppText>
+                <AppText variant="numeric" color={colors.inkGold}>{balance.toLocaleString()}</AppText>
+              </View>
+              <CurrencyIcon currency="coin" size={44} />
+            </View>
+            <AppText variant="caption" color={colors.inkGold} style={styles.walletNote}>
+              Coin للشحن والهدايا والألعاب داخل Wattar، ولا تُسحب نقدًا.
+            </AppText>
+          </Card>
+        </Reveal>
 
         {error ? (
-          <View style={styles.errorCard}>
-            <Text style={styles.errorText}>{error}</Text>
-            <TouchableOpacity onPress={() => void loadStore()}><Text style={styles.retry}>إعادة المحاولة</Text></TouchableOpacity>
-          </View>
+          <Reveal index={2}>
+            <Card padded style={styles.errorCard}>
+              <AppText variant="body" color={colors.danger} align="center">{error}</AppText>
+              <Button label="إعادة المحاولة" onPress={() => void loadStore()} variant="ghost" size="sm" style={styles.retryButton} />
+            </Card>
+          </Reveal>
         ) : null}
 
         {activeCampaign ? (
-          <View style={styles.campaignCard}>
-            <Sparkles size={16} color={colors.gold} />
-            <Text style={styles.campaignText} numberOfLines={2}>
-              {activeCampaign.campaign} — خصم {activeCampaign.discount_percent}% على الهدايا المشاركة
-            </Text>
-          </View>
+          <Reveal index={3}>
+            <Card padded style={styles.campaignCard}>
+              <View style={styles.campaignContent}>
+                <Sparkles size={18} color={colors.gold} />
+                <AppText variant="body" color={colors.gold} numberOfLines={2} style={styles.campaignText}>
+                  {activeCampaign.campaign} — خصم {activeCampaign.discount_percent}% على الهدايا المشاركة
+                </AppText>
+              </View>
+            </Card>
+          </Reveal>
         ) : null}
 
-        <View style={styles.sectionHeading}>
-          <Text style={styles.sectionTitle}>الهدايا المتاحة</Text>
-          <Text style={styles.sectionSubtitle}>الأسعار بوحدة Coins لكل هدية — تُخصم عند الإرسال</Text>
-        </View>
+        <Reveal index={4}>
+          <SectionHeader
+            title="الهدايا المتاحة"
+            caption="الأسعار بوحدة Coins لكل هدية — تُخصم عند الإرسال"
+            accentColor={colors.gold}
+          />
+        </Reveal>
 
         {categories.length > 1 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            <TouchableOpacity
-              onPress={() => setCategory(null)}
-              style={[styles.chip, category === null && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, category === null && styles.chipTextActive]}>الكل</Text>
-            </TouchableOpacity>
-            {categories.map((item) => (
-              <TouchableOpacity
-                key={item}
-                onPress={() => setCategory(item)}
-                style={[styles.chip, category === item && styles.chipActive]}
-              >
-                <Text style={[styles.chipText, category === item && styles.chipTextActive]}>{item}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+          <Reveal index={5}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              <Chip label="الكل" selected={category === null} onPress={() => setCategory(null)} />
+              {categories.map((item) => (
+                <Chip key={item} label={item} selected={category === item} onPress={() => setCategory(item)} />
+              ))}
+            </ScrollView>
+          </Reveal>
         ) : null}
 
         {loading ? (
-          <View style={styles.state}><ActivityIndicator color={colors.primary} /></View>
-        ) : visibleGifts.length === 0 && !error ? (
-          <View style={styles.state}><Text style={styles.emptyTitle}>لا توجد هدايا نشطة الآن</Text></View>
-        ) : (
-          <View style={styles.giftGrid}>
-            {visibleGifts.map((gift) => {
-              const canAfford = balance >= gift.price;
-              const sendable = gift.available && canAfford;
-              const remoteIcon = /^https:\/\//i.test(gift.icon_url) ? gift.icon_url : null;
-              const tint = rarityColors[gift.rarity] ?? rarityColors.common;
-              return (
-                <View key={gift.id} style={[styles.giftCard, !gift.available && styles.giftCardDisabled]}>
-                  <View style={styles.giftArt}>
-                    {remoteIcon ? (
-                      <Image source={{ uri: remoteIcon }} style={styles.giftImage} resizeMode="contain" />
-                    ) : (
-                      <Text style={styles.giftEmoji}>{gift.icon_emoji}</Text>
-                    )}
-                  </View>
-                  <View style={styles.badges}>
-                    <Text style={[styles.rarityBadge, { color: tint, borderColor: tint }]}>
-                      {rarityLabels[gift.rarity] ?? gift.rarity}
-                    </Text>
-                    {gift.gift_type !== 'normal' ? (
-                      <Text style={styles.typeBadge}>{typeLabels[gift.gift_type] ?? gift.gift_type}</Text>
-                    ) : null}
-                    {gift.is_premium ? <Text style={styles.premiumBadge}>مميزة</Text> : null}
-                  </View>
-                  <Text style={styles.giftName} numberOfLines={1}>{gift.name_ar || gift.name}</Text>
-                  <View style={styles.priceLine}>
-                    <Coins size={13} color={colors.gold} />
-                    <Text style={styles.giftPrice}>{gift.price.toLocaleString()}</Text>
-                    {gift.discount_percent > 0 ? (
-                      <Text style={styles.basePrice}>{gift.base_price.toLocaleString()}</Text>
-                    ) : null}
-                  </View>
-                  {gift.discount_percent > 0 ? (
-                    <Text style={styles.discountText}>خصم {gift.discount_percent}%</Text>
-                  ) : null}
-                  {gift.stock_remaining !== null ? (
-                    <Text style={styles.stockText}>متبقٍ {gift.stock_remaining}</Text>
-                  ) : null}
-                  {gift.daily_limit_per_user !== null ? (
-                    <Text style={styles.stockText}>حد يومي {gift.daily_limit_per_user}</Text>
-                  ) : null}
-                  <TouchableOpacity
-                    style={[styles.sendButton, !sendable && styles.sendDisabled]}
-                    disabled={!sendable}
-                    onPress={() => setSelectedGift(gift)}
-                  >
-                    <Text style={styles.sendButtonText} numberOfLines={2}>
-                      {!gift.available
-                        ? (gift.unavailable_reason ?? 'غير متاحة')
-                        : canAfford ? 'إرسال هدية' : 'الرصيد غير كافٍ'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              );
-            })}
-          </View>
-        )}
-      </ScrollView>
-
-      <Modal visible={selectedGift !== null} transparent animationType="slide" onRequestClose={() => setSelectedGift(null)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>إلى من ترسل الهدية؟</Text>
-              <TouchableOpacity onPress={() => setSelectedGift(null)}><Text style={styles.cancel}>إلغاء</Text></TouchableOpacity>
+          <Reveal index={6}>
+            <View style={styles.skeletonGrid}>
+              {[...Array(6)].map((_, i) => (
+                <Card key={i} padded style={styles.giftCardSkeleton}>
+                  <Skeleton width={66} height={66} borderRadius={radius.lg} style={styles.skeletonArt} />
+                  <Skeleton width="80%" height={12} borderRadius={radius.xs} style={styles.skeletonLine} />
+                  <Skeleton width="60%" height={10} borderRadius={radius.xs} style={styles.skeletonLine} />
+                  <Skeleton width="40%" height={10} borderRadius={radius.xs} style={styles.skeletonLine} />
+                </Card>
+              ))}
             </View>
-            <Text style={styles.modalSubtitle}>
-              {selectedGift ? `${selectedGift.name_ar || selectedGift.name} · ${selectedGift.price.toLocaleString()} Coins` : ''}
-            </Text>
-            {following.length === 0 ? (
-              <View style={styles.noFollowing}>
-                <Text style={styles.emptyTitle}>تابع أشخاصًا أولًا لإرسال هدية من المتجر.</Text>
-                <TouchableOpacity style={styles.communityButton} onPress={() => { setSelectedGift(null); router.push('/(tabs)/friends'); }}>
-                  <Text style={styles.communityButtonText}>اكتشاف المجتمع</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <FlatList
-                data={following}
-                keyExtractor={(item) => item.user_id}
-                style={styles.recipientList}
-                renderItem={({ item }) => (
-                  <TouchableOpacity
-                    style={styles.recipient}
-                    onPress={() => void sendGift(item)}
-                    disabled={busyUser !== null}
-                  >
-                    <View style={styles.recipientAvatar}>
-                      {item.avatar_url
-                        ? <Image source={{ uri: item.avatar_url }} style={styles.avatarImage} />
-                        : <Text style={styles.avatarLetter}>{(item.display_name || item.username).slice(0, 1)}</Text>}
-                    </View>
-                    <View style={styles.recipientCopy}>
-                      <Text style={styles.recipientName}>{item.display_name || item.username}</Text>
-                      <Text style={styles.recipientUsername}>@{item.username}</Text>
-                    </View>
-                    {busyUser === item.user_id ? <ActivityIndicator color={colors.primary} /> : <Gift size={18} color={colors.gold} />}
-                  </TouchableOpacity>
-                )}
+          </Reveal>
+        ) : visibleGifts.length === 0 && !error ? (
+          <Reveal index={6}>
+            <Card padded style={styles.emptyCard}>
+              <EmptyState
+                icon={<Gift size={28} color={colors.gold} />}
+                title="لا توجد هدايا نشطة الآن"
+                caption="قد تكون جميع الهدايا مخفية أو غير متاحة حالياً."
               />
-            )}
-          </View>
-        </View>
-      </Modal>
+            </Card>
+          </Reveal>
+        ) : (
+          <Reveal index={6}>
+            <View style={styles.giftGrid}>
+              {visibleGifts.map((gift, index) => (
+                <Reveal key={gift.id} index={index % 6}>
+                  <GiftCard
+                    gift={gift}
+                    balance={balance}
+                    onPress={() => setSelectedGift(gift)}
+                    disabled={!gift.available || balance < gift.price}
+                  />
+                </Reveal>
+              ))}
+            </View>
+          </Reveal>
+        )}
+      </Animated.View>
+
+      {selectedGift ? (
+        <GiftRecipientModal
+          gift={selectedGift}
+          following={following}
+          busyUser={busyUser}
+          onClose={() => setSelectedGift(null)}
+          onSend={sendGift}
+        />
+      ) : null}
 
       <GiftEffectOverlay effect={effect} onDone={clearEffect} />
-    </View>
+    </Screen>
+  );
+}
+
+// ============================================================
+// Gift Card Component
+// ============================================================
+function GiftCard({
+  gift,
+  balance,
+  onPress,
+  disabled,
+}: {
+  gift: GiftItem;
+  balance: number;
+  onPress: () => void;
+  disabled: boolean;
+}) {
+  const canAfford = balance >= gift.price;
+  const sendable = gift.available && canAfford;
+  const remoteIcon = /^https:\/\//i.test(gift.icon_url) ? gift.icon_url : null;
+  const tint = rarityColors[gift.rarity] ?? rarityColors.common;
+
+  return (
+    <Card
+      padded
+      onPress={sendable ? onPress : undefined}
+      style={[styles.giftCard, !gift.available && styles.giftCardDisabled]}
+    >
+      <View style={styles.giftArt}>
+        {remoteIcon ? (
+          <View style={styles.giftImageWrapper}>
+            <Image source={{ uri: remoteIcon }} style={styles.giftImage} resizeMode="contain" />
+          </View>
+        ) : (
+          <AppText style={styles.giftEmoji}>{gift.icon_emoji}</AppText>
+        )}
+      </View>
+
+      <View style={styles.badges}>
+        <AppText
+          variant="micro"
+          color={tint}
+          style={[styles.rarityBadge, { borderColor: tint }]}
+        >
+          {rarityLabels[gift.rarity] ?? gift.rarity}
+        </AppText>
+        {gift.gift_type !== 'normal' ? (
+          <AppText variant="micro" style={styles.typeBadge}>{typeLabels[gift.gift_type] ?? gift.gift_type}</AppText>
+        ) : null}
+        {gift.is_premium ? <AppText variant="micro" style={styles.premiumBadge}>مميزة</AppText> : null}
+      </View>
+
+      <AppText variant="title" numberOfLines={1} style={styles.giftName}>
+        {gift.name_ar || gift.name}
+      </AppText>
+
+      <View style={styles.priceLine}>
+        <Coins size={13} color={colors.gold} />
+        <AppText variant="bodyStrong" color={colors.gold} style={styles.giftPrice}>
+          {gift.price.toLocaleString()}
+        </AppText>
+        {gift.discount_percent > 0 ? (
+          <AppText variant="caption" color={colors.textSecondary} style={styles.basePrice}>
+            {gift.base_price.toLocaleString()}
+          </AppText>
+        ) : null}
+      </View>
+
+      {gift.discount_percent > 0 ? (
+        <AppText variant="micro" color={colors.success} style={styles.discountText}>
+          خصم {gift.discount_percent}%
+        </AppText>
+      ) : null}
+
+      {gift.stock_remaining !== null ? (
+        <AppText variant="micro" color={colors.textSecondary} style={styles.stockText}>
+          متبقٍ {gift.stock_remaining}
+        </AppText>
+      ) : null}
+
+      {gift.daily_limit_per_user !== null ? (
+        <AppText variant="micro" color={colors.textSecondary} style={styles.stockText}>
+          حد يومي {gift.daily_limit_per_user}
+        </AppText>
+      ) : null}
+
+      <Button
+        label={!gift.available
+          ? (gift.unavailable_reason ?? 'غير متاحة')
+          : canAfford
+          ? 'إرسال هدية'
+          : 'الرصيد غير كافٍ'}
+        onPress={onPress}
+        disabled={!sendable}
+        variant={sendable ? 'primary' : 'ghost'}
+        size="sm"
+        fullWidth
+        style={styles.sendButton}
+      />
+    </Card>
+  );
+}
+
+// ============================================================
+// Gift Recipient Modal
+// ============================================================
+function GiftRecipientModal({
+  gift,
+  following,
+  busyUser,
+  onClose,
+  onSend,
+}: {
+  gift: GiftItem;
+  following: FollowedUser[];
+  busyUser: string | null;
+  onClose: () => void;
+  onSend: (recipient: FollowedUser) => void;
+}) {
+  return (
+    <Animated.View style={styles.modalBackdrop}>
+      <Animated.View style={styles.modalCard}>
+        <View style={styles.modalHeader}>
+          <AppText variant="h2">إلى من ترسل الهدية؟</AppText>
+          <Button
+            label="إغلاق"
+            variant="ghost"
+            size="sm"
+            onPress={onClose}
+            icon={<ArrowLeft size={18} color={colors.text} />}
+            style={styles.closeButton}
+          />
+        </View>
+        <AppText variant="body" color={colors.gold} style={styles.modalSubtitle}>
+          {gift.name_ar || gift.name} · {gift.price.toLocaleString()} Coins
+        </AppText>
+
+        {following.length === 0 ? (
+          <View style={styles.noFollowing}>
+            <AppText variant="body" color={colors.textSecondary} align="center" style={styles.emptyTitle}>
+              تابع أشخاصًا أولًا لإرسال هدية من المتجر.
+            </AppText>
+            <Button
+              label="اكتشاف المجتمع"
+              onPress={() => { onClose(); }}
+              variant="primary"
+              size="md"
+              style={styles.communityButton}
+            />
+          </View>
+        ) : (
+          <View style={styles.recipientList}>
+            {following.map((item) => (
+              <TouchableOpacity
+                key={item.user_id}
+                style={styles.recipient}
+                onPress={() => void onSend(item)}
+                disabled={busyUser !== null}
+              >
+                <Avatar uri={item.avatar_url} name={item.display_name || item.username} size={42} />
+                <View style={styles.recipientCopy}>
+                  <AppText variant="title" color={colors.text}>{item.display_name || item.username}</AppText>
+                  <AppText variant="caption" color={colors.textSecondary}>@{item.username}</AppText>
+                </View>
+                {busyUser === item.user_id ? (
+                  <ActivityIndicator color={colors.primary} />
+                ) : (
+                  <Gift size={18} color={colors.gold} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+      </Animated.View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background, paddingTop: 54 },
-  header: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, marginBottom: 14 },
-  backButton: { position: 'absolute', left: 16, padding: 8 },
-  title: { color: colors.text, fontSize: 20, fontFamily: fonts.bold },
-  content: { paddingHorizontal: 16, paddingBottom: 40, gap: 13 },
-  hero: { padding: 17, borderRadius: 22, backgroundColor: colors.heroSurface, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'flex-end' },
-  heroIcon: { width: 42, height: 42, borderRadius: 15, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 11 },
-  heroTitle: { color: colors.text, fontSize: 17, fontFamily: fonts.black },
-  heroCopy: { color: colors.textSecondary, textAlign: 'right', lineHeight: 20, fontSize: 12, marginTop: 7 },
-  walletCard: { padding: 15, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  walletHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 7 },
-  walletTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 13 },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg, paddingBottom: space.xxl },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
+  heroCard: { marginBottom: space.md, borderRadius: radius.xl },
+  heroContent: { alignItems: 'flex-end', gap: space.sm },
+  heroIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 18,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.xs,
+  },
+  heroTitle: { textAlign: 'right', width: '100%' },
+  heroCopy: { textAlign: 'right', width: '100%', lineHeight: 22 },
+  walletCard: { marginBottom: space.md, borderRadius: radius.xl },
+  walletHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
   currencyCopy: { alignItems: 'flex-end' },
-  currencyBalance: { color: colors.gold, fontSize: 18, fontFamily: fonts.black, marginTop: 4 },
-  walletNote: { color: colors.textSecondary, fontSize: 10, lineHeight: 16, textAlign: 'right', marginTop: 10 },
-  errorCard: { padding: 14, borderRadius: 14, backgroundColor: colors.dangerSoft, gap: 8 },
-  errorText: { color: colors.danger, textAlign: 'right' },
-  retry: { color: colors.gold, textAlign: 'right', fontFamily: fonts.bold },
-  campaignCard: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 12, borderRadius: 14, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.goldLine },
-  campaignText: { flex: 1, color: colors.gold, fontSize: 11, textAlign: 'right', lineHeight: 17 },
-  sectionHeading: { alignItems: 'flex-end', marginTop: 3 },
-  sectionTitle: { color: colors.text, fontSize: 16, fontFamily: fonts.black },
-  sectionSubtitle: { color: colors.textSecondary, fontSize: 11, marginTop: 4 },
-  chips: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
-  chip: { paddingHorizontal: 13, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { color: colors.textSecondary, fontSize: 11, fontFamily: fonts.semibold },
-  chipTextActive: { color: colors.text },
-  state: { minHeight: 160, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { color: colors.textSecondary, textAlign: 'center', fontSize: 12, lineHeight: 18 },
-  giftGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  giftCard: { width: '48%', minHeight: 196, padding: 12, borderRadius: 18, alignItems: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  walletNote: { marginTop: space.sm, textAlign: 'right', lineHeight: 20 },
+  errorCard: { marginBottom: space.md, alignItems: 'center' },
+  retryButton: { marginTop: space.md },
+  campaignCard: { marginBottom: space.md },
+  campaignContent: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  campaignText: { flex: 1, textAlign: 'right', lineHeight: 22 },
+  chips: { flexDirection: 'row', gap: space.sm, paddingVertical: space.xs, marginBottom: space.md },
+  skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginBottom: space.lg },
+  giftCardSkeleton: { width: '48%', minHeight: 200 },
+  skeletonArt: { marginBottom: space.md },
+  skeletonLine: { marginBottom: space.sm },
+  emptyCard: { marginTop: space.md, marginBottom: space.md },
+  giftGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  giftCard: { width: '48%', minHeight: 220, alignItems: 'center' },
   giftCardDisabled: { opacity: 0.55 },
-  giftArt: { width: 66, height: 66, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  giftImage: { width: 48, height: 48 },
-  giftEmoji: { fontSize: 32 },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4, marginTop: 6 },
-  rarityBadge: { fontSize: 9, fontFamily: fonts.bold, borderWidth: 1, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
-  typeBadge: { fontSize: 9, fontFamily: fonts.semibold, color: colors.textSecondary, borderWidth: 1, borderColor: colors.border, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
-  premiumBadge: { color: colors.gold, fontSize: 9, fontFamily: fonts.bold },
-  giftName: { color: colors.text, fontSize: 12, fontFamily: fonts.bold, marginTop: 6, maxWidth: '100%' },
-  priceLine: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 5 },
-  giftPrice: { color: colors.gold, fontSize: 12, fontFamily: fonts.black },
-  basePrice: { color: colors.textSecondary, fontSize: 10, textDecorationLine: 'line-through' },
-  discountText: { color: colors.success, fontSize: 9, fontFamily: fonts.bold, marginTop: 3 },
-  stockText: { color: colors.textSecondary, fontSize: 9, marginTop: 3 },
-  sendButton: { minHeight: 34, width: '100%', alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: colors.primary, marginTop: 9, paddingHorizontal: 4 },
-  sendDisabled: { backgroundColor: colors.surfaceMuted },
-  sendButtonText: { color: colors.text, fontSize: 10, fontFamily: fonts.bold, textAlign: 'center' },
+  giftArt: {
+    width: 72,
+    height: 72,
+    borderRadius: 22,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.sm,
+  },
+  giftImageWrapper: { width: 56, height: 56, borderRadius: 18, overflow: 'hidden' },
+  giftImage: { width: '100%', height: '100%' },
+  giftEmoji: { fontSize: 36 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.xs, marginBottom: space.xs },
+  rarityBadge: { fontFamily: fonts.bold, borderWidth: 1, borderRadius: radius.xs, paddingHorizontal: space.xs, paddingVertical: 1 },
+  typeBadge: { color: colors.textSecondary, fontFamily: fonts.semibold, borderWidth: 1, borderColor: colors.border, borderRadius: radius.xs, paddingHorizontal: space.xs, paddingVertical: 1 },
+  premiumBadge: { color: colors.gold, fontFamily: fonts.bold },
+  giftName: { textAlign: 'center', marginBottom: space.xs, width: '100%' },
+  priceLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, marginBottom: space.xs },
+  giftPrice: { fontFamily: fonts.black },
+  basePrice: { textDecorationLine: 'line-through' },
+  discountText: { fontFamily: fonts.bold, marginBottom: space.xs },
+  stockText: { marginBottom: space.xs },
+  sendButton: { marginTop: space.sm },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
-  modalCard: { maxHeight: '75%', paddingHorizontal: 18, paddingTop: 20, paddingBottom: 28, borderTopLeftRadius: 25, borderTopRightRadius: 25, backgroundColor: colors.surface },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  modalTitle: { color: colors.text, fontSize: 16, fontFamily: fonts.black },
-  cancel: { color: colors.textSecondary, fontSize: 12, padding: 5 },
-  modalSubtitle: { color: colors.gold, fontSize: 11, textAlign: 'right', marginTop: 6, marginBottom: 10 },
+  modalCard: {
+    maxHeight: '75%',
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: space.xxl,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+    backgroundColor: colors.surface,
+  },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.sm },
+  closeButton: { padding: 0 },
+  modalSubtitle: { textAlign: 'right', marginBottom: space.md },
+  noFollowing: { alignItems: 'center', gap: space.lg, paddingVertical: space.xxl },
+  emptyTitle: { maxWidth: 260, lineHeight: 22 },
+  communityButton: { minWidth: 180 },
   recipientList: { maxHeight: 400 },
-  recipient: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: colors.border },
-  recipientAvatar: { width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
-  avatarImage: { width: '100%', height: '100%', borderRadius: 15 },
-  avatarLetter: { color: colors.text, fontFamily: fonts.black },
-  recipientCopy: { flex: 1, alignItems: 'flex-end' },
-  recipientName: { color: colors.text, fontSize: 12, fontFamily: fonts.bold },
-  recipientUsername: { color: colors.textSecondary, fontSize: 10, marginTop: 3 },
-  noFollowing: { alignItems: 'center', gap: 14, paddingVertical: 28 },
-  communityButton: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.primary },
-  communityButtonText: { color: colors.text, fontSize: 11, fontFamily: fonts.bold },
+  recipient: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
+  recipientCopy: { flex: 1, alignItems: 'flex-end', gap: 2 },
 });

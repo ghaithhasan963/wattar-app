@@ -1,34 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Image,
-  Modal,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, Image, RefreshControl, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as ImagePicker from 'expo-image-picker';
-import {
-  ArrowDownToLine,
-  ArrowRightLeft,
-  ArrowUpFromLine,
-  Coins,
-  Gem,
-  History,
-  Info,
-  ShieldCheck,
-} from 'lucide-react-native';
+import { ArrowDownToLine, ArrowRightLeft, ArrowUpFromLine, Coins, Gem, History, Info, ShieldCheck, Users } from 'lucide-react-native';
 import { supabase, callFunction, uploadPrivateMedia } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { CurrencyIcon } from '@/components/CurrencyIcon';
-import { colors, fonts, radius } from '@/lib/theme';
+import { colors, fonts, radius, space, motion, gradients } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { SectionHeader } from '@/components/ui/Display';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { AppText, Avatar, LevelBadge, LiveDot, ProgressRing, EmptyState, Reveal, Skeleton } from '@/components/ui';
+import { Sheet } from '@/components/ui/Sheet';
+import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
+import * as ImagePicker from 'expo-image-picker';
 
 type DepositMethodCode = 'usdt' | 'sham_cash' | 'syriatel_cash' | 'agent';
 
@@ -82,19 +67,39 @@ interface WithdrawalRecord {
   created_at: string;
 }
 
-const palette = {
-  background: colors.background,
-  surface: colors.surface,
-  elevated: colors.surfaceElevated,
-  border: colors.border,
-  text: colors.text,
-  muted: colors.textSecondary,
-  primary: colors.primary,
-  gold: colors.gold,
-  teal: colors.teal,
-  success: colors.success,
-  danger: colors.danger,
-} as const;
+const WITHDRAWAL_STATUS_LABELS: Record<string, string> = {
+  pending: 'قيد المراجعة',
+  review: 'قيد المراجعة',
+  request_info: 'مطلوب معلومات',
+  approved: 'مقبول',
+  rejected: 'مرفوض',
+  processing: 'قيد التنفيذ',
+  fail: 'فشل',
+};
+
+function getWithdrawalStatus(status: string): string {
+  return WITHDRAWAL_STATUS_LABELS[status] ?? status;
+}
+
+function getTransactionLabel(item: WalletTransaction): string {
+  const type = item.type;
+  if (type === 'deposit') return 'شحن Coin';
+  if (type === 'withdrawal') return 'سحب';
+  if (type === 'gift_send') return 'هدية مرسلة';
+  if (type === 'gift_receive') return 'هدية مستلمة';
+  if (type === 'conversion') return 'تحويل Diamond → Coin';
+  if (type === 'host_earning') return 'أرباح مضيفة';
+  if (type === 'agent_commission') return 'عمولة وكيل';
+  if (type === 'vip_purchase') return 'شراء VIP';
+  if (type === 'protection_purchase') return 'شراء حماية';
+  if (type === 'promo_dia') return 'هدية ترويجية (Diamond)';
+  if (type === 'promo_gold') return 'هدية ترويجية (Coin)';
+  if (type === 'level_reward') return 'مكافأة مستوى';
+  if (type === 'daily_bonus') return 'مكافأة يومية';
+  if (type === 'loyalty_reward') return 'مكافأة ولاء';
+  if (type === 'mission_reward') return 'مكافأة مهمة';
+  return type;
+}
 
 export default function WalletScreen() {
   const insets = useSafeAreaInsets();
@@ -103,12 +108,25 @@ export default function WalletScreen() {
   const [methods, setMethods] = useState<DepositMethod[]>([]);
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
   const [withdrawals, setWithdrawals] = useState<WithdrawalRecord[]>([]);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [withdrawalVisible, setWithdrawalVisible] = useState(false);
-  const [conversionVisible, setConversionVisible] = useState(false);
   const [walletOptions, setWalletOptions] = useState<WalletOptions | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Modal states
+  const [depositVisible, setDepositVisible] = useState(false);
+  const [conversionVisible, setConversionVisible] = useState(false);
+  const [withdrawalVisible, setWithdrawalVisible] = useState(false);
+
+  // Entrance animation
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, []);
+
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 16 }],
+  }));
 
   const loadWallet = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
@@ -186,253 +204,299 @@ export default function WalletScreen() {
     return 'المستخدم العادي يحوّل Diamond إلى Coin للاستخدام داخل التطبيق. السحب النقدي متاح للمضيفات الموثقات والوكلاء فقط.';
   }, [isAgent, isHost, walletOptions]);
 
-  return (
-    <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => loadWallet()} tintColor={palette.gold} />}
-      >
-        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-          <View>
-            <Text style={styles.title}>المحفظة</Text>
-            <Text style={styles.subtitle}>أرصدة واضحة، عمولات ظاهرة، وتحويلات سلسة</Text>
-          </View>
-          <View style={styles.headerIcon}><Coins size={21} color={palette.gold} /></View>
-        </View>
+  const handleRefresh = () => {
+    void loadWallet();
+  };
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+  return (
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, entranceStyle]}>
+        <SectionHeader
+          title="المحفظة"
+          caption="أرصدة واضحة، عمولات ظاهرة، وتحويلات سلسة"
+          accentColor={colors.gold}
+        />
+
+        {error ? (
+          <Card padded style={styles.errorCard}>
+            <View style={styles.errorContent}>
+              <AppText variant="body" color={colors.danger} align="center">{error}</AppText>
+              <Button
+                label="إعادة المحاولة"
+                onPress={handleRefresh}
+                variant="ghost"
+                size="sm"
+                style={styles.retryButton}
+              />
+            </View>
+          </Card>
+        ) : null}
 
         {!access ? (
-          <View style={styles.gateCard}>
-            <View style={styles.gateIcon}><ShieldCheck size={23} color={palette.gold} /></View>
-            <Text style={styles.gateTitle}>المحفظة غير متاحة حاليًا</Text>
-            <Text style={styles.gateText}>
-              يجب أن يكون الحساب نشطًا ومؤكد العمر لاستخدام المحفظة.
-            </Text>
-          </View>
+          <Card padded style={styles.gateCard}>
+            <View style={styles.gateContent}>
+              <View style={styles.gateIcon}>
+                <ShieldCheck size={28} color={colors.gold} />
+              </View>
+              <AppText variant="h2" align="center">المحفظة غير متاحة حاليًا</AppText>
+              <AppText variant="body" color={colors.textSecondary} align="center" style={styles.gateText}>
+                يجب أن يكون الحساب نشطًا ومؤكد العمر لاستخدام المحفظة.
+              </AppText>
+            </View>
+          </Card>
         ) : (
           <>
             {access.agent_name ? (
-              <View style={styles.agentNotice}>
-                <ShieldCheck size={17} color={palette.success} />
-                <Text style={styles.agentNoticeText}>وكيلك المعتمد: {access.agent_name}</Text>
-              </View>
+              <Card padded style={styles.agentCard}>
+                <View style={styles.agentContent}>
+                  <ShieldCheck size={17} color={colors.success} />
+                  <AppText variant="body" color={colors.text}>
+                    وكيلك المعتمد: <AppText variant="bodyStrong" color={colors.success}>{access.agent_name}</AppText>
+                  </AppText>
+                </View>
+              </Card>
             ) : null}
 
             <View style={styles.balanceHero}>
-              <View style={styles.heroGlow} />
-              <View style={styles.heroRow}>
-                <View style={styles.heroBalance}>
-                  <View style={styles.heroLabelRow}>
-                    <CurrencyIcon currency="coin" size={22} />
-                    <Text style={styles.heroLabel}>رصيد Coin</Text>
+              <Reveal index={0}>
+                <Card padded={false} style={styles.balanceCard} gradient={gradients.gold}>
+                  <View style={styles.balanceRow}>
+                    <View style={styles.balanceItem}>
+                      <View style={styles.balanceIcon}><CurrencyIcon currency="coin" size={26} /></View>
+                      <AppText variant="label" color={colors.inkGold}>رصيد Coin</AppText>
+                      <AppText variant="numeric" color={colors.inkGold}>{coinBalance.toLocaleString()}</AppText>
+                      <AppText variant="caption" color={colors.inkGold} style={styles.balanceHint}>
+                        للشحن والهدايا والألعاب والرسائل المدفوعة
+                      </AppText>
+                    </View>
+                    <View style={styles.balanceDivider} />
+                    <View style={styles.balanceItem}>
+                      <View style={styles.balanceIcon}><CurrencyIcon currency="diamond" size={26} /></View>
+                      <AppText variant="label" color={colors.inkTeal}>رصيد Diamond</AppText>
+                      <AppText variant="numeric" color={colors.inkTeal}>{diamondBalance.toLocaleString()}</AppText>
+                      <AppText variant="caption" color={colors.inkTeal} style={styles.balanceHint}>
+                        {coinPerDiamond > 0
+                          ? `تعادل ${diamondCoinValue.toLocaleString()} Coin`
+                          : 'أرباح الهدايا والمضيفات'}
+                      </AppText>
+                    </View>
                   </View>
-                  <Text style={styles.heroValue}>{coinBalance.toLocaleString()}</Text>
-                  <Text style={styles.heroHint}>للشحن والهدايا والألعاب والرسائل المدفوعة</Text>
-                </View>
-                <View style={styles.heroDivider} />
-                <View style={styles.heroBalance}>
-                  <View style={styles.heroLabelRow}>
-                    <CurrencyIcon currency="diamond" size={22} />
-                    <Text style={styles.heroLabel}>رصيد Diamond</Text>
+                </Card>
+              </Reveal>
+            </View>
+
+            <Reveal index={1}>
+              <View style={styles.quickActions}>
+                <Card padded onPress={methods.length ? () => setDepositVisible(true) : undefined} style={styles.quickAction}>
+                  <View style={styles.quickContent}>
+                    <View style={styles.quickIconGold}><ArrowDownToLine size={20} color={colors.gold} /></View>
+                    <View style={styles.quickText}>
+                      <AppText variant="title">شحن Coin</AppText>
+                      <AppText variant="caption" color={colors.textSecondary}>
+                        1$ = {Number(walletOptions?.coins_per_usd ?? 3000).toLocaleString()} Coin
+                      </AppText>
+                    </View>
                   </View>
-                  <Text style={[styles.heroValue, styles.diamondValue]}>{diamondBalance.toLocaleString()}</Text>
-                  <Text style={styles.heroHint}>
-                    {coinPerDiamond > 0
-                      ? `تعادل ${diamondCoinValue.toLocaleString()} Coin`
-                      : 'أرباح الهدايا والمضيفات'}
-                  </Text>
-                </View>
+                </Card>
+
+                <Card padded onPress={coinPerDiamond > 0 && diamondBalance > 0 ? () => setConversionVisible(true) : undefined} style={styles.quickAction}>
+                  <View style={styles.quickContent}>
+                    <View style={styles.quickIconTeal}><ArrowRightLeft size={20} color={colors.teal} /></View>
+                    <View style={styles.quickText}>
+                      <AppText variant="title">تحويل Diamond</AppText>
+                      <AppText variant="caption" color={colors.textSecondary}>
+                        {coinPerDiamond > 0 ? `1 Diamond = ${coinPerDiamond.toLocaleString()} Coin` : 'غير مفعّل'}
+                      </AppText>
+                    </View>
+                  </View>
+                </Card>
+
+                <Card padded onPress={canWithdraw ? () => setWithdrawalVisible(true) : undefined} style={styles.quickAction}>
+                  <View style={styles.quickContent}>
+                    <View style={styles.quickIconViolet}><ArrowUpFromLine size={20} color={colors.primary} /></View>
+                    <View style={styles.quickText}>
+                      <AppText variant="title">سحب نقدي</AppText>
+                      <AppText variant="caption" color={colors.textSecondary}>
+                        {canWithdraw
+                          ? `الحد الأدنى $${minWithdrawalUsd.toFixed(0)}`
+                          : isHost || isAgent ? 'غير مفعّل حاليًا' : 'للمضيفات والوكلاء'}
+                      </AppText>
+                    </View>
+                  </View>
+                </Card>
               </View>
-            </View>
+            </Reveal>
 
-            <View style={styles.quickActions}>
-              <TouchableOpacity
-                style={[styles.quickAction, !methods.length && styles.disabled]}
-                onPress={() => setModalVisible(true)}
-                disabled={!methods.length}
-                accessibilityRole="button"
-              >
-                <View style={[styles.quickIcon, styles.quickIconGold]}><ArrowDownToLine size={18} color={palette.gold} /></View>
-                <Text style={styles.quickLabel}>شحن Coin</Text>
-                <Text style={styles.quickCaption}>1$ = {Number(walletOptions?.coins_per_usd ?? 3000).toLocaleString()} Coin</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.quickAction, !(coinPerDiamond > 0 && diamondBalance > 0) && styles.disabled]}
-                onPress={() => setConversionVisible(true)}
-                disabled={!(coinPerDiamond > 0 && diamondBalance > 0)}
-                accessibilityRole="button"
-              >
-                <View style={[styles.quickIcon, styles.quickIconTeal]}><ArrowRightLeft size={18} color={palette.teal} /></View>
-                <Text style={styles.quickLabel}>تحويل Diamond</Text>
-                <Text style={styles.quickCaption}>
-                  {coinPerDiamond > 0 ? `1 Diamond = ${coinPerDiamond.toLocaleString()} Coin` : 'غير مفعّل'}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.quickAction, !canWithdraw && styles.disabled]}
-                onPress={() => setWithdrawalVisible(true)}
-                disabled={!canWithdraw}
-                accessibilityRole="button"
-              >
-                <View style={[styles.quickIcon, styles.quickIconViolet]}><ArrowUpFromLine size={18} color={palette.primary} /></View>
-                <Text style={styles.quickLabel}>سحب نقدي</Text>
-                <Text style={styles.quickCaption}>
-                  {canWithdraw
-                    ? `الحد الأدنى $${minWithdrawalUsd.toFixed(0)}`
-                    : isHost || isAgent ? 'غير مفعّل حاليًا' : 'للمضيفات والوكلاء'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.eligibilityCard}>
-              <View style={styles.eligibilityIcon}><Info size={16} color={palette.gold} /></View>
-              <Text style={styles.eligibilityText}>{eligibilityHint}</Text>
-            </View>
+            <Reveal index={2}>
+              <Card padded style={styles.eligibilityCard}>
+                <View style={styles.eligibilityContent}>
+                  <View style={styles.eligibilityIcon}><Info size={18} color={colors.gold} /></View>
+                  <AppText variant="body">{eligibilityHint}</AppText>
+                </View>
+              </Card>
+            </Reveal>
 
             {coinPerDiamond > 0 && diamondBalance > 0 ? (
-              <View style={styles.conversionCard}>
-                <View style={styles.sectionHeadingRow}>
-                  <Text style={styles.sectionTitle}>تحويل Diamond إلى Coin</Text>
-                  <View style={styles.ratePill}>
-                    <Text style={styles.ratePillText}>
-                      1 Diamond = {coinPerDiamond.toLocaleString()} Coin
-                    </Text>
+              <Reveal index={3}>
+                <Card padded style={styles.conversionCard}>
+                  <View style={styles.conversionHeader}>
+                    <AppText variant="h2">تحويل Diamond إلى Coin</AppText>
+                    <View style={styles.ratePill}>
+                      <AppText variant="label" color={colors.inkGold}>1 Diamond = {coinPerDiamond.toLocaleString()} Coin</AppText>
+                    </View>
                   </View>
-                </View>
-                <Text style={styles.sectionCopy}>
-                  حوّل أرباحك إلى Coin للاستخدام داخل التطبيق: الهدايا، الألعاب، والرسائل المدفوعة.
-                </Text>
-                <View style={styles.conversionPreview}>
-                  <View>
-                    <Text style={styles.conversionLabel}>ستحصل على</Text>
-                    <Text style={styles.conversionValue}>{diamondCoinValue.toLocaleString()} Coin</Text>
+                  <AppText variant="caption" color={colors.textSecondary} style={styles.conversionCopy}>
+                    حوّل أرباحك إلى Coin للاستخدام داخل التطبيق: الهدايا، الألعاب، والرسائل المدفوعة.
+                  </AppText>
+                  <View style={styles.conversionPreview}>
+                    <View style={styles.conversionSide}>
+                      <AppText variant="caption" color={colors.textSecondary}>ستحصل على</AppText>
+                      <AppText variant="numeric" color={colors.gold}>{diamondCoinValue.toLocaleString()} Coin</AppText>
+                    </View>
+                    <View style={styles.conversionArrow}><ArrowRightLeft size={24} color={colors.teal} /></View>
+                    <View style={styles.conversionSide}>
+                      <AppText variant="caption" color={colors.textSecondary}>من رصيدك</AppText>
+                      <AppText variant="numeric" color={colors.teal}>{diamondBalance.toLocaleString()} Diamond</AppText>
+                    </View>
                   </View>
-                  <ArrowRightLeft size={22} color={palette.teal} />
-                  <View style={styles.conversionFrom}>
-                    <Text style={styles.conversionLabel}>من رصيدك</Text>
-                    <Text style={styles.conversionSource}>{diamondBalance.toLocaleString()} Diamond</Text>
-                  </View>
-                </View>
-                <TouchableOpacity style={styles.conversionButton} onPress={() => setConversionVisible(true)}>
-                  <Text style={styles.conversionButtonText}>اختيار مبلغ التحويل</Text>
-                </TouchableOpacity>
-              </View>
+                  <Button
+                    label="اختيار مبلغ التحويل"
+                    onPress={() => setConversionVisible(true)}
+                    variant="teal"
+                    size="md"
+                    fullWidth
+                    style={styles.conversionButton}
+                  />
+                </Card>
+              </Reveal>
             ) : null}
 
-            <View style={styles.walletNotice}>
-              <Text style={styles.walletNoticeTitle}>عملتان، لكل واحدة استخدام واضح</Text>
-              <View style={styles.noticeRow}>
-                <View style={styles.noticeBullet} />
-                <Text style={styles.walletNoticeText}>
-                  <Text style={styles.noticeStrong}>Coin</Text> يُشترى بالدولار ويُستخدم داخل Wattar فقط، ولا يُسحب نقدًا.
-                </Text>
-              </View>
-              <View style={styles.noticeRow}>
-                <View style={styles.noticeBullet} />
-                <Text style={styles.walletNoticeText}>
-                  <Text style={styles.noticeStrong}>Diamond</Text> يأتي من أرباح الهدايا ويمكن تحويله إلى Coin، أو سحبه كدولار للمضيفات الموثقات والوكلاء.
-                </Text>
-              </View>
-            </View>
+            <Reveal index={4}>
+              <Card padded style={styles.noticeCard}>
+                <AppText variant="h2" color={colors.gold}>عملتان، لكل واحدة استخدام واضح</AppText>
+                <View style={styles.noticeList}>
+                  <View style={styles.noticeItem}>
+                    <View style={styles.noticeBullet} />
+                    <AppText variant="body">
+                      <AppText variant="bodyStrong" color={colors.gold}>Coin</AppText> يُشترى بالدولار ويُستخدم داخل Wattar فقط، ولا يُسحب نقدًا.
+                    </AppText>
+                  </View>
+                  <View style={styles.noticeItem}>
+                    <View style={styles.noticeBullet} />
+                    <AppText variant="body">
+                      <AppText variant="bodyStrong" color={colors.teal}>Diamond</AppText> يأتي من أرباح الهدايا ويمكن تحويله إلى Coin، أو سحبه كدولار للمضيفات الموثقات والوكلاء.
+                    </AppText>
+                  </View>
+                </View>
+              </Card>
+            </Reveal>
 
             {!methods.length ? (
-              <Text style={styles.emptyMethods}>لم تفعّل الإدارة وسائل شحن حاليًا.</Text>
+              <Reveal index={5}>
+                <Card padded style={styles.emptyCard}>
+                  <EmptyState
+                    icon={<Coins size={24} color={colors.gold} />}
+                    title="لا توجد وسائل شحن حالياً"
+                    caption="لم تفعّل الإدارة وسائل شحن حاليًا. راجع لاحقاً."
+                  />
+                </Card>
+              </Reveal>
             ) : null}
 
             {withdrawals.length ? (
-              <View style={styles.historyCard}>
-                <View style={styles.historyHeading}>
-                  <ArrowUpFromLine size={17} color={palette.success} />
-                  <Text style={styles.historyTitle}>طلبات السحب</Text>
-                </View>
-                {withdrawals.map((withdrawal) => (
-                  <View key={withdrawal.id} style={styles.transactionRow}>
-                    <View style={styles.transactionInfo}>
-                      <Text style={styles.transactionType}>{getWithdrawalStatus(withdrawal.status)}</Text>
-                      <Text style={styles.transactionDate}>{new Date(withdrawal.created_at).toLocaleString('ar')}</Text>
+              <Reveal index={6}>
+                <Card padded style={styles.historyCard}>
+                  <SectionHeader
+                    title="طلبات السحب"
+                    accentColor={colors.success}
+                    action={<ArrowUpFromLine size={17} color={colors.success} />}
+                  />
+                  {withdrawals.map((withdrawal) => (
+                    <View key={withdrawal.id} style={styles.withdrawalRow}>
+                      <View style={styles.withdrawalInfo}>
+                        <AppText variant="label" color={colors.success}>{getWithdrawalStatus(withdrawal.status)}</AppText>
+                        <AppText variant="caption" color={colors.textSecondary}>
+                          {new Date(withdrawal.created_at).toLocaleString('ar')}
+                        </AppText>
+                      </View>
+                      <View style={styles.withdrawalAmounts}>
+                        <AppText variant="bodyStrong" color={colors.teal}>
+                          {Number(withdrawal.amount_diamond).toLocaleString()} Diamond
+                        </AppText>
+                        <AppText variant="caption" color={colors.textSecondary}>
+                          صافي ${Number(withdrawal.net_usd).toFixed(2)}
+                        </AppText>
+                      </View>
                     </View>
-                    <View style={styles.transactionAmountCopy}>
-                      <Text style={styles.transactionAmount}>
-                        {Number(withdrawal.amount_diamond).toLocaleString()} Diamond
-                      </Text>
-                      <Text style={styles.transactionSubAmount}>
-                        صافي ${Number(withdrawal.net_usd).toFixed(2)}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
+                  ))}
+                </Card>
+              </Reveal>
             ) : null}
 
-            <View style={styles.historyCard}>
-              <View style={styles.historyHeading}>
-                <History size={17} color={palette.gold} />
-                <Text style={styles.historyTitle}>سجل المعاملات</Text>
-              </View>
-              {transactions.length ? (
-                <FlatList
-                  data={transactions}
-                  keyExtractor={(item) => item.id}
-                  scrollEnabled={false}
-                  ItemSeparatorComponent={() => <View style={styles.separator} />}
-                  renderItem={({ item }) => {
-                    const positive = Number(item.amount) > 0;
-                    const currency = item.currency === 'diamond' || item.currency === 'promo_dia'
-                      ? 'Diamond'
-                      : 'Coin';
-                    return (
-                      <View style={styles.transactionRow}>
-                        <View style={styles.transactionInfo}>
-                          <Text style={styles.transactionType}>{getTransactionLabel(item)}</Text>
-                          <Text style={styles.transactionDate}>{new Date(item.created_at).toLocaleString('ar')}</Text>
-                        </View>
-                        <Text style={[styles.transactionAmount, { color: positive ? palette.success : palette.danger }]}>
-                          {positive ? '+' : ''}{Number(item.amount).toLocaleString()} {currency}
-                        </Text>
-                      </View>
-                    );
-                  }}
+            <Reveal index={7}>
+              <Card padded style={styles.historyCard}>
+                <SectionHeader
+                  title="سجل المعاملات"
+                  accentColor={colors.gold}
+                  action={<History size={17} color={colors.gold} />}
                 />
-              ) : (
-                <Text style={styles.emptyHistory}>لا توجد معاملات بعد.</Text>
-              )}
-            </View>
+                {transactions.length ? (
+                  transactions.map((item, idx) => (
+                    <View key={item.id} style={[styles.transactionRow, idx < transactions.length - 1 && styles.separator]}>
+                      <View style={styles.transactionInfo}>
+                        <AppText variant="label">{getTransactionLabel(item)}</AppText>
+                        <AppText variant="caption" color={colors.textSecondary}>
+                          {new Date(item.created_at).toLocaleString('ar')}
+                        </AppText>
+                      </View>
+                      <AppText
+                        variant="bodyStrong"
+                        color={Number(item.amount) > 0 ? colors.success : colors.danger}
+                        style={styles.transactionAmount}
+                      >
+                        {Number(item.amount) > 0 ? '+' : ''}{Number(item.amount).toLocaleString()}{' '}
+                        {item.currency === 'diamond' || item.currency === 'promo_dia' ? 'Diamond' : 'Coin'}
+                      </AppText>
+                    </View>
+                  ))
+                ) : (
+                  <EmptyState
+                    icon={<History size={24} color={colors.textSecondary} />}
+                    title="لا توجد معاملات بعد"
+                    caption="عند شحن Coin أو استلام أرباح، ستظهر هنا."
+                  />
+                )}
+              </Card>
+            </Reveal>
           </>
         )}
-      </ScrollView>
+      </Animated.View>
 
       {access ? (
-        <DepositModal
-          visible={modalVisible}
+        <DepositSheet
+          visible={depositVisible}
+          onClose={() => setDepositVisible(false)}
           methods={methods}
           coinBalance={coinBalance}
           options={walletOptions}
-          onClose={() => setModalVisible(false)}
-          onSuccess={async () => {
-            await loadWallet();
-          }}
+          onSuccess={loadWallet}
         />
       ) : null}
 
       {access && coinPerDiamond > 0 ? (
-        <ConversionModal
+        <ConversionSheet
           visible={conversionVisible}
+          onClose={() => setConversionVisible(false)}
           balance={diamondBalance}
           rate={coinPerDiamond}
-          onClose={() => setConversionVisible(false)}
-          onSuccess={async () => {
-            setConversionVisible(false);
-            await loadWallet();
-          }}
+          onSuccess={loadWallet}
         />
       ) : null}
 
       {access && canWithdraw ? (
-        <WithdrawalModal
+        <WithdrawalSheet
           visible={withdrawalVisible}
+          onClose={() => setWithdrawalVisible(false)}
           balance={diamondBalance}
           minimum={minWithdrawalDiamonds}
           minimumUsd={minWithdrawalUsd}
@@ -440,30 +504,29 @@ export default function WalletScreen() {
           feePercent={withdrawalFeePercent}
           maxDailyUsd={Number(walletOptions?.max_withdrawal_usd_per_day ?? 0)}
           hasAgent={walletOptions?.has_assigned_agent === true}
-          onClose={() => setWithdrawalVisible(false)}
-          onSuccess={async () => {
-            setWithdrawalVisible(false);
-            await loadWallet();
-          }}
+          onSuccess={loadWallet}
         />
       ) : null}
-    </View>
+    </Screen>
   );
 }
 
-function DepositModal({
+// ============================================================
+// Deposit Sheet
+// ============================================================
+function DepositSheet({
   visible,
+  onClose,
   methods,
   coinBalance,
   options,
-  onClose,
   onSuccess,
 }: {
   visible: boolean;
+  onClose: () => void;
   methods: DepositMethod[];
   coinBalance: number;
   options: WalletOptions | null;
-  onClose: () => void;
   onSuccess: () => Promise<void>;
 }) {
   const { profile } = useAuthStore();
@@ -586,183 +649,187 @@ function DepositModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
-        <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>شحن Coin</Text>
-            <Text style={styles.modalSubtitle}>اختر وسيلة الدفع، وسنوضّح لك المبلغ والعمولة وما ستحصل عليه بالضبط.</Text>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title="شحن Coin"
+      subtitle="اختر وسيلة الدفع، وسنوضّح لك المبلغ والعمولة وما ستحصل عليه بالضبط."
+      maxHeight="90%"
+    >
+      <View style={styles.sheetContent}>
+        <View style={styles.compactBalance}>
+          <Coins size={15} color={colors.gold} />
+          <AppText variant="body">رصيدك الحالي: {coinBalance.toLocaleString()} Coin</AppText>
+        </View>
 
-            <View style={styles.compactBalance}>
-              <Coins size={15} color={palette.gold} />
-              <Text style={styles.compactBalanceText}>
-                رصيدك الحالي: {coinBalance.toLocaleString()} Coin
-              </Text>
+        <AppText variant="label">وسيلة الشحن</AppText>
+        <View style={styles.methodCards}>
+          {methods.map((method) => {
+            const active = selectedMethod?.method === method.method;
+            return (
+              <Card
+                key={method.method}
+                padded
+                onPress={loading ? undefined : () => setMethodCode(method.method)}
+                style={[styles.methodCard, active && styles.methodCardActive]}
+                glowColor={active ? colors.primaryGlow : undefined}
+              >
+                <AppText variant="title" color={active ? colors.primary : colors.text}>{method.name_ar}</AppText>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  ${Number(method.min_amount_usd).toFixed(0)} – ${Number(method.max_amount_usd).toFixed(0)}
+                </AppText>
+                {active && <View style={styles.methodActiveDot} />}
+              </Card>
+            );
+          })}
+        </View>
+
+        {selectedMethod?.instructions ? (
+          <Card padded style={styles.instructionsCard}>
+            <AppText variant="label" color={colors.gold}>تعليمات الدفع</AppText>
+            <AppText variant="body" color={colors.textSecondary} style={{ marginTop: space.xs }}>
+              {selectedMethod.instructions}
+            </AppText>
+          </Card>
+        ) : null}
+
+        <AppText variant="label">المبلغ بالدولار</AppText>
+        <View style={styles.amountInputRow}>
+          <TextInput
+            style={[styles.inputField, styles.amountInput]}
+            value={amount}
+            onChangeText={setAmount}
+            placeholder={`من ${selectedMethod?.min_amount_usd ?? 1}`}
+            placeholderTextColor={colors.textSecondary}
+            keyboardType="decimal-pad"
+            editable={!loading}
+          />
+          <View style={styles.amountCurrency}>
+            <AppText variant="bodyStrong" color={colors.gold}>USD</AppText>
+          </View>
+        </View>
+
+        {numericAmount > 0 ? (
+          <Card padded style={styles.mathCard}>
+            <View style={styles.mathRow}>
+              <AppText variant="label">المبلغ المُدخل</AppText>
+              <AppText variant="bodyStrong" color={colors.gold}>${numericAmount.toFixed(2)}</AppText>
             </View>
-
-            <Text style={styles.fieldLabel}>وسيلة الشحن</Text>
-            <View style={styles.methodCards}>
-              {methods.map((method) => {
-                const active = selectedMethod?.method === method.method;
-                return (
-                  <TouchableOpacity
-                    key={method.method}
-                    style={[styles.methodCard, active && styles.methodCardActive]}
-                    onPress={() => setMethodCode(method.method)}
-                    disabled={loading}
-                  >
-                    <Text style={[styles.methodCardTitle, active && styles.methodCardTitleActive]}>
-                      {method.name_ar}
-                    </Text>
-                    <Text style={styles.methodCardCaption}>
-                      ${Number(method.min_amount_usd).toFixed(0)} – ${Number(method.max_amount_usd).toFixed(0)}
-                    </Text>
-                    {active ? <View style={styles.methodActiveDot} /> : null}
-                  </TouchableOpacity>
-                );
-              })}
+            <View style={styles.mathRow}>
+              <AppText variant="label">عمولة الشحن ({feePercent.toFixed(2)}%)</AppText>
+              <AppText variant="bodyStrong" color={colors.danger}>−${feeUsd.toFixed(2)}</AppText>
             </View>
+            <View style={styles.mathRow}>
+              <AppText variant="label">المبلغ الصافي</AppText>
+              <AppText variant="bodyStrong" color={colors.teal}>${creditedUsd.toFixed(2)}</AppText>
+            </View>
+            <View style={styles.mathDivider} />
+            <View style={styles.mathRowHighlight}>
+              <AppText variant="title">سوف تحصل على</AppText>
+              <AppText variant="numeric" color={colors.gold}>{coinsToReceive.toLocaleString()} Coin</AppText>
+            </View>
+            <AppText variant="caption" color={colors.textSecondary} style={styles.mathHint}>
+              سعر الصرف: 1$ = {rate.toLocaleString()} Coin
+            </AppText>
+          </Card>
+        ) : null}
 
-            {selectedMethod?.instructions ? (
-              <View style={styles.instructions}>
-                <Text style={styles.instructionsTitle}>تعليمات الدفع</Text>
-                <Text style={styles.instructionsText}>{selectedMethod.instructions}</Text>
-              </View>
+        <AppText variant="label">رقم العملية / مرجع الحوالة</AppText>
+        <TextInput
+          style={styles.inputField}
+          value={externalRef}
+          onChangeText={setExternalRef}
+          placeholder="أدخل الرقم كما يظهر في إيصال الدفع"
+          placeholderTextColor={colors.textSecondary}
+          editable={!loading}
+          maxLength={200}
+        />
+
+        {selectedMethod?.method === 'usdt' ? (
+          <>
+            <AppText variant="label">شبكة USDT</AppText>
+            <View style={styles.segmented}>
+              {(['trc20', 'bep20'] as const).map((item) => (
+                <Card
+                  key={item}
+                  padded
+                  onPress={loading ? undefined : () => setNetwork(item)}
+                  style={[styles.segment, network === item && styles.segmentActive]}
+                  glowColor={network === item ? colors.primaryGlow : undefined}
+                >
+                  <AppText variant="bodyStrong" color={network === item ? colors.text : colors.textSecondary}>
+                    {item === 'trc20' ? 'TRC20' : 'BEP20'}
+                  </AppText>
+                </Card>
+              ))}
+            </View>
+            {usdtWallets?.[network] ? (
+              <Card padded style={styles.instructionsCard}>
+                <AppText variant="label" color={colors.gold}>عنوان المحفظة للاستلام</AppText>
+                <AppText variant="body" selectable style={{ marginTop: space.xs }}>{usdtWallets[network]}</AppText>
+              </Card>
             ) : null}
-
-            <Text style={styles.fieldLabel}>المبلغ بالدولار</Text>
-            <View style={styles.amountInputRow}>
-              <TextInput
-                style={[styles.inputField, styles.amountInput]}
-                value={amount}
-                onChangeText={setAmount}
-                placeholder={`من ${selectedMethod?.min_amount_usd ?? 1}`}
-                placeholderTextColor={palette.muted}
-                keyboardType="decimal-pad"
-                editable={!loading}
-              />
-              <View style={styles.amountCurrency}><Text style={styles.amountCurrencyText}>USD</Text></View>
-            </View>
-
-            {numericAmount > 0 ? (
-              <View style={styles.mathCard}>
-                <View style={styles.mathRow}>
-                  <Text style={styles.mathLabel}>المبلغ المُدخل</Text>
-                  <Text style={styles.mathValue}>${numericAmount.toFixed(2)}</Text>
-                </View>
-                <View style={styles.mathRow}>
-                  <Text style={styles.mathLabel}>عمولة الشحن ({feePercent.toFixed(2)}%)</Text>
-                  <Text style={styles.mathValue}>−${feeUsd.toFixed(2)}</Text>
-                </View>
-                <View style={styles.mathRow}>
-                  <Text style={styles.mathLabel}>المبلغ الصافي</Text>
-                  <Text style={styles.mathValue}>${creditedUsd.toFixed(2)}</Text>
-                </View>
-                <View style={styles.mathDivider} />
-                <View style={styles.mathRow}>
-                  <Text style={styles.mathHighlightLabel}>سوف تحصل على</Text>
-                  <Text style={styles.mathHighlightValue}>{coinsToReceive.toLocaleString()} Coin</Text>
-                </View>
-                <Text style={styles.mathHint}>سعر الصرف: 1$ = {rate.toLocaleString()} Coin</Text>
-              </View>
-            ) : null}
-
-            <Text style={styles.fieldLabel}>رقم العملية / مرجع الحوالة</Text>
+            <AppText variant="label">رقم عملية التحويل (TxID)</AppText>
             <TextInput
               style={styles.inputField}
-              value={externalRef}
-              onChangeText={setExternalRef}
-              placeholder="أدخل الرقم كما يظهر في إيصال الدفع"
-              placeholderTextColor={palette.muted}
+              value={txHash}
+              onChangeText={setTxHash}
+              placeholder={network === 'trc20' ? '64 حرفًا سداسي عشري' : '0x + 64 حرفًا سداسي عشري'}
+              placeholderTextColor={colors.textSecondary}
+              autoCapitalize="none"
+              autoCorrect={false}
               editable={!loading}
-              maxLength={200}
+              maxLength={80}
             />
+            <AppText variant="label">عنوان محفظتك (اختياري)</AppText>
+            <TextInput
+              style={styles.inputField}
+              value={fromAddress}
+              onChangeText={setFromAddress}
+              placeholder="العنوان الذي أرسلت منه USDT"
+              placeholderTextColor={colors.textSecondary}
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!loading}
+              maxLength={60}
+            />
+          </>
+        ) : null}
 
-            {selectedMethod?.method === 'usdt' ? (
-              <>
-                <Text style={styles.fieldLabel}>شبكة USDT</Text>
-                <View style={styles.segmented}>
-                  {(['trc20', 'bep20'] as const).map((item) => (
-                    <TouchableOpacity
-                      key={item}
-                      style={[styles.segment, network === item && styles.segmentActive]}
-                      onPress={() => setNetwork(item)}
-                      disabled={loading}
-                    >
-                      <Text style={[styles.segmentText, network === item && styles.segmentTextActive]}>
-                        {item === 'trc20' ? 'TRC20' : 'BEP20'}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-                {usdtWallets?.[network] ? (
-                  <View style={styles.instructions}>
-                    <Text style={styles.instructionsTitle}>عنوان المحفظة للاستلام</Text>
-                    <Text style={styles.instructionsText} selectable>{usdtWallets[network]}</Text>
-                  </View>
-                ) : null}
-                <Text style={styles.fieldLabel}>رقم عملية التحويل (TxID)</Text>
-                <TextInput
-                  style={styles.inputField}
-                  value={txHash}
-                  onChangeText={setTxHash}
-                  placeholder={network === 'trc20' ? '64 حرفًا سداسي عشري' : '0x + 64 حرفًا سداسي عشري'}
-                  placeholderTextColor={palette.muted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  editable={!loading}
-                  maxLength={80}
-                />
-                <Text style={styles.fieldLabel}>عنوان محفظتك (اختياري)</Text>
-                <TextInput
-                  style={styles.inputField}
-                  value={fromAddress}
-                  onChangeText={setFromAddress}
-                  placeholder="العنوان الذي أرسلت منه USDT"
-                  placeholderTextColor={palette.muted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  editable={!loading}
-                  maxLength={60}
-                />
-              </>
-            ) : null}
-
-            <Text style={styles.fieldLabel}>صورة إثبات الدفع</Text>
-            <TouchableOpacity style={styles.proofPicker} onPress={pickImage} disabled={loading}>
-              {image ? (
-                <Image source={{ uri: image }} style={styles.proofPreview} />
-              ) : (
-                <Text style={styles.proofText}>اضغط لاختيار صورة الإيصال</Text>
-              )}
-            </TouchableOpacity>
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelButton} onPress={onClose} disabled={loading}>
-                <Text style={styles.cancelText}>إلغاء</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.confirmButton, loading && styles.disabled]} onPress={submit} disabled={loading}>
-                {loading ? <ActivityIndicator color={colors.text} /> : <Text style={styles.confirmText}>إرسال الطلب</Text>}
-              </TouchableOpacity>
+        <AppText variant="label">صورة إثبات الدفع</AppText>
+        <TouchableOpacity style={styles.proofPicker} onPress={pickImage} disabled={loading}>
+          {image ? (
+            <Image source={{ uri: image }} style={styles.proofPreview} />
+          ) : (
+            <View style={styles.proofPlaceholder}>
+              <AppText variant="body" color={colors.textSecondary}>اضغط لاختيار صورة الإيصال</AppText>
             </View>
-          </View>
-        </ScrollView>
+          )}
+        </TouchableOpacity>
+
+        <View style={styles.sheetActions}>
+          <Button label="إلغاء" onPress={onClose} variant="ghost" size="md" fullWidth disabled={loading} />
+          <Button label="إرسال الطلب" onPress={submit} variant="primary" size="md" fullWidth loading={loading} />
+        </View>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
-function ConversionModal({
+// ============================================================
+// Conversion Sheet
+// ============================================================
+function ConversionSheet({
   visible,
+  onClose,
   balance,
   rate,
-  onClose,
   onSuccess,
 }: {
   visible: boolean;
+  onClose: () => void;
   balance: number;
   rate: number;
-  onClose: () => void;
   onSuccess: () => Promise<void>;
 }) {
   const [amount, setAmount] = useState('');
@@ -801,85 +868,89 @@ function ConversionModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
-        <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>تحويل Diamond إلى Coin</Text>
-            <Text style={styles.modalSubtitle}>
-              التحويل فوري داخل التطبيق. لا يمكن تحويل Coin إلى Diamond مرة أخرى.
-            </Text>
-
-            <View style={styles.conversionRateCard}>
-              <View style={styles.conversionRateSide}>
-                <Gem size={20} color={palette.teal} />
-                <Text style={styles.conversionRateLabel}>Diamond</Text>
-              </View>
-              <ArrowRightLeft size={18} color={palette.muted} />
-              <View style={styles.conversionRateSide}>
-                <Coins size={20} color={palette.gold} />
-                <Text style={styles.conversionRateLabel}>Coin</Text>
-              </View>
-              <Text style={styles.conversionRateValue}>1 = {rate.toLocaleString()}</Text>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title="تحويل Diamond إلى Coin"
+      subtitle="التحويل فوري داخل التطبيق. لا يمكن تحويل Coin إلى Diamond مرة أخرى."
+      maxHeight="85%"
+    >
+      <View style={styles.sheetContent}>
+        <Card padded={false} gradient={gradients.teal} style={styles.conversionRateCard}>
+          <View style={styles.conversionRateRow}>
+            <View style={styles.conversionRateSide}>
+              <Gem size={24} color={colors.text} />
+              <AppText variant="label" color={colors.text}>Diamond</AppText>
             </View>
-
-            <Text style={styles.fieldLabel}>عدد Diamond المراد تحويله · رصيدك {balance.toLocaleString()}</Text>
-            <View style={styles.amountInputRow}>
-              <TextInput
-                style={[styles.inputField, styles.amountInput]}
-                value={amount}
-                onChangeText={setAmount}
-                keyboardType="number-pad"
-                placeholder="0"
-                placeholderTextColor={palette.muted}
-                editable={!loading}
-              />
-              <TouchableOpacity
-                style={styles.maxButton}
-                onPress={() => setAmount(String(balance))}
-                disabled={loading}
-              >
-                <Text style={styles.maxButtonText}>الكل</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.mathCard}>
-              <View style={styles.mathRow}>
-                <Text style={styles.mathLabel}>المبلغ المحوّل</Text>
-                <Text style={styles.mathValue}>{validAmount ? diamonds.toLocaleString() : 0} Diamond</Text>
-              </View>
-              <View style={styles.mathRow}>
-                <Text style={styles.mathLabel}>رسوم التحويل</Text>
-                <Text style={styles.mathValue}>مجانًا</Text>
-              </View>
-              <View style={styles.mathDivider} />
-              <View style={styles.mathRow}>
-                <Text style={styles.mathHighlightLabel}>سوف تحصل على</Text>
-                <Text style={styles.mathHighlightValue}>{coins.toLocaleString()} Coin</Text>
-              </View>
-            </View>
-
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelButton} onPress={onClose} disabled={loading}>
-                <Text style={styles.cancelText}>إلغاء</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.confirmButton, (loading || !validAmount) && styles.disabled]}
-                onPress={submit}
-                disabled={loading || !validAmount}
-              >
-                {loading ? <ActivityIndicator color={colors.text} /> : <Text style={styles.confirmText}>تحويل الآن</Text>}
-              </TouchableOpacity>
+            <ArrowRightLeft size={20} color={colors.text} />
+            <View style={styles.conversionRateSide}>
+              <Coins size={24} color={colors.text} />
+              <AppText variant="label" color={colors.text}>Coin</AppText>
             </View>
           </View>
-        </ScrollView>
+          <AppText variant="numeric" color={colors.text} style={styles.conversionRateValue}>1 = {rate.toLocaleString()}</AppText>
+        </Card>
+
+        <AppText variant="label">عدد Diamond المراد تحويله · رصيدك {balance.toLocaleString()}</AppText>
+        <View style={styles.amountInputRow}>
+          <TextInput
+            style={[styles.inputField, styles.amountInput]}
+            value={amount}
+            onChangeText={setAmount}
+            keyboardType="number-pad"
+            placeholder="0"
+            placeholderTextColor={colors.textSecondary}
+            editable={!loading}
+          />
+          <Button
+            label="الكل"
+            onPress={() => setAmount(String(balance))}
+            variant="ghost"
+            size="sm"
+            disabled={loading}
+            style={styles.maxButton}
+          />
+        </View>
+
+        <Card padded style={styles.mathCard}>
+          <View style={styles.mathRow}>
+            <AppText variant="label">المبلغ المحوّل</AppText>
+            <AppText variant="bodyStrong" color={colors.teal}>{validAmount ? diamonds.toLocaleString() : 0} Diamond</AppText>
+          </View>
+          <View style={styles.mathRow}>
+            <AppText variant="label">رسوم التحويل</AppText>
+            <AppText variant="bodyStrong" color={colors.success}>مجانًا</AppText>
+          </View>
+          <View style={styles.mathDivider} />
+          <View style={styles.mathRowHighlight}>
+            <AppText variant="title">سوف تحصل على</AppText>
+            <AppText variant="numeric" color={colors.gold}>{coins.toLocaleString()} Coin</AppText>
+          </View>
+        </Card>
+
+        <View style={styles.sheetActions}>
+          <Button label="إلغاء" onPress={onClose} variant="ghost" size="md" fullWidth disabled={loading} />
+          <Button
+            label="تحويل الآن"
+            onPress={submit}
+            variant="teal"
+            size="md"
+            fullWidth
+            loading={loading}
+            disabled={loading || !validAmount}
+          />
+        </View>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
-function WithdrawalModal({
+// ============================================================
+// Withdrawal Sheet
+// ============================================================
+function WithdrawalSheet({
   visible,
+  onClose,
   balance,
   minimum,
   minimumUsd,
@@ -887,10 +958,10 @@ function WithdrawalModal({
   feePercent,
   maxDailyUsd,
   hasAgent,
-  onClose,
   onSuccess,
 }: {
   visible: boolean;
+  onClose: () => void;
   balance: number;
   minimum: number;
   minimumUsd: number;
@@ -898,7 +969,6 @@ function WithdrawalModal({
   feePercent: number;
   maxDailyUsd: number;
   hasAgent: boolean;
-  onClose: () => void;
   onSuccess: () => Promise<void>;
 }) {
   const [amount, setAmount] = useState('');
@@ -919,333 +989,385 @@ function WithdrawalModal({
   const belowMinimum = diamonds > 0 && diamonds < minimum;
 
   const submit = async () => {
-    if (!Number.isSafeInteger(diamonds) || diamonds < minimum || diamonds > balance) {
-      Alert.alert('راجع المبلغ', `أدخل عددًا صحيحًا بين ${minimum.toLocaleString()} و${balance.toLocaleString()} Diamond.`);
+    if (!Number.isSafeInteger(diamonds) || diamonds <= 0) {
+      Alert.alert('راجع المبلغ', 'أدخل عددًا صحيحًا من Diamond.');
+      return;
+    }
+    if (diamonds > balance) {
+      Alert.alert('راجع المبلغ', `رصيدك ${balance.toLocaleString()} Diamond فقط.`);
+      return;
+    }
+    if (diamonds < minimum) {
+      Alert.alert('أقل من الحد الأدنى', `الحد الأدنى للسحب ${minimum.toLocaleString()} Diamond (${minimumUsd}$).`);
+      return;
+    }
+    if (netUsd > maxDailyUsd) {
+      Alert.alert('يتجاوز الحد اليومي', `الحد الأقصى للسحب اليومي ${maxDailyUsd.toLocaleString()}$.`);
       return;
     }
     if (method === 'usdt') {
-      const trimmedAddress = address.trim();
+      if (!address.trim()) {
+        Alert.alert('عنوان المحفظة مطلوب', 'أدخل عنوان محفظة USDT الخاصة بك.');
+        return;
+      }
       const validAddress = network === 'trc20'
-        ? /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(trimmedAddress)
-        : /^0x[0-9a-fA-F]{40}$/.test(trimmedAddress);
-      if (!trimmedAddress || !validAddress) {
-        Alert.alert('بيانات ناقصة', network === 'trc20'
-          ? 'أدخل عنوان محفظة TRC20 صالحًا (يبدأ بحرف T).'
-          : 'أدخل عنوان محفظة BEP20 صالحًا (يبدأ بـ0x).');
+        ? /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address.trim())
+        : /^0x[0-9a-fA-F]{40}$/.test(address.trim());
+      if (!validAddress) {
+        Alert.alert('عنوان غير صالح', network === 'trc20'
+          ? 'أدخل عنوان TRC20 صحيح (يبدأ بـ T، 34 حرفًا).'
+          : 'أدخل عنوان BEP20 صحيح (يبدأ بـ 0x، 42 حرفًا).');
         return;
       }
     }
 
-    const payoutDetails = method === 'usdt'
-      ? { address: address.trim(), network }
-      : {};
-    const fingerprint = `${diamonds}:${method}:${JSON.stringify(payoutDetails)}`;
-    const key = attempt?.fingerprint === fingerprint
+    const fingerprint = `withdraw:${method}:${diamonds}:${address.trim()}`;
+    const idempotencyKey = attempt?.fingerprint === fingerprint
       ? attempt.key
-      : `withdraw-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    setAttempt({ fingerprint, key });
+      : `withdraw-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    setAttempt({ fingerprint, key: idempotencyKey });
     setLoading(true);
     try {
       await callFunction('withdrawal-request', {
         amount_diamond: diamonds,
         method,
-        payout_details: payoutDetails,
-      }, key);
+        usdt_network: method === 'usdt' ? network : undefined,
+        usdt_address: method === 'usdt' ? address.trim() : undefined,
+      }, idempotencyKey);
       setAttempt(null);
       setAmount('');
-      Alert.alert('تم استلام الطلب', 'تم حجز Diamond لحين مراجعة الطلب. سيُعاد تلقائيًا إذا رُفض.');
+      Alert.alert('تم تقديم طلب السحب', 'سيتم مراجعة الطلب ومعالجته.');
       await onSuccess();
+      onClose();
     } catch (error: unknown) {
-      Alert.alert('تعذر إرسال الطلب', error instanceof Error ? error.message : 'حاول مرة أخرى.');
+      Alert.alert('تعذر تقديم الطلب', error instanceof Error ? error.message : 'حاول مرة أخرى.');
     } finally {
       setLoading(false);
     }
   };
 
-  const methods: DepositMethodCode[] = hasAgent ? ['agent', 'usdt'] : ['usdt'];
-
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
-        <ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>سحب Diamond نقدًا</Text>
-            <Text style={styles.modalSubtitle}>
-              رصيدك {balance.toLocaleString()} Diamond · الحد الأدنى {minimum.toLocaleString()} Diamond (${minimumUsd.toFixed(2)})
-            </Text>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title="سحب نقدي"
+      subtitle="حوّل Diamond إلى دولار واسحبه إلى محفظتك أو عبر وكيلك."
+      maxHeight="90%"
+    >
+      <View style={styles.sheetContent}>
+        <View style={styles.compactBalance}>
+          <Gem size={15} color={colors.teal} />
+          <AppText variant="body">رصيدك: {balance.toLocaleString()} Diamond</AppText>
+        </View>
 
-            <Text style={styles.fieldLabel}>عدد Diamond المراد سحبه</Text>
-            <View style={styles.amountInputRow}>
-              <TextInput
-                style={[styles.inputField, styles.amountInput]}
-                value={amount}
-                onChangeText={setAmount}
-                keyboardType="number-pad"
-                placeholder="0"
-                placeholderTextColor={palette.muted}
-                editable={!loading}
-              />
-              <TouchableOpacity
-                style={styles.maxButton}
-                onPress={() => setAmount(String(balance))}
-                disabled={loading}
-              >
-                <Text style={styles.maxButtonText}>الكل</Text>
-              </TouchableOpacity>
+        <AppText variant="label">طريقة السحب</AppText>
+        <View style={styles.methodCards}>
+          <Card
+            padded
+            onPress={loading ? undefined : () => setMethod('usdt')}
+            style={[styles.methodCard, method === 'usdt' && styles.methodCardActive]}
+            glowColor={method === 'usdt' ? colors.primaryGlow : undefined}
+          >
+            <View style={styles.methodCardIcon}><ArrowUpFromLine size={20} color={colors.primary} /></View>
+            <View style={styles.methodCardText}>
+              <AppText variant="title" color={method === 'usdt' ? colors.primary : colors.text}>USDT (TRC20 / BEP20)</AppText>
+              <AppText variant="caption" color={colors.textSecondary}>إلى محفظتك مباشرة</AppText>
             </View>
-            {belowMinimum ? (
-              <Text style={styles.warningText}>أقل من الحد الأدنى للسحب ({minimum.toLocaleString()} Diamond).</Text>
-            ) : null}
-
-            {diamonds > 0 ? (
-              <View style={styles.mathCard}>
-                <View style={styles.mathRow}>
-                  <Text style={styles.mathLabel}>قيمة السحب</Text>
-                  <Text style={styles.mathValue}>${grossUsd.toFixed(2)}</Text>
-                </View>
-                <View style={styles.mathRow}>
-                  <Text style={styles.mathLabel}>عمولة السحب ({feePercent.toFixed(2)}%)</Text>
-                  <Text style={styles.mathValue}>−${feeUsd.toFixed(2)}</Text>
-                </View>
-                <View style={styles.mathDivider} />
-                <View style={styles.mathRow}>
-                  <Text style={styles.mathHighlightLabel}>ستستلم في حسابك</Text>
-                  <Text style={styles.mathHighlightValue}>${netUsd.toFixed(2)}</Text>
-                </View>
-                <Text style={styles.mathHint}>
-                  سعر الصرف: {rate.toLocaleString()} Diamond = $1 · الحد اليومي ${maxDailyUsd.toFixed(0)}
-                </Text>
+            {method === 'usdt' && <View style={styles.methodActiveDot} />}
+          </Card>
+          {hasAgent ? (
+            <Card
+              padded
+              onPress={loading ? undefined : () => setMethod('agent')}
+              style={[styles.methodCard, method === 'agent' && styles.methodCardActive]}
+              glowColor={method === 'agent' ? colors.goldGlow : undefined}
+            >
+              <View style={styles.methodCardIcon}><Users size={20} color={colors.gold} /></View>
+              <View style={styles.methodCardText}>
+                <AppText variant="title" color={method === 'agent' ? colors.gold : colors.text}>عبر وكيلك</AppText>
+                <AppText variant="caption" color={colors.textSecondary}>تسليم نقدي / تحويل محلي</AppText>
               </View>
-            ) : null}
+              {method === 'agent' && <View style={styles.methodActiveDot} />}
+            </Card>
+          ) : null}
+        </View>
 
-            <Text style={styles.fieldLabel}>طريقة الاستلام</Text>
-            <View style={styles.methodCards}>
-              {methods.map((item) => {
-                const active = method === item;
-                return (
-                  <TouchableOpacity
-                    key={item}
-                    style={[styles.methodCard, active && styles.methodCardActive]}
-                    onPress={() => setMethod(item)}
-                    disabled={loading}
-                  >
-                    <Text style={[styles.methodCardTitle, active && styles.methodCardTitleActive]}>
-                      {item === 'agent' ? 'عبر الوكيل' : 'محفظة USDT'}
-                    </Text>
-                    <Text style={styles.methodCardCaption}>
-                      {item === 'agent' ? 'تحويل خارج التطبيق' : 'TRC20 / BEP20'}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+        {method === 'usdt' ? (
+          <>
+            <AppText variant="label">شبكة USDT</AppText>
+            <View style={styles.segmented}>
+              {(['trc20', 'bep20'] as const).map((item) => (
+                <Card
+                  key={item}
+                  padded
+                  onPress={loading ? undefined : () => setNetwork(item)}
+                  style={[styles.segment, network === item && styles.segmentActive]}
+                  glowColor={network === item ? colors.primaryGlow : undefined}
+                >
+                  <AppText variant="bodyStrong" color={network === item ? colors.text : colors.textSecondary}>
+                    {item === 'trc20' ? 'TRC20' : 'BEP20'}
+                  </AppText>
+                </Card>
+              ))}
             </View>
+            <AppText variant="label">عنوان محفظة USDT</AppText>
+            <TextInput
+              style={styles.inputField}
+              value={address}
+              onChangeText={setAddress}
+              placeholder={network === 'trc20' ? 'عنوان TRC20 (يبدأ بـ T)' : 'عنوان BEP20 (يبدأ بـ 0x)'}
+              placeholderTextColor={colors.textSecondary}
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!loading}
+              maxLength={60}
+            />
+          </>
+        ) : null}
 
-            {method === 'usdt' ? (
-              <>
-                <Text style={styles.fieldLabel}>عنوان المحفظة</Text>
-                <TextInput
-                  style={styles.inputField}
-                  value={address}
-                  onChangeText={setAddress}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  editable={!loading}
-                  placeholder={network === 'trc20' ? 'T...' : '0x...'}
-                  placeholderTextColor={palette.muted}
-                />
-                <Text style={styles.fieldLabel}>الشبكة</Text>
-                <View style={styles.segmented}>
-                  {(['trc20', 'bep20'] as const).map((item) => (
-                    <TouchableOpacity
-                      key={item}
-                      style={[styles.segment, network === item && styles.segmentActive]}
-                      onPress={() => setNetwork(item)}
-                      disabled={loading}
-                    >
-                      <Text style={[styles.segmentText, network === item && styles.segmentTextActive]}>
-                        {item === 'trc20' ? 'TRC20' : 'BEP20'}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </>
-            ) : (
-              <Text style={styles.instructionsText}>
-                سيحوّل الوكيل المعتمد المبلغ إليك خارج التطبيق بعد موافقة الإدارة.
-              </Text>
-            )}
+        <AppText variant="label">المبلغ المراد سحبه (Diamond)</AppText>
+        <View style={styles.amountInputRow}>
+          <TextInput
+            style={[styles.inputField, styles.amountInput]}
+            value={amount}
+            onChangeText={setAmount}
+            keyboardType="number-pad"
+            placeholder="0"
+            placeholderTextColor={colors.textSecondary}
+            editable={!loading}
+          />
+          <Button
+            label="الكل"
+            onPress={() => setAmount(String(balance))}
+            variant="ghost"
+            size="sm"
+            disabled={loading}
+            style={styles.maxButton}
+          />
+        </View>
 
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelButton} onPress={onClose} disabled={loading}>
-                <Text style={styles.cancelText}>إلغاء</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.confirmButton, loading && styles.disabled]} onPress={submit} disabled={loading}>
-                {loading ? <ActivityIndicator color={colors.text} /> : <Text style={styles.confirmText}>إرسال الطلب</Text>}
-              </TouchableOpacity>
-            </View>
+        <Card padded style={styles.mathCard}>
+          <View style={styles.mathRow}>
+            <AppText variant="label">المبلغ المُدخل</AppText>
+            <AppText variant="bodyStrong" color={colors.teal}>{Number.isSafeInteger(diamonds) ? diamonds.toLocaleString() : 0} Diamond</AppText>
           </View>
-        </ScrollView>
+          <View style={styles.mathRow}>
+            <AppText variant="label">المبلغ الإجمالي</AppText>
+            <AppText variant="bodyStrong" color={colors.gold}>${grossUsd.toFixed(2)}</AppText>
+          </View>
+          <View style={styles.mathRow}>
+            <AppText variant="label">رسوم السحب ({feePercent.toFixed(2)}%)</AppText>
+            <AppText variant="bodyStrong" color={colors.danger}>−${feeUsd.toFixed(2)}</AppText>
+          </View>
+          <View style={styles.mathDivider} />
+          <View style={styles.mathRowHighlight}>
+            <AppText variant="title">صافي ما ستستلمه</AppText>
+            <AppText variant="numeric" color={colors.success}>${netUsd.toFixed(2)}</AppText>
+          </View>
+          <AppText variant="caption" color={colors.textSecondary} style={styles.mathHint}>
+            الحد الأدنى: ${minimumUsd.toFixed(0)} · الحد اليومي: ${maxDailyUsd.toLocaleString()}$
+          </AppText>
+          {belowMinimum && (
+            <AppText variant="caption" color={colors.danger} style={styles.warningText}>
+              أقل من الحد الأدنى (${minimum.toLocaleString()} Diamond)
+            </AppText>
+          )}
+        </Card>
+
+        <View style={styles.sheetActions}>
+          <Button label="إلغاء" onPress={onClose} variant="ghost" size="md" fullWidth disabled={loading} />
+          <Button
+            label="تقديم طلب السحب"
+            onPress={submit}
+            variant="primary"
+            size="md"
+            fullWidth
+            loading={loading}
+            disabled={loading || belowMinimum || diamonds <= 0 || diamonds > balance || netUsd > maxDailyUsd}
+          />
+        </View>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
-function getTransactionLabel(item: WalletTransaction): string {
-  if (item.reference_type === 'conversion') {
-    return item.currency === 'diamond' ? 'تحويل إلى Coin (خصم Diamond)' : 'تحويل من Diamond (إضافة Coin)';
-  }
-  if (item.reference_type === 'diamond_withdrawal') {
-    return item.amount > 0 ? 'إعادة رصيد Diamond بعد رفض السحب' : 'حجز Diamond للسحب';
-  }
-  if (item.type === 'gift_received' && item.currency === 'promo_dia') return 'Diamond من هدية';
-  const labels: Record<string, string> = {
-    deposit: 'شحن Coin',
-    gift_sent: 'هدية مرسلة',
-    gift_received: 'أرباح Diamond',
-    withdraw: 'سحب سابق',
-    transfer_out: 'تحويل صادر سابق',
-    transfer_in: 'تحويل وارد سابق',
-    bet: 'لعبة قديمة',
-    win: 'ربح لعبة قديم',
-    daily_bonus: 'مكافأة',
-    referral_bonus: 'مكافأة إحالة',
-    signup_bonus: 'مكافأة تسجيل',
-    admin_adjustment: 'تسوية إدارية',
-  };
-  return labels[item.type] ?? item.type;
-}
-
-function getWithdrawalStatus(status: string): string {
-  const labels: Record<string, string> = {
-    pending: 'طلب سحب قيد المراجعة',
-    reviewing: 'طلب السحب قيد المعالجة',
-    approved: 'تمت الموافقة على السحب',
-    processing: 'جارٍ تنفيذ السحب',
-    completed: 'تم تنفيذ السحب',
-    rejected: 'رُفض الطلب وأعيد الرصيد',
-    cancelled: 'تم إلغاء الطلب',
-    failed: 'تعذر تنفيذ الطلب',
-  };
-  return labels[status] ?? status;
-}
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.background },
-  content: { paddingHorizontal: 16, paddingBottom: 110 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 58, paddingBottom: 18 },
-  title: { color: palette.text, fontSize: 25, fontFamily: fonts.bold, textAlign: 'right' },
-  subtitle: { color: palette.muted, fontSize: 12, marginTop: 5, textAlign: 'right' },
-  headerIcon: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.goldLine },
-  error: { color: palette.danger, fontSize: 12, textAlign: 'center', marginBottom: 12 },
-  gateCard: { alignItems: 'center', padding: 22, borderRadius: 22, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, marginTop: 18 },
-  gateIcon: { width: 58, height: 58, borderRadius: radius.lg, backgroundColor: colors.goldSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  gateTitle: { color: palette.text, fontSize: 17, fontFamily: fonts.bold, textAlign: 'center' },
-  gateText: { color: palette.muted, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 9 },
-  agentNotice: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, backgroundColor: colors.successSoft, borderRadius: radius.md, marginBottom: 13 },
-  agentNoticeText: { color: palette.success, fontSize: 12, fontFamily: fonts.semibold },
-  balanceHero: { overflow: 'hidden', padding: 17, borderRadius: radius.xl, backgroundColor: palette.surface, borderWidth: 1, borderColor: colors.borderStrong },
-  heroGlow: { position: 'absolute', top: -70, right: -30, width: 180, height: 140, borderRadius: 90, backgroundColor: colors.primaryHaze, opacity: 0.9 },
-  heroRow: { flexDirection: 'row', alignItems: 'stretch' },
-  heroBalance: { flex: 1 },
-  heroDivider: { width: 1, backgroundColor: palette.border, marginHorizontal: 12 },
-  heroLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  heroLabel: { color: palette.muted, fontSize: 11, fontFamily: fonts.semibold },
-  heroValue: { color: palette.gold, fontSize: 25, fontFamily: fonts.black, marginTop: 9, textAlign: 'left' },
-  diamondValue: { color: palette.teal },
-  heroHint: { color: palette.muted, fontSize: 9, lineHeight: 14, marginTop: 6 },
-  quickActions: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  quickAction: { flex: 1, alignItems: 'center', paddingVertical: 13, paddingHorizontal: 6, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
-  quickIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  quickIconGold: { backgroundColor: colors.goldSoft },
-  quickIconTeal: { backgroundColor: colors.tealSoft },
-  quickIconViolet: { backgroundColor: colors.primarySoft },
-  quickLabel: { color: palette.text, fontSize: 11, fontFamily: fonts.bold, textAlign: 'center' },
-  quickCaption: { color: palette.muted, fontSize: 8.5, marginTop: 4, textAlign: 'center', lineHeight: 12 },
-  eligibilityCard: { flexDirection: 'row', gap: 9, alignItems: 'flex-start', padding: 13, marginTop: 12, borderRadius: radius.md, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: palette.border },
-  eligibilityIcon: { width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.goldSoft },
-  eligibilityText: { flex: 1, color: palette.muted, fontSize: 11, lineHeight: 18, textAlign: 'right' },
-  conversionCard: { padding: 15, marginTop: 13, borderRadius: radius.lg, backgroundColor: palette.surface, borderWidth: 1, borderColor: colors.tealEdge },
-  sectionHeadingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  sectionTitle: { color: palette.text, fontSize: 14, fontFamily: fonts.bold, flexShrink: 1 },
-  ratePill: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 20, backgroundColor: colors.tealSoft },
-  ratePillText: { color: palette.teal, fontSize: 9, fontFamily: fonts.black },
-  sectionCopy: { color: palette.muted, fontSize: 11, lineHeight: 18, marginTop: 8, textAlign: 'right' },
-  conversionPreview: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 13, padding: 12, borderRadius: 14, backgroundColor: palette.elevated },
-  conversionLabel: { color: palette.muted, fontSize: 9 },
-  conversionValue: { color: palette.gold, fontSize: 16, fontFamily: fonts.black, marginTop: 4 },
-  conversionFrom: { alignItems: 'flex-end' },
-  conversionSource: { color: palette.teal, fontSize: 13, fontFamily: fonts.bold, marginTop: 4 },
-  conversionButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 11, borderRadius: 13, backgroundColor: colors.tealDeep },
-  conversionButtonText: { color: colors.text, fontSize: 12, fontFamily: fonts.bold },
-  walletNotice: { padding: 15, marginTop: 12, borderRadius: 16, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
-  walletNoticeTitle: { color: palette.text, fontSize: 13, fontFamily: fonts.semibold, textAlign: 'right', marginBottom: 7 },
-  noticeRow: { flexDirection: 'row', gap: 7, alignItems: 'flex-start', marginTop: 5 },
-  noticeBullet: { width: 5, height: 5, borderRadius: 3, backgroundColor: palette.gold, marginTop: 6 },
-  walletNoticeText: { flex: 1, color: palette.muted, fontSize: 11, lineHeight: 18, textAlign: 'right' },
-  noticeStrong: { color: palette.text, fontFamily: fonts.bold },
-  disabled: { opacity: 0.5 },
-  emptyMethods: { color: palette.muted, fontSize: 11, textAlign: 'center', marginTop: 12 },
-  historyCard: { padding: 15, marginTop: 17, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
-  historyHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  historyTitle: { color: palette.text, fontSize: 14, fontFamily: fonts.semibold },
-  separator: { height: 1, backgroundColor: palette.border },
-  transactionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 },
-  transactionInfo: { flex: 1 },
-  transactionType: { color: palette.text, fontSize: 13, fontFamily: fonts.semibold, textAlign: 'right' },
-  transactionDate: { color: palette.muted, fontSize: 10, marginTop: 4, textAlign: 'right' },
-  transactionAmountCopy: { alignItems: 'flex-end', marginLeft: 10 },
-  transactionAmount: { fontSize: 12, fontFamily: fonts.semibold, textAlign: 'left' },
-  transactionSubAmount: { color: palette.muted, fontSize: 9, marginTop: 3 },
-  emptyHistory: { color: palette.muted, fontSize: 12, textAlign: 'center', paddingVertical: 18 },
-  modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
-  modalScroll: { flexGrow: 1, justifyContent: 'flex-end' },
-  modalCard: { padding: 20, paddingBottom: 30, backgroundColor: palette.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderColor: palette.border },
-  modalTitle: { color: palette.text, fontSize: 20, fontFamily: fonts.bold, textAlign: 'right' },
-  modalSubtitle: { color: palette.muted, fontSize: 12, lineHeight: 18, marginTop: 5, marginBottom: 13, textAlign: 'right' },
-  compactBalance: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, backgroundColor: colors.goldSoft },
-  compactBalanceText: { color: palette.gold, fontSize: 10, fontFamily: fonts.semibold },
-  fieldLabel: { color: palette.text, fontSize: 12, fontFamily: fonts.semibold, marginTop: 13, marginBottom: 7, textAlign: 'right' },
-  methodCards: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  methodCard: { flexGrow: 1, minWidth: '30%', padding: 11, borderRadius: 14, backgroundColor: palette.elevated, borderWidth: 1, borderColor: palette.border },
-  methodCardActive: { backgroundColor: colors.primarySoft, borderColor: palette.primary },
-  methodCardTitle: { color: palette.muted, fontSize: 12, fontFamily: fonts.bold, textAlign: 'right' },
-  methodCardTitleActive: { color: colors.text },
-  methodCardCaption: { color: palette.muted, fontSize: 9, marginTop: 4, textAlign: 'right' },
-  methodActiveDot: { position: 'absolute', top: 9, left: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: palette.gold },
-  instructions: { padding: 12, marginTop: 12, borderRadius: 13, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.goldLine },
-  instructionsTitle: { color: palette.gold, fontSize: 11, fontFamily: fonts.bold, textAlign: 'right' },
-  instructionsText: { color: palette.text, fontSize: 12, lineHeight: 18, marginTop: 5, textAlign: 'right' },
-  amountInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  inputField: { minHeight: 48, paddingHorizontal: 13, borderRadius: 12, backgroundColor: palette.elevated, borderWidth: 1, borderColor: palette.border, color: palette.text, textAlign: 'right', fontSize: 13 },
-  amountInput: { flex: 1, fontSize: 16, fontFamily: fonts.semibold },
-  amountCurrency: { minHeight: 48, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.goldSoft },
-  amountCurrencyText: { color: palette.gold, fontSize: 11, fontFamily: fonts.bold },
-  maxButton: { minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: palette.primary },
-  maxButtonText: { color: palette.text, fontSize: 12, fontFamily: fonts.bold },
-  mathCard: { marginTop: 13, padding: 13, borderRadius: 15, backgroundColor: palette.elevated, borderWidth: 1, borderColor: palette.border },
-  mathRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
-  mathLabel: { color: palette.muted, fontSize: 11 },
-  mathValue: { color: palette.text, fontSize: 12, fontFamily: fonts.semibold },
-  mathDivider: { height: 1, backgroundColor: palette.border, marginVertical: 6 },
-  mathHighlightLabel: { color: palette.text, fontSize: 12, fontFamily: fonts.bold },
-  mathHighlightValue: { color: palette.success, fontSize: 16, fontFamily: fonts.black },
-  mathHint: { color: palette.muted, fontSize: 9, marginTop: 7, textAlign: 'right' },
-  warningText: { color: palette.gold, fontSize: 10, marginTop: 7, textAlign: 'right' },
-  segmented: { flexDirection: 'row', gap: 8 },
-  segment: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: palette.elevated, borderWidth: 1, borderColor: palette.border },
-  segmentActive: { backgroundColor: colors.primarySoft, borderColor: palette.primary },
-  segmentText: { color: palette.muted, fontSize: 11, fontFamily: fonts.bold },
-  segmentTextActive: { color: colors.text },
-  proofPicker: { minHeight: 92, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: palette.border, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: palette.elevated },
-  proofPreview: { width: '100%', height: 145, resizeMode: 'cover' },
-  proofText: { color: palette.muted, fontSize: 12 },
-  modalActions: { flexDirection: 'row', gap: 9, marginTop: 18 },
-  cancelButton: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: palette.elevated },
-  cancelText: { color: palette.muted, fontSize: 13, fontFamily: fonts.semibold },
-  confirmButton: { flex: 1.4, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: palette.primary },
-  confirmText: { color: colors.text, fontSize: 13, fontFamily: fonts.bold },
-  conversionRateCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 13, borderRadius: 15, backgroundColor: palette.elevated, borderWidth: 1, borderColor: palette.border },
-  conversionRateSide: { alignItems: 'center', gap: 5 },
-  conversionRateLabel: { color: palette.text, fontSize: 10, fontFamily: fonts.semibold },
-  conversionRateValue: { color: palette.muted, fontSize: 10 },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg, paddingBottom: space.xxl },
+  errorCard: { marginTop: space.md, marginBottom: space.md },
+  errorContent: { alignItems: 'center', gap: space.md },
+  retryButton: { marginTop: space.xs },
+  gateCard: { marginTop: space.md, marginBottom: space.md },
+  gateContent: { alignItems: 'center', gap: space.md },
+  gateIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 22,
+    backgroundColor: colors.goldSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.goldLine,
+  },
+  gateText: { maxWidth: 280 },
+  agentCard: { marginTop: space.md, marginBottom: space.md },
+  agentContent: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  balanceHero: { marginTop: space.md, marginBottom: space.lg },
+  balanceCard: {
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+  },
+  balanceRow: {
+    flexDirection: 'row',
+    padding: space.xl,
+  },
+  balanceItem: { flex: 1, alignItems: 'center', gap: space.xs },
+  balanceIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.xs,
+  },
+  balanceDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.18)', marginHorizontal: space.md },
+  balanceHint: { marginTop: 2 },
+  quickActions: { flexDirection: 'row', gap: space.sm, marginBottom: space.lg },
+  quickAction: { flex: 1, alignItems: 'center', paddingVertical: space.lg, paddingHorizontal: space.md },
+  quickContent: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  quickIconGold: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: colors.goldSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.goldLine,
+  },
+  quickIconTeal: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: colors.tealHaze,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.tealEdge,
+  },
+  quickIconViolet: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: colors.primaryHaze,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.primaryOrb,
+  },
+  quickText: { flex: 1, alignItems: 'flex-end', gap: 2 },
+  eligibilityCard: { marginBottom: space.lg },
+  eligibilityContent: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+  eligibilityIcon: { marginTop: 2 },
+  conversionCard: { marginBottom: space.lg },
+  conversionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.md },
+  ratePill: {
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    borderRadius: radius.pill,
+    backgroundColor: colors.goldSoft,
+    borderWidth: 1,
+    borderColor: colors.goldLine,
+  },
+  conversionCopy: { marginBottom: space.md, lineHeight: 22 },
+  conversionPreview: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
+  conversionSide: { alignItems: 'flex-end', gap: space.xs },
+  conversionArrow: { opacity: 0.6 },
+  conversionButton: { marginTop: space.md },
+  noticeCard: { marginBottom: space.lg },
+  noticeList: { gap: space.md, marginTop: space.md },
+  noticeItem: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+  noticeBullet: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.gold,
+    marginTop: 8,
+    flexShrink: 0,
+  },
+  emptyCard: { marginTop: space.md, marginBottom: space.md },
+  historyCard: { marginTop: space.md },
+  withdrawalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space.md },
+  withdrawalInfo: { alignItems: 'flex-end', gap: 2 },
+  withdrawalAmounts: { alignItems: 'flex-end', gap: 2 },
+  transactionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.sm },
+  transactionInfo: { flex: 1, alignItems: 'flex-end', gap: 2 },
+  transactionAmount: { marginLeft: space.md, textAlign: 'right' },
+  separator: { height: 1, backgroundColor: colors.borderSoft, opacity: 0.5, marginHorizontal: space.md },
+  sheetContent: { paddingTop: space.sm, gap: space.lg },
+  compactBalance: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
+  methodCards: { gap: space.sm, marginBottom: space.md },
+  methodCard: { flex: 1 },
+  methodCardActive: { borderColor: colors.primary, borderWidth: 2 },
+  methodCardIcon: { marginBottom: space.xs },
+  methodCardText: { alignItems: 'flex-end', gap: 2, flex: 1 },
+  methodActiveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.primary,
+    alignSelf: 'center',
+    marginTop: space.xs,
+  },
+  instructionsCard: { marginBottom: space.md },
+  amountInputRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  inputField: {
+    flex: 1,
+    minHeight: 52,
+    color: colors.text,
+    fontSize: 15,
+    fontFamily: fonts.regular,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+  },
+  amountInput: { flex: 1 },
+  amountCurrency: { paddingHorizontal: space.md },
+  mathCard: { marginTop: space.md, marginBottom: space.md },
+  mathRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.xs },
+  mathRowHighlight: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.sm },
+  mathDivider: { height: 1, backgroundColor: colors.borderSoft, opacity: 0.5, marginVertical: space.sm },
+  mathHint: { marginTop: space.xs, textAlign: 'center' },
+  warningText: { marginTop: space.xs, textAlign: 'center' },
+  proofPicker: {
+    aspectRatio: 1,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceGlass,
+  },
+  proofPreview: { width: '100%', height: '100%' },
+  proofPlaceholder: { alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%' },
+  segmented: { flexDirection: 'row', gap: space.sm, marginBottom: space.md },
+  segment: { flex: 1, alignItems: 'center' },
+  segmentActive: { 
+    shadowColor: colors.primaryGlow,
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 8,
+  },
+  conversionRateCard: { borderRadius: radius.xl, overflow: 'hidden', marginBottom: space.lg },
+  conversionRateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: space.lg },
+  conversionRateSide: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  conversionRateValue: { marginTop: space.xs, textAlign: 'center' },
+  maxButton: { minWidth: 70 },
+  sheetActions: { flexDirection: 'row', gap: space.sm, marginTop: space.lg, flexWrap: 'wrap' },
 });

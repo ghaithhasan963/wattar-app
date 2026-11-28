@@ -1,33 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, BadgeCheck, Mic } from 'lucide-react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors as themeColors, fonts } from '@/lib/theme';
-
-const colors = {
-  background: themeColors.background,
-  surface: themeColors.surface,
-  elevated: themeColors.surfaceElevated,
-  border: themeColors.border,
-  text: themeColors.text,
-  muted: themeColors.textSecondary,
-  primary: themeColors.primary,
-  gold: themeColors.gold,
-  success: themeColors.teal,
-  danger: themeColors.danger,
-};
+import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { AppText, Reveal, Skeleton, EmptyState } from '@/components/ui';
 
 interface HostApplication {
   id: string;
@@ -38,7 +20,6 @@ interface HostApplication {
 }
 
 export default function HostApplicationScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { profile } = useAuthStore();
   const [application, setApplication] = useState<HostApplication | null>(null);
@@ -47,6 +28,15 @@ export default function HostApplicationScreen() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, [entrance]);
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 12 }],
+  }));
 
   const load = useCallback(async () => {
     if (!profile?.id) {
@@ -112,110 +102,187 @@ export default function HostApplicationScreen() {
   };
 
   return (
-    <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
-          <ArrowLeft size={20} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>توثيق الحساب</Text>
-      </View>
-
-      {loading ? (
-        <View style={styles.state}><ActivityIndicator color={colors.primary} /></View>
-      ) : error ? (
-        <View style={styles.state}>
-          <Text style={styles.error}>{error}</Text>
-          <TouchableOpacity onPress={() => void load()}><Text style={styles.retry}>إعادة المحاولة</Text></TouchableOpacity>
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, entranceStyle]}>
+        <View style={styles.header}>
+          <Button
+            label="رجوع"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+            accessibilityLabel="رجوع"
+            icon={<ArrowLeft size={20} color={colors.text} />}
+          />
+          <AppText variant="h1" style={styles.title}>توثيق الحساب</AppText>
+          <View style={{ width: 44 }} />
         </View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.hero}>
-            <View style={styles.icon}><Mic size={26} color={colors.gold} /></View>
-            <Text style={styles.title}>شارة موثوقية لحسابك</Text>
-            <Text style={styles.copy}>
-              هذا الطلب لمراجعة التوثيق فقط، ولا يضيفك إلى برنامج المضيفات أو يمنح صلاحية الرسائل الافتتاحية. برنامج المضيفات منفصل وتعيّنه الإدارة بعد موافقتك.
-            </Text>
-          </View>
 
-          {isVerifiedHost ? (
-            <View style={styles.statusCard}>
-              <BadgeCheck size={24} color={colors.success} />
-              <View style={styles.statusCopy}>
-                <Text style={styles.statusTitle}>حسابك موثّق</Text>
-                <Text style={styles.copy}>تظهر شارة التوثيق للآخرين. هذه الشارة مستقلة عن عضوية برنامج المضيفات.</Text>
-              </View>
-            </View>
-          ) : application?.status === 'pending' ? (
-            <View style={styles.statusCard}>
-              <ActivityIndicator color={colors.gold} />
-              <View style={styles.statusCopy}>
-                <Text style={styles.statusTitle}>طلبك قيد المراجعة</Text>
-                <Text style={styles.copy}>أرسل بتاريخ {new Date(application.created_at).toLocaleDateString('ar')}.</Text>
-              </View>
-            </View>
-          ) : (
-            <>
-              {application?.status === 'rejected' && (
-                <View style={styles.rejectedCard}>
-                  <Text style={styles.statusTitle}>لم تتم الموافقة على الطلب السابق</Text>
-                  {application.review_note ? <Text style={styles.copy}>ملاحظة الإدارة: {application.review_note}</Text> : null}
+        {loading ? (
+          <View style={styles.state}>
+            <Card padded style={styles.skeletonCard}>
+              <Skeleton width={56} height={56} borderRadius={18} />
+              <Skeleton width="70%" height={18} borderRadius={radius.xs} style={{ marginTop: space.md }} />
+              <Skeleton width="100%" height={12} borderRadius={radius.xs} style={{ marginTop: space.sm }} />
+              <Skeleton width="90%" height={12} borderRadius={radius.xs} style={{ marginTop: space.xs }} />
+            </Card>
+          </View>
+        ) : error ? (
+          <View style={styles.state}>
+            <Card padded style={styles.errorCard}>
+              <AppText variant="body" color={colors.danger} align="center">{error}</AppText>
+              <Button label="إعادة المحاولة" onPress={() => void load()} variant="ghost" size="sm" style={styles.retryButton} />
+            </Card>
+          </View>
+        ) : (
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            <Reveal index={0}>
+              <Card padded style={styles.hero}>
+                <View style={styles.heroIcon}>
+                  <Mic size={24} color={colors.gold} />
                 </View>
-              )}
-              <View style={styles.formCard}>
-                <Text style={styles.formTitle}>طلب توثيق الحساب</Text>
-                <Text style={styles.copy}>اكتبي نبذة تساعد الإدارة على مراجعة هويتك وموثوقية الحساب. الحد الأدنى 20 حرفًا.</Text>
-                <TextInput
-                  value={applicationText}
-                  onChangeText={setApplicationText}
-                  placeholder="عرّفي الإدارة بنفسك..."
-                  placeholderTextColor={colors.muted}
-                  multiline
-                  maxLength={2000}
-                  textAlignVertical="top"
-                  style={styles.input}
-                />
-                <Text style={styles.counter}>{applicationText.trim().length}/2000</Text>
-                <TouchableOpacity
-                  style={[styles.submitButton, submitting && styles.disabled]}
-                  onPress={() => void submit()}
-                  disabled={submitting}
-                  accessibilityRole="button"
-                >
-                  {submitting
-                    ? <ActivityIndicator size="small" color={colors.text} />
-                    : <Text style={styles.submitText}>إرسال للمراجعة</Text>}
-                </TouchableOpacity>
-              </View>
-            </>
-          )}
-        </ScrollView>
-      )}
-    </View>
+                <AppText variant="h2" color={colors.text} align="center" style={styles.heroTitle}>
+                  شارة موثوقية لحسابك
+                </AppText>
+                <AppText variant="caption" color={colors.textSecondary} align="center" style={styles.heroCopy}>
+                  هذا الطلب لمراجعة التوثيق فقط، ولا يضيفك إلى برنامج المضيفات أو يمنح صلاحية الرسائل الافتتاحية. برنامج المضيفات منفصل وتعيّنه الإدارة بعد موافقتك.
+                </AppText>
+              </Card>
+            </Reveal>
+
+            {isVerifiedHost ? (
+              <Reveal index={1}>
+                <Card padded style={styles.statusCard}>
+                  <View style={styles.statusRow}>
+                    <View style={styles.statusIconSuccess}>
+                      <BadgeCheck size={22} color={colors.teal} />
+                    </View>
+                    <View style={styles.statusCopy}>
+                      <AppText variant="bodyStrong" color={colors.text} align="right">حسابك موثّق</AppText>
+                      <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.statusText}>
+                        تظهر شارة التوثيق للآخرين. هذه الشارة مستقلة عن عضوية برنامج المضيفات.
+                      </AppText>
+                    </View>
+                  </View>
+                </Card>
+              </Reveal>
+            ) : application?.status === 'pending' ? (
+              <Reveal index={1}>
+                <Card padded style={styles.statusCard}>
+                  <View style={styles.statusRow}>
+                    <ActivityIndicator color={colors.gold} />
+                    <View style={styles.statusCopy}>
+                      <AppText variant="bodyStrong" color={colors.text} align="right">طلبك قيد المراجعة</AppText>
+                      <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.statusText}>
+                        أرسل بتاريخ {new Date(application.created_at).toLocaleDateString('ar')}.
+                      </AppText>
+                    </View>
+                  </View>
+                </Card>
+              </Reveal>
+            ) : (
+              <>
+                {application?.status === 'rejected' ? (
+                  <Reveal index={1}>
+                    <Card padded style={styles.rejectedCard}>
+                      <AppText variant="bodyStrong" color={colors.danger} align="right">لم تتم الموافقة على الطلب السابق</AppText>
+                      {application.review_note ? (
+                        <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.statusText}>
+                          ملاحظة الإدارة: {application.review_note}
+                        </AppText>
+                      ) : null}
+                    </Card>
+                  </Reveal>
+                ) : null}
+
+                <Reveal index={2}>
+                  <Card padded style={styles.formCard}>
+                    <AppText variant="title" color={colors.text} align="right">طلب توثيق الحساب</AppText>
+                    <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.formCopy}>
+                      اكتبي نبذة تساعد الإدارة على مراجعة هويتك وموثوقية الحساب. الحد الأدنى 20 حرفًا.
+                    </AppText>
+                    <TextInput
+                      value={applicationText}
+                      onChangeText={setApplicationText}
+                      placeholder="عرّفي الإدارة بنفسك..."
+                      placeholderTextColor={colors.textSecondary}
+                      multiline
+                      maxLength={2000}
+                      textAlignVertical="top"
+                      style={styles.input}
+                    />
+                    <AppText variant="micro" color={colors.textSecondary} style={styles.counter}>
+                      {applicationText.trim().length}/2000
+                    </AppText>
+                    <Button
+                      label={submitting ? 'جارٍ الإرسال...' : 'إرسال للمراجعة'}
+                      onPress={() => void submit()}
+                      disabled={submitting}
+                      loading={submitting}
+                      variant="primary"
+                      size="lg"
+                      fullWidth
+                      style={styles.submitButton}
+                    />
+                  </Card>
+                </Reveal>
+              </>
+            )}
+          </ScrollView>
+        )}
+      </Animated.View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 56, paddingBottom: 14, gap: 12 },
-  backButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  headerTitle: { color: colors.text, fontSize: 20, fontFamily: fonts.bold },
-  content: { padding: 18, paddingBottom: 36, gap: 16 },
-  state: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
-  hero: { borderWidth: 1, borderColor: colors.border, borderRadius: 22, padding: 20, backgroundColor: colors.surface, alignItems: 'center' },
-  icon: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.elevated, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  title: { color: colors.text, fontSize: 22, fontFamily: fonts.black, textAlign: 'center' },
-  copy: { color: colors.muted, fontSize: 13, lineHeight: 21, textAlign: 'center', marginTop: 8 },
-  statusCard: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 18, padding: 18, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
-  statusCopy: { flex: 1 },
-  statusTitle: { color: colors.text, fontSize: 16, fontFamily: fonts.bold },
-  rejectedCard: { borderRadius: 18, padding: 18, backgroundColor: themeColors.dangerSoft, borderColor: themeColors.dangerGlow, borderWidth: 1 },
-  formCard: { borderRadius: 18, padding: 18, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 },
-  formTitle: { color: colors.text, fontSize: 17, fontFamily: fonts.bold },
-  input: { minHeight: 150, marginTop: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.elevated, padding: 14, color: colors.text, fontSize: 14, lineHeight: 22 },
-  counter: { color: colors.muted, fontSize: 11, textAlign: 'left', marginTop: 6 },
-  submitButton: { minHeight: 48, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
-  submitText: { color: colors.text, fontSize: 14, fontFamily: fonts.bold },
-  disabled: { opacity: 0.6 },
-  error: { color: colors.danger, textAlign: 'center' },
-  retry: { color: colors.primary, fontFamily: fonts.semibold },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
+  title: { flex: 1, textAlign: 'center' },
+  state: { flex: 1, justifyContent: 'center' },
+  skeletonCard: { alignItems: 'center' },
+  errorCard: { alignItems: 'center', gap: space.md },
+  retryButton: { marginTop: space.xs },
+  content: { paddingBottom: space.xxxl, gap: space.md },
+  hero: { alignItems: 'center' },
+  heroIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    backgroundColor: colors.goldSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.md,
+  },
+  heroTitle: { marginBottom: space.sm },
+  heroCopy: { lineHeight: 20, maxWidth: 320 },
+  statusCard: {},
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  statusIconSuccess: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: colors.tealSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusCopy: { flex: 1, gap: space.xs, alignItems: 'flex-end' },
+  statusText: { lineHeight: 20 },
+  rejectedCard: { borderColor: colors.dangerGlow, backgroundColor: colors.dangerSoft },
+  formCard: {},
+  formCopy: { marginTop: space.xs, marginBottom: space.md, lineHeight: 20 },
+  input: {
+    minHeight: 150,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+    padding: space.md,
+    color: colors.text,
+    fontSize: 14,
+    fontFamily: fonts.medium,
+    lineHeight: 22,
+  },
+  counter: { marginTop: space.xs, textAlign: 'left' },
+  submitButton: { marginTop: space.md },
 });

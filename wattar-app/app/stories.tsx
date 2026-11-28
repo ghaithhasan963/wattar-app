@@ -6,19 +6,22 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
-  TouchableOpacity,
   View,
+  Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { ArrowLeft, CirclePlay, ImagePlus, Plus, Trash2, Video } from 'lucide-react-native';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, radius, space } from '@/lib/theme';
 import { supabase, uploadPrivateMedia } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
+import { Screen } from '@/components/ui/Screen';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { AppText, EmptyState, Reveal } from '@/components/ui';
 
 const STORY_BUCKET = 'wattar-stories';
 const IMAGE_LIMIT = 10 * 1024 * 1024;
@@ -41,7 +44,7 @@ interface Story {
 export default function StoriesScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { profile, user } = useAuthStore();
+  const { user } = useAuthStore();
   const [stories, setStories] = useState<Story[]>([]);
   const [caption, setCaption] = useState('');
   const [selectedStory, setSelectedStory] = useState<Story | null>(null);
@@ -167,95 +170,124 @@ export default function StoriesScreen() {
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.headerButton} accessibilityLabel="رجوع">
-          <ArrowLeft size={20} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.title}>قصص المجتمع</Text>
-      </View>
+    <Screen style={styles.screen}>
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <Button
+            label="رجوع"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+            accessibilityLabel="رجوع"
+            icon={<ArrowLeft size={20} color={colors.text} />}
+          />
+          <AppText variant="h1" style={styles.title}>قصص المجتمع</AppText>
+          <View style={{ width: 44 }} />
+        </View>
 
-      <View style={styles.createCard}>
-        <View style={styles.createCopy}>
-          <Text style={styles.createTitle}>شارك لحظتك</Text>
-          <Text style={styles.createDescription}>صورة أو فيديو حتى 30 ثانية. تختفي القصة بعد 24 ساعة.</Text>
-        </View>
-        <TextInput
-          style={styles.captionInput}
-          value={caption}
-          onChangeText={setCaption}
-          placeholder="أضف تعليقًا (اختياري)"
-          placeholderTextColor={colors.textSecondary}
-          maxLength={160}
-          textAlign="right"
-        />
-        <TouchableOpacity style={styles.createButton} onPress={createStory} disabled={uploading}>
-          {uploading ? <ActivityIndicator color={colors.background} /> : <Plus size={19} color={colors.background} />}
-          <Text style={styles.createButtonText}>{uploading ? 'جاري النشر...' : 'اختيار صورة أو فيديو'}</Text>
-        </TouchableOpacity>
-      </View>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <Reveal index={0}>
+            <Card padded style={styles.createCard}>
+              <AppText variant="h2" align="right">شارك لحظتك</AppText>
+              <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.createDescription}>
+                صورة أو فيديو حتى 30 ثانية. تختفي القصة بعد 24 ساعة.
+              </AppText>
+              <TextInput
+                style={styles.captionInput}
+                value={caption}
+                onChangeText={setCaption}
+                placeholder="أضف تعليقًا (اختياري)"
+                placeholderTextColor={colors.textSecondary}
+                maxLength={160}
+                textAlign="right"
+              />
+              <Button
+                label={uploading ? 'جاري النشر...' : 'اختيار صورة أو فيديو'}
+                onPress={() => void createStory()}
+                disabled={uploading}
+                loading={uploading}
+                variant="gold"
+                size="md"
+                fullWidth
+                icon={!uploading ? <Plus size={18} color={colors.background} /> : undefined}
+              />
+            </Card>
+          </Reveal>
 
-      <Text style={styles.sectionTitle}>القصص النشطة</Text>
-      {loading ? (
-        <View style={styles.state}><ActivityIndicator color={colors.primary} /></View>
-      ) : error ? (
-        <View style={styles.state}>
-          <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => void loadStories()}><Text style={styles.retryText}>إعادة المحاولة</Text></TouchableOpacity>
-        </View>
-      ) : stories.length === 0 ? (
-        <View style={styles.empty}>
-          <CirclePlay size={30} color={colors.primary} />
-          <Text style={styles.emptyTitle}>لا توجد قصص نشطة بعد</Text>
-          <Text style={styles.emptyDescription}>انشر أول قصة لتبدأ المشاركة مع المجتمع.</Text>
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.storyList}>
-          {stories.map((story) => (
-            <TouchableOpacity key={story.story_id} style={styles.storyCard} onPress={() => setSelectedStory(story)}>
-              <View style={styles.avatarRing}>
-                {story.avatar_url
-                  ? <Image source={{ uri: story.avatar_url }} style={styles.avatar} />
-                  : <View style={[styles.avatar, styles.avatarPlaceholder]}><Text style={styles.avatarInitial}>{(story.display_name ?? story.username).slice(0, 1)}</Text></View>}
-              </View>
-              <View style={styles.storyCopy}>
-                <Text style={styles.storyName} numberOfLines={1}>{story.display_name || story.username}</Text>
-                <Text style={styles.storyCaption} numberOfLines={2}>{story.caption || 'شارك قصة جديدة'}</Text>
-                <Text style={styles.storyExpiry}>تنتهي {new Date(story.expires_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}</Text>
-              </View>
-              {story.media_type === 'video'
-                ? <Video size={18} color={colors.primary} />
-                : <ImagePlus size={18} color={colors.primary} />}
-            </TouchableOpacity>
-          ))}
+          <Reveal index={1}>
+            <AppText variant="label" color={colors.text} align="right" style={styles.sectionTitle}>القصص النشطة</AppText>
+          </Reveal>
+
+          {loading ? (
+            <View style={styles.state}><ActivityIndicator color={colors.primary} /></View>
+          ) : error ? (
+            <Card padded style={styles.errorCard}>
+              <AppText variant="caption" color={colors.danger} align="center">{error}</AppText>
+              <Button label="إعادة المحاولة" onPress={() => void loadStories()} variant="ghost" size="sm" />
+            </Card>
+          ) : stories.length === 0 ? (
+            <Reveal index={2}>
+              <Card padded>
+                <EmptyState
+                  icon={<CirclePlay size={26} color={colors.primary} />}
+                  title="لا توجد قصص نشطة بعد"
+                  caption="انشر أول قصة لتبدأ المشاركة مع المجتمع."
+                />
+              </Card>
+            </Reveal>
+          ) : (
+            stories.map((story, index) => (
+              <Reveal key={story.story_id} index={Math.min(index + 2, 8)}>
+                <Pressable style={styles.storyCard} onPress={() => setSelectedStory(story)} accessibilityRole="button">
+                  <View style={styles.avatarRing}>
+                    {story.avatar_url
+                      ? <Image source={{ uri: story.avatar_url }} style={styles.avatar} />
+                      : <View style={[styles.avatar, styles.avatarPlaceholder]}><AppText variant="label" color={colors.text}>{(story.display_name ?? story.username).slice(0, 1)}</AppText></View>}
+                  </View>
+                  <View style={styles.storyCopy}>
+                    <AppText variant="label" color={colors.text} align="right" numberOfLines={1}>{story.display_name || story.username}</AppText>
+                    <AppText variant="caption" color={colors.textSecondary} align="right" numberOfLines={2}>{story.caption || 'شارك قصة جديدة'}</AppText>
+                    <AppText variant="micro" color={colors.gold} align="right">
+                      تنتهي {new Date(story.expires_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}
+                    </AppText>
+                  </View>
+                  {story.media_type === 'video'
+                    ? <Video size={18} color={colors.primary} />
+                    : <ImagePlus size={18} color={colors.primary} />}
+                </Pressable>
+              </Reveal>
+            ))
+          )}
         </ScrollView>
-      )}
+      </View>
 
       <Modal visible={selectedStory !== null} transparent animationType="fade" onRequestClose={() => setSelectedStory(null)}>
         {selectedStory && (
           <View style={[styles.viewer, { paddingTop: insets.top + 8 }]}>
             <View style={styles.viewerHeader}>
               <View style={styles.viewerUser}>
-                <Text style={styles.viewerName}>{selectedStory.display_name || selectedStory.username}</Text>
-                <Text style={styles.viewerExpiry}>تنتهي {new Date(selectedStory.expires_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}</Text>
+                <AppText variant="label" color={colors.text} align="right">{selectedStory.display_name || selectedStory.username}</AppText>
+                <AppText variant="micro" color={colors.textSecondary} align="right">
+                  تنتهي {new Date(selectedStory.expires_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}
+                </AppText>
               </View>
               {selectedStory.user_id === user?.id && (
-                <TouchableOpacity onPress={() => void deleteStory(selectedStory)} style={styles.viewerAction} accessibilityLabel="حذف القصة">
-                  <Trash2 size={19} color={colors.text} />
-                </TouchableOpacity>
+                <Pressable onPress={() => void deleteStory(selectedStory)} style={styles.viewerAction} accessibilityLabel="حذف القصة">
+                  <Trash2 size={20} color={colors.danger} />
+                </Pressable>
               )}
-              <TouchableOpacity onPress={() => setSelectedStory(null)} style={styles.viewerAction} accessibilityLabel="إغلاق القصة">
-                <ArrowLeft size={19} color={colors.text} />
-              </TouchableOpacity>
+              <Pressable onPress={() => setSelectedStory(null)} style={styles.viewerAction} accessibilityLabel="إغلاق القصة">
+                <ArrowLeft size={20} color={colors.text} />
+              </Pressable>
             </View>
             <View style={styles.mediaFrame}>
               <StoryMedia key={selectedStory.story_id} story={selectedStory} />
             </View>
-            {selectedStory.caption ? <Text style={styles.viewerCaption}>{selectedStory.caption}</Text> : null}
+            {selectedStory.caption ? <AppText variant="body" color={colors.text} align="center" style={styles.viewerCaption}>{selectedStory.caption}</AppText> : null}
           </View>
         )}
       </Modal>
-    </View>
+    </Screen>
   );
 }
 
@@ -275,41 +307,46 @@ function StoryVideo({ uri }: { uri: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background, paddingTop: 54 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, marginBottom: 18 },
-  headerButton: { position: 'absolute', left: 16, padding: 8 },
-  title: { color: colors.text, fontSize: 20, fontFamily: fonts.bold },
-  createCard: { marginHorizontal: 18, padding: 16, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  createCopy: { gap: 5, marginBottom: 13 },
-  createTitle: { color: colors.text, fontSize: 16, fontFamily: fonts.bold, textAlign: 'right' },
-  createDescription: { color: colors.textSecondary, fontSize: 12, lineHeight: 18, textAlign: 'right' },
-  captionInput: { minHeight: 46, paddingHorizontal: 13, borderRadius: 13, color: colors.text, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border },
-  createButton: { minHeight: 48, borderRadius: 14, marginTop: 12, backgroundColor: colors.gold, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  createButtonText: { color: colors.background, fontSize: 13, fontFamily: fonts.bold },
-  sectionTitle: { color: colors.text, fontSize: 16, fontFamily: fonts.bold, textAlign: 'right', marginHorizontal: 20, marginTop: 24, marginBottom: 12 },
-  storyList: { paddingHorizontal: 16, paddingBottom: 24, gap: 10 },
-  storyCard: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  avatarRing: { width: 48, height: 48, borderRadius: 24, padding: 2, borderWidth: 2, borderColor: colors.primary },
-  avatar: { width: '100%', height: '100%', borderRadius: 24 },
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
+  title: { flex: 1, textAlign: 'center' },
+  content: { paddingBottom: space.xxxl, gap: space.md },
+  createCard: { gap: space.sm },
+  createDescription: { lineHeight: 20 },
+  captionInput: {
+    minHeight: 48,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    color: colors.text,
+    fontFamily: fonts.medium,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sectionTitle: { marginTop: space.sm },
+  state: { alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.sm },
+  errorCard: { alignItems: 'center', gap: space.sm },
+  storyCard: {
+    minHeight: 78,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  avatarRing: { width: 50, height: 50, borderRadius: 25, padding: 2, borderWidth: 2, borderColor: colors.primary },
+  avatar: { width: '100%', height: '100%', borderRadius: 25 },
   avatarPlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
-  avatarInitial: { color: colors.text, fontSize: 18, fontFamily: fonts.bold },
-  storyCopy: { flex: 1, gap: 3 },
-  storyName: { color: colors.text, fontSize: 13, fontFamily: fonts.bold, textAlign: 'right' },
-  storyCaption: { color: colors.textSecondary, fontSize: 12, textAlign: 'right' },
-  storyExpiry: { color: colors.gold, fontSize: 10, textAlign: 'right' },
-  state: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
-  errorText: { color: colors.danger, textAlign: 'center', fontSize: 13 },
-  retryText: { color: colors.primary, fontFamily: fonts.semibold },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 },
-  emptyTitle: { color: colors.text, fontSize: 15, fontFamily: fonts.bold },
-  emptyDescription: { color: colors.textSecondary, fontSize: 12, textAlign: 'center', lineHeight: 19 },
-  viewer: { flex: 1, backgroundColor: colors.backgroundDeep, paddingTop: 54, paddingHorizontal: 12, paddingBottom: 24 },
-  viewerHeader: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  viewerUser: { flex: 1, gap: 3 },
-  viewerName: { color: colors.text, fontSize: 14, fontFamily: fonts.bold, textAlign: 'right' },
-  viewerExpiry: { color: colors.textSecondary, fontSize: 11, textAlign: 'right' },
-  viewerAction: { padding: 10 },
+  storyCopy: { flex: 1, gap: 2 },
+  viewer: { flex: 1, backgroundColor: colors.backgroundDeep, paddingHorizontal: space.md, paddingBottom: space.xl },
+  viewerHeader: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  viewerUser: { flex: 1, gap: 2 },
+  viewerAction: { padding: space.sm },
   mediaFrame: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   media: { width: '100%', height: '100%' },
-  viewerCaption: { color: colors.text, fontSize: 14, textAlign: 'center', paddingVertical: 16 },
+  viewerCaption: { paddingVertical: space.lg },
 });

@@ -5,12 +5,10 @@ import {
   Image,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
-  TouchableOpacity,
   View,
+  Pressable,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -27,9 +25,15 @@ import {
   UserRoundX,
   Users,
 } from 'lucide-react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { supabase, uploadPrivateMedia } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { SectionHeader } from '@/components/ui/Display';
+import { AppText, Avatar, EmptyState, Reveal, Skeleton } from '@/components/ui';
 
 const POST_BUCKET = 'wattar-posts';
 const IMAGE_LIMIT = 10 * 1024 * 1024;
@@ -64,7 +68,6 @@ interface ProfilePost {
 }
 
 export default function UserProfileScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuthStore();
@@ -79,6 +82,15 @@ export default function UserProfileScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const isOwnProfile = user?.id === id;
+
+  const entrance = useSharedValue(0);
+  useEffect(() => {
+    entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
+  }, [entrance]);
+  const entranceStyle = useAnimatedStyle(() => ({
+    opacity: entrance.value,
+    transform: [{ translateY: (1 - entrance.value) * 12 }],
+  }));
 
   const loadProfile = useCallback(async () => {
     if (!id) {
@@ -137,21 +149,19 @@ export default function UserProfileScreen() {
       if (achievementsResult.error) throw achievementsResult.error;
 
       const postRows = (postsResult.data ?? []) as Omit<ProfilePost, 'media_url'>[];
-      const signedPosts = await Promise.all(postRows.map(async (post) => {
-        const { data: signedUrl, error: signedUrlError } = await supabase.storage
-          .from(POST_BUCKET)
-          .createSignedUrl(post.media_path, 3600);
-        if (signedUrlError) throw signedUrlError;
-        return { ...post, media_url: signedUrl.signedUrl };
-      }));
-      const progressRow = Array.isArray(progressResult.data)
-        ? progressResult.data[0]
-        : progressResult.data;
+      const signedPosts = await Promise.all(
+        postRows.map(async (post) => {
+          const { data: signedUrl, error: signedUrlError } = await supabase.storage
+            .from(POST_BUCKET)
+            .createSignedUrl(post.media_path, 3600);
+          if (signedUrlError) throw signedUrlError;
+          return { ...post, media_url: signedUrl.signedUrl };
+        }),
+      );
+      const progressRow = Array.isArray(progressResult.data) ? progressResult.data[0] : progressResult.data;
       setPosts(signedPosts);
-      setProgress(progressRow && typeof progressRow === 'object'
-        ? progressRow as SocialProgress
-        : null);
-      setAchievements(((achievementsResult.data ?? []) as { key: string; title: string; emoji: string }[]));
+      setProgress(progressRow && typeof progressRow === 'object' ? (progressRow as SocialProgress) : null);
+      setAchievements((achievementsResult.data ?? []) as { key: string; title: string; emoji: string }[]);
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'تعذر تحميل الملف الشخصي.');
     } finally {
@@ -206,12 +216,10 @@ export default function UserProfileScreen() {
         { p_user_id: profile.user_id },
       );
       if (followError) throw followError;
-      setProfile((current) => current
-        ? { ...current, is_following: !wasFollowing }
-        : current);
-      setProgress((current) => current
-        ? { ...current, follower_count: Math.max(0, current.follower_count + (wasFollowing ? -1 : 1)) }
-        : current);
+      setProfile((current) => (current ? { ...current, is_following: !wasFollowing } : current));
+      setProgress((current) =>
+        current ? { ...current, follower_count: Math.max(0, current.follower_count + (wasFollowing ? -1 : 1)) } : current,
+      );
     } catch (caught: unknown) {
       Alert.alert('تعذر تحديث المتابعة', caught instanceof Error ? caught.message : 'حاول مرة أخرى.');
     } finally {
@@ -321,297 +329,326 @@ export default function UserProfileScreen() {
   };
 
   return (
-    <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
-          <ArrowLeft size={20} color={palette.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>الملف الشخصي</Text>
-      </View>
-
-      {loading ? (
-        <View style={styles.state}><ActivityIndicator color={palette.primary} /></View>
-      ) : error ? (
-        <View style={styles.state}>
-          <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity onPress={() => void loadProfile()}><Text style={styles.retryText}>إعادة المحاولة</Text></TouchableOpacity>
+    <Screen style={styles.screen}>
+      <Animated.View style={[styles.container, entranceStyle]}>
+        <View style={styles.header}>
+          <Button
+            label="رجوع"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+            accessibilityLabel="رجوع"
+            icon={<ArrowLeft size={20} color={colors.text} />}
+          />
+          <AppText variant="h1" style={styles.title}>الملف الشخصي</AppText>
+          <View style={{ width: 44 }} />
         </View>
-      ) : !profile ? (
-        <View style={styles.state}><Text style={styles.mutedText}>هذا الحساب غير متاح.</Text></View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.profileCard}>
-            <View style={styles.avatar}>
-              {profile.avatar_url
-                ? <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
-                : <Text style={styles.avatarInitial}>{(profile.display_name || profile.username).slice(0, 1).toUpperCase()}</Text>}
-            </View>
-            <Text style={styles.displayName}>{profile.display_name || profile.username}</Text>
-            <Text style={styles.username}>@{profile.username}</Text>
-            {profile.is_verified_host && (
-              <View style={styles.hostBadge}>
-                <BadgeCheck size={13} color={palette.gold} />
-                <Text style={styles.hostBadgeText}>حساب موثّق</Text>
-              </View>
-            )}
-            {profile.is_host_program_member && (
-              <View style={[styles.hostBadge, styles.hostProgramBadge]}>
-                <Mic size={13} color={palette.primary} />
-                <Text style={styles.hostProgramBadgeText}>عضوة برنامج المضيفات</Text>
-              </View>
-            )}
-            {!isOwnProfile && (
-              <TouchableOpacity style={styles.messageButton} onPress={() => void openConversation()} disabled={busy}>
-                {busy ? <ActivityIndicator size="small" color={palette.text} /> : <MessageCircle size={16} color={palette.text} />}
-                <Text style={styles.primaryButtonText}>مراسلة</Text>
-              </TouchableOpacity>
-            )}
-            {!profile.is_private && profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
+
+        {loading ? (
+          <View style={styles.state}>
+            <Card padded style={styles.skeletonCard}>
+              <Skeleton width={96} height={96} borderRadius={48} />
+              <Skeleton width="60%" height={18} borderRadius={radius.xs} style={{ marginTop: space.md }} />
+              <Skeleton width="40%" height={12} borderRadius={radius.xs} style={{ marginTop: space.sm }} />
+            </Card>
+          </View>
+        ) : error ? (
+          <View style={styles.state}>
+            <Card padded style={styles.errorCard}>
+              <AppText variant="body" color={colors.danger} align="center">{error}</AppText>
+              <Button label="إعادة المحاولة" onPress={() => void loadProfile()} variant="ghost" size="sm" />
+            </Card>
+          </View>
+        ) : !profile ? (
+          <View style={styles.state}>
+            <Card padded>
+              <EmptyState title="الحساب غير متاح" caption="هذا الحساب غير متاح حالياً." />
+            </Card>
+          </View>
+        ) : (
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            <Reveal index={0}>
+              <Card padded style={styles.profileCard}>
+                <Avatar uri={profile.avatar_url} name={profile.display_name || profile.username} size={96} />
+                <AppText variant="h2" color={colors.text} align="center" style={styles.displayName}>
+                  {profile.display_name || profile.username}
+                </AppText>
+                <AppText variant="caption" color={colors.textSecondary} align="center">@{profile.username}</AppText>
+
+                {profile.is_verified_host ? (
+                  <View style={styles.hostBadge}>
+                    <BadgeCheck size={13} color={colors.gold} />
+                    <AppText variant="micro" color={colors.gold}>حساب موثّق</AppText>
+                  </View>
+                ) : null}
+
+                {profile.is_host_program_member ? (
+                  <View style={[styles.hostBadge, styles.hostProgramBadge]}>
+                    <Mic size={13} color={colors.primary} />
+                    <AppText variant="micro" color={colors.primary}>عضوة برنامج المضيفات</AppText>
+                  </View>
+                ) : null}
+
+                {!isOwnProfile ? (
+                  <Button
+                    label={busy ? '...' : 'مراسلة'}
+                    onPress={() => void openConversation()}
+                    disabled={busy}
+                    variant="primary"
+                    size="md"
+                    icon={!busy ? <MessageCircle size={16} color={colors.text} /> : undefined}
+                    style={styles.messageButton}
+                  />
+                ) : null}
+
+                {!profile.is_private && profile.bio ? (
+                  <AppText variant="caption" color={colors.text} align="center" style={styles.bio}>
+                    {profile.bio}
+                  </AppText>
+                ) : null}
+
+                {profile.is_private ? (
+                  <View style={styles.privateNotice}>
+                    <LockKeyhole size={17} color={colors.gold} />
+                    <AppText variant="label" color={colors.gold}>هذا الملف مقيّد الخصوصية</AppText>
+                  </View>
+                ) : (
+                  <>
+                    <View style={styles.stats}>
+                      <Users size={16} color={colors.primary} />
+                      <AppText variant="caption" color={colors.textSecondary}>
+                        {progress?.follower_count ?? 0} متابع · {progress?.following_count ?? 0} يتابع
+                      </AppText>
+                    </View>
+
+                    {!isOwnProfile ? (
+                      <View style={styles.actions}>
+                        {!profile.is_friend ? (
+                          <Button
+                            label="إضافة صديق"
+                            onPress={() => void sendFriendRequest()}
+                            disabled={busy}
+                            variant="ghost"
+                            size="sm"
+                            icon={<UserPlus size={16} color={colors.text} />}
+                          />
+                        ) : null}
+                        <Button
+                          label={profile.is_following ? 'إلغاء المتابعة' : 'متابعة'}
+                          onPress={() => void toggleFollow()}
+                          disabled={busy}
+                          loading={busy}
+                          variant="primary"
+                          size="sm"
+                          icon={!busy ? (profile.is_following ? <UserCheck size={16} color={colors.text} /> : <UserPlus size={16} color={colors.text} />) : undefined}
+                        />
+                      </View>
+                    ) : null}
+                  </>
+                )}
+
+                {!isOwnProfile ? (
+                  <Pressable
+                    style={styles.blockButton}
+                    onPress={blockUser}
+                    disabled={busy}
+                    accessibilityLabel="حظر المستخدم"
+                  >
+                    <UserRoundX size={15} color={colors.danger} />
+                    <AppText variant="micro" color={colors.danger}>حظر المستخدم</AppText>
+                  </Pressable>
+                ) : null}
+              </Card>
+            </Reveal>
+
+            {!profile.is_private && achievements.length ? (
+              <Reveal index={1}>
+                <Card padded style={styles.achievementsCard}>
+                  <SectionHeader title="الإنجازات" accentColor={colors.gold} />
+                  <View style={styles.achievementsWrap}>
+                    {achievements.map((item) => (
+                      <View key={item.key} style={styles.achievementChip}>
+                        <AppText variant="caption">{item.emoji}</AppText>
+                        <AppText variant="micro" color={colors.gold}>{item.title}</AppText>
+                      </View>
+                    ))}
+                  </View>
+                </Card>
+              </Reveal>
+            ) : null}
+
             {profile.is_private ? (
-              <View style={styles.privateNotice}>
-                <LockKeyhole size={17} color={palette.gold} />
-                <Text style={styles.privateText}>هذا الملف مقيّد الخصوصية</Text>
-              </View>
+              <Reveal index={1}>
+                <Card padded style={styles.emptyCard}>
+                  <EmptyState
+                    icon={<LockKeyhole size={24} color={colors.gold} />}
+                    title="الصور غير متاحة"
+                    caption="قد تكون متاحة للأصدقاء فقط. أرسل طلب صداقة إن كان صاحب الملف يعرفك."
+                    actionLabel={!profile.is_friend && !isOwnProfile ? 'إرسال طلب صداقة' : undefined}
+                    onAction={!profile.is_friend && !isOwnProfile ? () => void sendFriendRequest() : undefined}
+                  />
+                </Card>
+              </Reveal>
             ) : (
               <>
-                <View style={styles.stats}>
-                  <Users size={16} color={palette.primary} />
-                  <Text style={styles.statsText}>{progress?.follower_count ?? 0} متابع · {progress?.following_count ?? 0} يتابع</Text>
-                </View>
-                {!isOwnProfile && (
-                  <View style={styles.actions}>
-                    {!profile.is_friend && (
-                      <TouchableOpacity style={styles.secondaryButton} onPress={() => void sendFriendRequest()} disabled={busy}>
-                        <UserPlus size={16} color={palette.text} />
-                        <Text style={styles.secondaryButtonText}>إضافة صديق</Text>
-                      </TouchableOpacity>
-                    )}
-                    <TouchableOpacity style={styles.primaryButton} onPress={() => void toggleFollow()} disabled={busy}>
-                      {busy
-                        ? <ActivityIndicator size="small" color={palette.text} />
-                        : profile.is_following
-                          ? <UserCheck size={16} color={palette.text} />
-                          : <UserPlus size={16} color={palette.text} />}
-                      <Text style={styles.primaryButtonText}>{profile.is_following ? 'إلغاء المتابعة' : 'متابعة'}</Text>
-                    </TouchableOpacity>
-                  </View>
+                {isOwnProfile ? (
+                  <Reveal index={2}>
+                    <Card padded style={styles.createCard}>
+                      <SectionHeader title="شارك صورة" accentColor={colors.primary} />
+                      <TextInput
+                        style={styles.captionInput}
+                        value={caption}
+                        onChangeText={setCaption}
+                        placeholder="اكتب تعليقًا (اختياري)"
+                        placeholderTextColor={colors.textSecondary}
+                        maxLength={500}
+                        multiline
+                        textAlign="right"
+                      />
+                      <Button
+                        label={uploading ? 'جارٍ النشر...' : 'نشر صورة'}
+                        onPress={() => void createPost()}
+                        disabled={uploading}
+                        loading={uploading}
+                        variant="primary"
+                        size="md"
+                        fullWidth
+                        icon={!uploading ? <ImagePlus size={17} color={colors.text} /> : undefined}
+                      />
+                      <AppText variant="micro" color={colors.textSecondary} align="right" style={styles.limitText}>
+                        صور JPG أو PNG أو WebP، حتى 10 ميغابايت. الحد اليومي 10 منشورات.
+                      </AppText>
+                    </Card>
+                  </Reveal>
+                ) : null}
+
+                <Reveal index={3}>
+                  <SectionHeader title="المنشورات" accentColor={colors.teal} />
+                </Reveal>
+
+                {posts.length ? (
+                  posts.map((post, index) => (
+                    <Reveal key={post.post_id} index={Math.min(index + 4, 8)}>
+                      <Card padded={false} style={styles.postCard}>
+                        <Image source={{ uri: post.media_url }} style={styles.postImage} resizeMode="cover" />
+                        <View style={styles.postFooter}>
+                          <AppText variant="micro" color={colors.textSecondary}>
+                            {new Date(post.created_at).toLocaleDateString('ar')}
+                          </AppText>
+                          {isOwnProfile ? (
+                            <Pressable onPress={() => void deletePost(post)} accessibilityLabel="حذف المنشور" style={styles.deleteButton}>
+                              <Trash2 size={17} color={colors.danger} />
+                            </Pressable>
+                          ) : null}
+                        </View>
+                        {post.caption ? (
+                          <AppText variant="caption" color={colors.text} align="right" style={styles.postCaption}>
+                            {post.caption}
+                          </AppText>
+                        ) : null}
+                      </Card>
+                    </Reveal>
+                  ))
+                ) : (
+                  <Reveal index={4}>
+                    <Card padded style={styles.emptyCard}>
+                      <EmptyState
+                        icon={<ImagePlus size={24} color={colors.primary} />}
+                        title="لا توجد منشورات بعد"
+                        caption={isOwnProfile ? 'شارك أول صورة من ملفك.' : 'لم يشارك هذا المستخدم صورًا بعد.'}
+                      />
+                    </Card>
+                  </Reveal>
                 )}
               </>
             )}
-            {!isOwnProfile && (
-              <TouchableOpacity
-                style={styles.blockButton}
-                onPress={blockUser}
-                disabled={busy}
-                accessibilityLabel="حظر المستخدم"
-              >
-                <UserRoundX size={15} color={palette.danger} />
-                <Text style={styles.blockButtonText}>حظر المستخدم</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {!profile.is_private && achievements.length ? (
-            <View style={styles.achievementsCard}>
-              <Text style={styles.sectionTitle}>الإنجازات</Text>
-              <View style={styles.achievementsWrap}>
-                {achievements.map((item) => (
-                  <View key={item.key} style={styles.achievementChip}>
-                    <Text style={styles.achievementEmoji}>{item.emoji}</Text>
-                    <Text style={styles.achievementText}>{item.title}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          ) : null}
-
-          {profile.is_private ? (
-            <View style={styles.emptyCard}>
-              <LockKeyhole size={27} color={palette.gold} />
-              <Text style={styles.emptyTitle}>الصور غير متاحة</Text>
-              <Text style={styles.mutedText}>قد تكون متاحة للأصدقاء فقط. أرسل طلب صداقة إن كان صاحب الملف يعرفك.</Text>
-              {!profile.is_friend && !isOwnProfile && (
-                <TouchableOpacity style={styles.primaryButton} onPress={() => void sendFriendRequest()} disabled={busy}>
-                  <UserPlus size={16} color={palette.text} />
-                  <Text style={styles.primaryButtonText}>إرسال طلب صداقة</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          ) : (
-            <>
-              {isOwnProfile && (
-                <View style={styles.createCard}>
-                  <Text style={styles.sectionTitle}>شارك صورة</Text>
-                  <TextInput
-                    style={styles.captionInput}
-                    value={caption}
-                    onChangeText={setCaption}
-                    placeholder="اكتب تعليقًا (اختياري)"
-                    placeholderTextColor={palette.muted}
-                    maxLength={500}
-                    multiline
-                    textAlign="right"
-                  />
-                  <TouchableOpacity style={styles.primaryButton} onPress={() => void createPost()} disabled={uploading}>
-                    {uploading ? <ActivityIndicator size="small" color={palette.text} /> : <Plus size={17} color={palette.text} />}
-                    <Text style={styles.primaryButtonText}>{uploading ? 'جارٍ النشر...' : 'نشر صورة'}</Text>
-                    <ImagePlus size={17} color={palette.text} />
-                  </TouchableOpacity>
-                  <Text style={styles.limitText}>صور JPG أو PNG أو WebP، حتى 10 ميغابايت. الحد اليومي 10 منشورات.</Text>
-                </View>
-              )}
-              <Text style={styles.sectionTitle}>المنشورات</Text>
-              {posts.length ? posts.map((post) => (
-                <View key={post.post_id} style={styles.postCard}>
-                  <Image source={{ uri: post.media_url }} style={styles.postImage} resizeMode="cover" />
-                  <View style={styles.postFooter}>
-                    <Text style={styles.postDate}>{new Date(post.created_at).toLocaleDateString('ar')}</Text>
-                    {isOwnProfile && (
-                      <TouchableOpacity onPress={() => void deletePost(post)} accessibilityLabel="حذف المنشور">
-                        <Trash2 size={17} color={palette.danger} />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                  {post.caption ? <Text style={styles.postCaption}>{post.caption}</Text> : null}
-                </View>
-              )) : (
-                <View style={styles.emptyCard}>
-                  <ImagePlus size={27} color={palette.primary} />
-                  <Text style={styles.emptyTitle}>لا توجد منشورات بعد</Text>
-                  <Text style={styles.mutedText}>{isOwnProfile ? 'شارك أول صورة من ملفك.' : 'لم يشارك هذا المستخدم صورًا بعد.'}</Text>
-                </View>
-              )}
-            </>
-          )}
-        </ScrollView>
-      )}
-    </View>
+          </ScrollView>
+        )}
+      </Animated.View>
+    </Screen>
   );
 }
 
-const palette = {
-  background: colors.background,
-  surface: colors.surface,
-  elevated: colors.surfaceElevated,
-  border: colors.border,
-  text: colors.text,
-  muted: colors.textSecondary,
-  primary: colors.primary,
-  gold: colors.gold,
-  danger: colors.danger,
-} as const;
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.background },
-  header: {
-    minHeight: 58,
+  screen: { flex: 1 },
+  container: { flex: 1, paddingHorizontal: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
+  title: { flex: 1, textAlign: 'center' },
+  content: { paddingBottom: space.xxxl },
+  state: { flex: 1, justifyContent: 'center' },
+  skeletonCard: { alignItems: 'center' },
+  errorCard: { alignItems: 'center', gap: space.md },
+  profileCard: { alignItems: 'center', marginBottom: space.md },
+  displayName: { marginTop: space.md },
+  hostBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
-  backButton: { position: 'absolute', left: 16, padding: 8 },
-  headerTitle: { color: palette.text, fontSize: 19, fontFamily: fonts.bold },
-  content: { paddingHorizontal: 18, paddingBottom: 36 },
-  state: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
-  profileCard: {
-    alignItems: 'center',
-    padding: 22,
-    borderRadius: 23,
-    backgroundColor: palette.surface,
+    gap: space.xs,
+    marginTop: space.sm,
+    paddingHorizontal: space.sm,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: colors.goldHaze,
     borderWidth: 1,
-    borderColor: palette.border,
+    borderColor: colors.goldLine,
   },
-  avatar: {
-    width: 94,
-    height: 94,
-    borderRadius: 47,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: palette.elevated,
-    borderWidth: 2,
-    borderColor: palette.primary,
-    overflow: 'hidden',
-  },
-  avatarImage: { width: '100%', height: '100%' },
-  avatarInitial: { color: palette.gold, fontSize: 32, fontFamily: fonts.black },
-  displayName: { color: palette.text, fontSize: 22, fontFamily: fonts.black, marginTop: 13 },
-  username: { color: palette.muted, fontSize: 13, marginTop: 3 },
-  hostBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 9, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 99, backgroundColor: colors.goldHaze, borderWidth: 1, borderColor: colors.goldLine },
-  hostBadgeText: { color: palette.gold, fontSize: 11, fontFamily: fonts.bold },
   hostProgramBadge: { backgroundColor: colors.primarySoft, borderColor: colors.borderStrong },
-  hostProgramBadgeText: { color: palette.primary, fontSize: 11, fontFamily: fonts.bold },
-  bio: { color: palette.text, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 12 },
-  privateNotice: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 13 },
-  privateText: { color: palette.gold, fontSize: 13, fontFamily: fonts.semibold },
-  stats: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 15 },
-  statsText: { color: palette.muted, fontSize: 12 },
-  actions: { flexDirection: 'row', gap: 9, marginTop: 17 },
-  messageButton: { minHeight: 43, marginTop: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 15, borderRadius: 13, backgroundColor: palette.primary },
-  primaryButton: {
-    minHeight: 43,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 15,
-    borderRadius: 13,
-    backgroundColor: palette.primary,
-  },
-  primaryButtonText: { color: palette.text, fontSize: 13, fontFamily: fonts.bold },
-  secondaryButton: {
-    minHeight: 43,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 15,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: palette.border,
-    backgroundColor: palette.elevated,
-  },
-  secondaryButtonText: { color: palette.text, fontSize: 13, fontFamily: fonts.semibold },
+  messageButton: { marginTop: space.md },
+  bio: { marginTop: space.md, lineHeight: 20, maxWidth: 320 },
+  privateNotice: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md },
+  stats: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.md },
+  actions: { flexDirection: 'row', gap: space.sm, marginTop: space.md, flexWrap: 'wrap', justifyContent: 'center' },
   blockButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 16,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 11,
+    gap: space.xs,
+    marginTop: space.lg,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.dangerLine,
     backgroundColor: colors.dangerHaze,
   },
-  blockButtonText: { color: palette.danger, fontSize: 12, fontFamily: fonts.semibold },
-  sectionTitle: { color: palette.text, fontSize: 16, fontFamily: fonts.bold, textAlign: 'right', marginTop: 22, marginBottom: 12 },
-  achievementsCard: { marginTop: 18, padding: 15, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
-  achievementsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  achievementChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.goldLine },
-  achievementEmoji: { fontSize: 13 },
-  achievementText: { color: colors.gold, fontSize: 10, fontFamily: fonts.semibold },
-  createCard: { marginTop: 18, padding: 15, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
-  captionInput: {
-    minHeight: 48,
-    maxHeight: 110,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: palette.background,
-    color: palette.text,
-    fontSize: 13,
-    marginBottom: 11,
+  achievementsCard: { marginBottom: space.md },
+  achievementsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  achievementChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.sm,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.goldSoft,
+    borderWidth: 1,
+    borderColor: colors.goldLine,
   },
-  limitText: { color: palette.muted, fontSize: 10, lineHeight: 16, textAlign: 'right', marginTop: 8 },
-  postCard: { overflow: 'hidden', borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border, marginBottom: 14 },
-  postImage: { width: '100%', aspectRatio: 1, backgroundColor: palette.elevated },
-  postFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 13, paddingTop: 12 },
-  postDate: { color: palette.muted, fontSize: 11 },
-  postCaption: { color: palette.text, fontSize: 13, lineHeight: 20, textAlign: 'right', paddingHorizontal: 13, paddingVertical: 10 },
-  emptyCard: { alignItems: 'center', gap: 10, padding: 22, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
-  emptyTitle: { color: palette.text, fontSize: 15, fontFamily: fonts.bold },
-  mutedText: { color: palette.muted, fontSize: 12, lineHeight: 19, textAlign: 'center' },
-  errorText: { color: palette.danger, fontSize: 13, textAlign: 'center' },
-  retryText: { color: palette.primary, fontSize: 13, fontFamily: fonts.bold },
+  createCard: { marginBottom: space.md },
+  captionInput: {
+    minHeight: 52,
+    maxHeight: 120,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    color: colors.text,
+    fontSize: 13,
+    fontFamily: fonts.medium,
+    marginBottom: space.md,
+  },
+  limitText: { marginTop: space.sm, lineHeight: 18 },
+  postCard: { overflow: 'hidden', marginBottom: space.md },
+  postImage: { width: '100%', aspectRatio: 1, backgroundColor: colors.surfaceMuted },
+  postFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: space.md,
+    paddingTop: space.md,
+  },
+  deleteButton: { padding: space.xs },
+  postCaption: { paddingHorizontal: space.md, paddingVertical: space.sm, lineHeight: 20 },
+  emptyCard: { marginBottom: space.md },
 });
