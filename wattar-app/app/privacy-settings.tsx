@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, DoorOpen, Eye, Lock, Mail, MessageCircle, Shield, UserCheck } from 'lucide-react-native';
+import { ChevronLeft, DoorOpen, Eye, HeartHandshake, Lock, Mail, MessageCircle, Shield, UserCheck } from 'lucide-react-native';
 import { colors, fonts, radius, space, motion, gradients } from '@/lib/theme';
 import { usePrivacySettings } from '@/hooks/usePrivacySettings';
+import { supabase } from '@/lib/supabase';
+import { useAuthStore } from '@/store/auth';
 import {
   PRIVACY_LEVELS,
   PRIVACY_LABELS,
@@ -32,11 +34,43 @@ export default function PrivacySettingsScreen() {
   const router = useRouter();
   const { settings, loading, error, update } = usePrivacySettings();
   const [saving, setSaving] = useState<keyof PrivacySettings | null>(null);
+  const profileId = useAuthStore((s) => s.profile?.id);
+  const [soulmateOptOut, setSoulmateOptOut] = useState<boolean | null>(null);
+  const [soulmateSaving, setSoulmateSaving] = useState(false);
 
   const entrance = useSharedValue(0);
   useEffect(() => {
     entrance.value = withDelay(60, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
   }, []);
+
+  useEffect(() => {
+    if (!profileId) return;
+    void supabase
+      .from('users')
+      .select('soulmate_opt_out')
+      .eq('id', profileId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data && typeof (data as any).soulmate_opt_out === 'boolean') {
+          setSoulmateOptOut((data as any).soulmate_opt_out);
+        } else {
+          setSoulmateOptOut(false);
+        }
+      });
+  }, [profileId]);
+
+  const toggleSoulmateOptOut = async () => {
+    if (soulmateOptOut == null || soulmateSaving) return;
+    const next = !soulmateOptOut;
+    setSoulmateSaving(true);
+    const { error: rpcError } = await supabase.rpc('set_soulmate_opt_out', { p_opt_out: next });
+    setSoulmateSaving(false);
+    if (rpcError) {
+      Alert.alert('تعذر الحفظ', rpcError.message || 'حدث خطأ غير متوقع.');
+      return;
+    }
+    setSoulmateOptOut(next);
+  };
   const entranceStyle = useAnimatedStyle(() => ({
     opacity: entrance.value,
     transform: [{ translateY: (1 - entrance.value) * 12 }],
@@ -137,6 +171,38 @@ export default function PrivacySettingsScreen() {
           )}
 
           <Reveal index={7}>
+            <Card padded={false} style={styles.group}>
+              <View style={styles.row}>
+                <View style={styles.rowIcon}>
+                  <HeartHandshake size={18} color={colors.primary} />
+                </View>
+                <View style={styles.rowCopy}>
+                  <AppText variant="label" color={colors.text}>اقتراحات توأم الروح</AppText>
+                  <AppText variant="caption" color={colors.textSecondary}>
+                    اقتراحات خفيفة داخل التطبيق بناءً على تفاعلك. يمكنك إيقافها في أي وقت.
+                  </AppText>
+                </View>
+              </View>
+              <View style={styles.levelsRow}>
+                <Pressable
+                  style={[styles.levelBtn, !soulmateOptOut && styles.levelBtnActive]}
+                  onPress={() => { if (soulmateOptOut) void toggleSoulmateOptOut(); }}
+                  disabled={soulmateSaving || soulmateOptOut == null}
+                >
+                  <AppText variant="micro" color={!soulmateOptOut ? colors.primary : colors.textSecondary}>مفعّل</AppText>
+                </Pressable>
+                <Pressable
+                  style={[styles.levelBtn, !!soulmateOptOut && styles.levelBtnActive]}
+                  onPress={() => { if (!soulmateOptOut) void toggleSoulmateOptOut(); }}
+                  disabled={soulmateSaving || soulmateOptOut == null}
+                >
+                  <AppText variant="micro" color={soulmateOptOut ? colors.primary : colors.textSecondary}>إيقاف</AppText>
+                </Pressable>
+              </View>
+            </Card>
+          </Reveal>
+
+          <Reveal index={8}>
             <Card padded style={styles.noteCard}>
               <View style={styles.descRow}>
                 <Shield size={18} color={colors.primary} />
