@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ChevronLeft,
   CirclePlay,
+  HeartHandshake,
   Lock,
   Mic,
   Plus,
@@ -69,6 +70,7 @@ export default function HomeScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [randomVoiceEnabled, setRandomVoiceEnabled] = useState(false);
+  const [soulmateEnabled, setSoulmateEnabled] = useState(false);
 
   const categories = useMemo(() => Array.from(new Set(rooms
     .map((room) => room.category?.trim())
@@ -90,6 +92,7 @@ export default function HomeScreen() {
   useEffect(() => {
     void loadRooms();
     void getPublicFeatureFlag('feature_random_voice_1v1').then(setRandomVoiceEnabled);
+    void getPublicFeatureFlag('feature_soulmate_simple').then(setSoulmateEnabled);
   }, []);
 
   const loadRooms = async () => {
@@ -214,6 +217,27 @@ export default function HomeScreen() {
             </View>
             <View style={styles.randomVoiceBadge}>
               <AppText variant="micro" color={colors.teal}>جديد</AppText>
+            </View>
+            <ChevronLeft size={18} color={colors.textMuted} />
+          </View>
+        </Card>
+      )}
+
+      {soulmateEnabled && (
+        <Card
+          onPress={() => router.push('/soulmate')}
+          padded={false}
+          radiusSize="lg"
+          style={styles.randomVoiceCard}
+          accessibilityLabel="توأم الروح"
+        >
+          <View style={styles.storiesRow}>
+            <LinearGradient colors={gradients.gold} style={styles.storiesIcon}>
+              <HeartHandshake size={20} color={colors.inkGold} />
+            </LinearGradient>
+            <View style={styles.storiesCopy}>
+              <AppText variant="bodyStrong">توأم الروح</AppText>
+              <AppText variant="caption" style={{ marginTop: 1 }}>اقتراحات خفيفة لأشخاص تفاعلت معهم</AppText>
             </View>
             <ChevronLeft size={18} color={colors.textMuted} />
           </View>
