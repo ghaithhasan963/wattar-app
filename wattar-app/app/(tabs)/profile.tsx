@@ -29,6 +29,7 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  Trophy,
   User,
   Users,
   Wallet,
@@ -82,6 +83,7 @@ export default function ProfileScreen() {
   const [progressError, setProgressError] = useState<string | null>(null);
   const [privacyBusy, setPrivacyBusy] = useState(false);
   const [nextReward, setNextReward] = useState<LevelRewardPreview | null>(null);
+  const [achievements, setAchievements] = useState<{ key: string; title: string; emoji: string; unlocked: boolean }[]>([]);
 
   const loadProgress = useCallback(async () => {
     if (!profile?.id) return;
@@ -188,6 +190,23 @@ export default function ProfileScreen() {
       cancelled = true;
     };
   }, [level]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase.rpc('get_my_achievements');
+      if (cancelled) return;
+      const rows = (data as { key: string; title: string; emoji: string; unlocked: boolean }[] | null) ?? [];
+      setAchievements(rows.map((row) => ({ key: row.key, title: row.title, emoji: row.emoji, unlocked: row.unlocked })));
+    })().catch(() => {
+      if (!cancelled) setAchievements([]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const unlockedAchievements = achievements.filter((item) => item.unlocked);
 
   const nextRewardParts = nextReward
     ? [
@@ -320,6 +339,28 @@ export default function ProfileScreen() {
         ) : null}
         {progressError ? <Text style={styles.progressError}>{progressError}</Text> : null}
       </View>
+
+      <TouchableOpacity style={styles.achievementsCard} onPress={() => router.push('/achievements')} activeOpacity={0.85}>
+        <View style={styles.achievementsIcon}><Trophy size={17} color={palette.gold} /></View>
+        <View style={styles.achievementsCopy}>
+          <Text style={styles.achievementsTitle}>الإنجازات</Text>
+          <Text style={styles.achievementsHint}>
+            {achievements.length
+              ? `${unlockedAchievements.length} من ${achievements.length} إنجاز مفتوح`
+              : 'اكتشف إنجازاتك من نشاطك في Wattar'}
+          </Text>
+          {unlockedAchievements.length ? (
+            <View style={styles.achievementsEmojis}>
+              {unlockedAchievements.slice(0, 5).map((item) => (
+                <View key={item.key} style={styles.achievementEmojiChip}>
+                  <Text style={styles.achievementEmoji}>{item.emoji}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+        <ChevronLeft size={17} color={palette.muted} />
+      </TouchableOpacity>
 
       <View style={styles.walletCard}>
         <View style={styles.walletHeading}>
@@ -498,6 +539,14 @@ const styles = StyleSheet.create({
   nextLevelText: { color: palette.muted, fontSize: 9.5, marginTop: 7, textAlign: 'right' },
   levelReward: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, paddingVertical: 7, paddingHorizontal: 9, borderRadius: radius.sm, backgroundColor: colors.goldSoft },
   levelRewardText: { flex: 1, color: palette.gold, fontSize: 10, lineHeight: 15, textAlign: 'right', fontFamily: fonts.semibold },
+  achievementsCard: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 14, borderRadius: radius.lg, backgroundColor: palette.surface, borderWidth: 1, borderColor: colors.borderStrong },
+  achievementsIcon: { width: 38, height: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.goldLine },
+  achievementsCopy: { flex: 1, gap: 3 },
+  achievementsTitle: { color: palette.text, fontSize: 13, fontFamily: fonts.bold, textAlign: 'right' },
+  achievementsHint: { color: palette.muted, fontSize: 10, textAlign: 'right' },
+  achievementsEmojis: { flexDirection: 'row', gap: 5, marginTop: 3 },
+  achievementEmojiChip: { width: 24, height: 24, borderRadius: radius.xs, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.goldHaze },
+  achievementEmoji: { fontSize: 13 },
   progressError: { color: palette.danger, fontSize: 10, marginTop: 8, textAlign: 'right' },
   walletCard: { padding: 15, marginTop: 12, borderRadius: 19, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
   walletHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

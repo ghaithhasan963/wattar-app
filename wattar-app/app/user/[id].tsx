@@ -71,6 +71,7 @@ export default function UserProfileScreen() {
   const [profile, setProfile] = useState<WattarProfile | null>(null);
   const [progress, setProgress] = useState<SocialProgress | null>(null);
   const [posts, setPosts] = useState<ProfilePost[]>([]);
+  const [achievements, setAchievements] = useState<{ key: string; title: string; emoji: string }[]>([]);
   const [caption, setCaption] = useState('');
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -122,15 +123,18 @@ export default function UserProfileScreen() {
       if (loadedProfile.is_private) {
         setPosts([]);
         setProgress(null);
+        setAchievements([]);
         return;
       }
 
-      const [postsResult, progressResult] = await Promise.all([
+      const [postsResult, progressResult, achievementsResult] = await Promise.all([
         supabase.rpc('list_wattar_profile_posts', { p_user_id: id }),
         supabase.rpc('get_wattar_progress', { p_user_id: id }),
+        supabase.rpc('get_user_achievements', { p_user_id: id }),
       ]);
       if (postsResult.error) throw postsResult.error;
       if (progressResult.error) throw progressResult.error;
+      if (achievementsResult.error) throw achievementsResult.error;
 
       const postRows = (postsResult.data ?? []) as Omit<ProfilePost, 'media_url'>[];
       const signedPosts = await Promise.all(postRows.map(async (post) => {
@@ -147,6 +151,7 @@ export default function UserProfileScreen() {
       setProgress(progressRow && typeof progressRow === 'object'
         ? progressRow as SocialProgress
         : null);
+      setAchievements(((achievementsResult.data ?? []) as { key: string; title: string; emoji: string }[]));
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'تعذر تحميل الملف الشخصي.');
     } finally {
@@ -406,6 +411,20 @@ export default function UserProfileScreen() {
             )}
           </View>
 
+          {!profile.is_private && achievements.length ? (
+            <View style={styles.achievementsCard}>
+              <Text style={styles.sectionTitle}>الإنجازات</Text>
+              <View style={styles.achievementsWrap}>
+                {achievements.map((item) => (
+                  <View key={item.key} style={styles.achievementChip}>
+                    <Text style={styles.achievementEmoji}>{item.emoji}</Text>
+                    <Text style={styles.achievementText}>{item.title}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
           {profile.is_private ? (
             <View style={styles.emptyCard}>
               <LockKeyhole size={27} color={palette.gold} />
@@ -567,6 +586,11 @@ const styles = StyleSheet.create({
   },
   blockButtonText: { color: palette.danger, fontSize: 12, fontFamily: fonts.semibold },
   sectionTitle: { color: palette.text, fontSize: 16, fontFamily: fonts.bold, textAlign: 'right', marginTop: 22, marginBottom: 12 },
+  achievementsCard: { marginTop: 18, padding: 15, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
+  achievementsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  achievementChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 99, backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.goldLine },
+  achievementEmoji: { fontSize: 13 },
+  achievementText: { color: colors.gold, fontSize: 10, fontFamily: fonts.semibold },
   createCard: { marginTop: 18, padding: 15, borderRadius: 18, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.border },
   captionInput: {
     minHeight: 48,
