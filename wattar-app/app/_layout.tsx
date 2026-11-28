@@ -250,6 +250,7 @@ export default function RootLayout() {
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="room" />
+      <Stack.Screen name="random-voice" />
         <Stack.Screen name="game" />
         <Stack.Screen name="host-application" />
         <Stack.Screen name="recover-password" />

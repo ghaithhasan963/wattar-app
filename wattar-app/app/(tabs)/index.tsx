@@ -20,11 +20,13 @@ import {
   Lock,
   Mic,
   Plus,
+  Radio,
   ShoppingBag,
   Target,
   Users,
 } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
+import { getPublicFeatureFlag } from '@/lib/featureFlags';
 import { useAuthStore } from '@/store/auth';
 import { colors, fonts, gradients, radius, shadow, space } from '@/lib/theme';
 import { NotificationBell } from '@/components/NotificationBell';
@@ -66,6 +68,7 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [randomVoiceEnabled, setRandomVoiceEnabled] = useState(false);
 
   const categories = useMemo(() => Array.from(new Set(rooms
     .map((room) => room.category?.trim())
@@ -86,6 +89,7 @@ export default function HomeScreen() {
 
   useEffect(() => {
     void loadRooms();
+    void getPublicFeatureFlag('feature_random_voice_1v1').then(setRandomVoiceEnabled);
   }, []);
 
   const loadRooms = async () => {
@@ -100,6 +104,7 @@ export default function HomeScreen() {
           owner:users!rooms_owner_id_fkey(username, display_name, avatar_url, level)
         `)
         .neq('status', 'closed')
+        .or('category.is.null,category.neq.random_voice')
         .order('listeners_count', { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -190,6 +195,30 @@ export default function HomeScreen() {
           <ChevronLeft size={18} color={colors.textMuted} />
         </View>
       </Card>
+
+      {randomVoiceEnabled && (
+        <Card
+          onPress={() => router.push('/random-voice')}
+          padded={false}
+          radiusSize="lg"
+          style={styles.randomVoiceCard}
+          accessibilityLabel="مطابقة صوتية عشوائية"
+        >
+          <View style={styles.storiesRow}>
+            <LinearGradient colors={gradients.primary} style={styles.storiesIcon}>
+              <Radio size={20} color={colors.text} />
+            </LinearGradient>
+            <View style={styles.storiesCopy}>
+              <AppText variant="bodyStrong">مطابقة صوتية عشوائية</AppText>
+              <AppText variant="caption" style={{ marginTop: 1 }}>ادخل محادثة 1-1 مع شخص جديد</AppText>
+            </View>
+            <View style={styles.randomVoiceBadge}>
+              <AppText variant="micro" color={colors.teal}>جديد</AppText>
+            </View>
+            <ChevronLeft size={18} color={colors.textMuted} />
+          </View>
+        </Card>
+      )}
 
       {/* Quick links */}
       <View style={styles.featureRow}>
@@ -534,6 +563,12 @@ const styles = StyleSheet.create({
   statDivider: { width: 1, height: 26, backgroundColor: colors.borderSoft },
 
   storiesCard: { marginHorizontal: space.lg, marginTop: 12 },
+  randomVoiceCard: { marginHorizontal: space.lg, marginTop: 10 },
+  randomVoiceBadge: {
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill,
+    backgroundColor: colors.tealSoft, borderWidth: 1, borderColor: colors.teal + '35',
+    marginLeft: 6,
+  },
   storiesRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
   storiesIcon: {
     width: 42,

@@ -400,7 +400,7 @@ export default function RoomScreen() {
       .from('rooms')
       .select(`
         id, name, owner_id, seat_count, status, speakers_count,
-        has_password, second_admin_id, seats_locked, audience_muted,
+        has_password, second_admin_id, seats_locked, audience_muted, category, cover_url,
         owner:users!rooms_owner_id_fkey(username, display_name, avatar_url)
       `)
       .eq('id', id)
@@ -975,6 +975,9 @@ export default function RoomScreen() {
 
   const leaveRoom = async () => {
     if (mySeat !== null) await leaveSeat();
+    if (room?.category === 'random_voice') {
+      void supabase.rpc('random_voice_leave').then(() => undefined, () => undefined);
+    }
     router.back();
   };
 
@@ -1390,7 +1393,10 @@ export default function RoomScreen() {
             <Text style={styles.retryButtonText}>إعادة فتح الغرفة</Text>
           </TouchableOpacity>
         )}
-        <TouchableOpacity style={styles.retryButton} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.retryButton} onPress={() => {
+          if (room?.category === 'random_voice') void supabase.rpc('random_voice_leave').then(() => undefined, () => undefined);
+          router.back();
+        }}>
           <Text style={styles.retryButtonText}>العودة</Text>
         </TouchableOpacity>
       </View>
