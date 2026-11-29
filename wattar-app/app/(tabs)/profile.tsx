@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, ScrollView, Share, StyleSheet, View, Pressable } from 'react-native';
+import { Alert, Image, ScrollView, Share, StyleSheet, View, Pressable, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   BadgeCheck,
@@ -29,6 +29,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { NotificationBell } from '@/components/NotificationBell';
 import { colors, fonts, motion, radius, shadow, space } from '@/lib/theme';
+import { useGridColumns } from '@/lib/useGridColumns';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText, Reveal } from '@/components/ui';
@@ -284,12 +285,6 @@ export default function ProfileScreen() {
                   </AppText>
                 </View>
               ) : null}
-              {profile?.gender_verified_at ? (
-                <View style={[styles.chip, styles.chipVerified]}>
-                  <BadgeCheck size={11} color={colors.teal} />
-                  <AppText variant="micro" color={colors.teal}>جنس موثّق</AppText>
-                </View>
-              ) : null}
               {profile?.zodiac_sign ? (
                 <View style={styles.chip}>
                   <Sparkles size={11} color={colors.gold} />
@@ -421,7 +416,6 @@ export default function ProfileScreen() {
           <View style={styles.quickGrid}>
             <QuickAction icon={ImagePlus} label="ملفي والمنشورات" color={colors.primary} onPress={() => profile?.id && router.push(`/user/${profile.id}`)} />
             <QuickAction icon={BadgeCheck} label="توثيق الحساب" color={colors.gold} onPress={() => router.push('/host-application')} />
-            <QuickAction icon={ShieldCheck} label={profile?.gender_verified_at ? 'الجنس موثّق' : 'توثيق الجنس'} color={profile?.gender_verified_at ? colors.teal : colors.gold} onPress={() => router.push('/profile/edit')} />
             <QuickAction icon={LockKeyhole} label={isPrivate ? 'الملف للأصدقاء' : 'الملف عام'} color={colors.teal} onPress={toggleProfileVisibility} />
             <QuickAction icon={Crown} label="عضوية VIP" color={colors.gold} onPress={() => router.push('/membership')} />
             <QuickAction icon={ShieldCheck} label="حمايات الغرف" color={colors.teal} onPress={() => router.push('/protection')} />
@@ -479,8 +473,13 @@ function QuickAction({
   color: string;
   onPress: () => void;
 }) {
+  const { width } = useWindowDimensions();
+  const gap = space.sm;
+  const columns = useGridColumns({ minColumnWidth: 132, gap, maxColumns: 3 });
+  const cardWidth = (width - space.lg * 2 - gap * (columns - 1)) / columns;
+
   return (
-    <Pressable style={styles.quickCard} onPress={onPress} accessibilityRole="button">
+    <Pressable style={[styles.quickCard, { width: cardWidth }]} onPress={onPress} accessibilityRole="button">
       <View style={[styles.quickIcon, { backgroundColor: `${color}1F` }]}>
         <Icon size={18} color={color} />
       </View>
@@ -564,7 +563,7 @@ const styles = StyleSheet.create({
   walletHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   walletLink: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   balanceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.md },
-  balanceItem: { flexGrow: 1, flexBasis: 140, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  balanceItem: { flexGrow: 1, flexBasis: '46%', flexDirection: 'row', alignItems: 'center', gap: space.sm },
   balanceTextWrap: { flex: 1 },
   coinsIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.goldSoft },
   gemsIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tealSoft },
@@ -572,7 +571,7 @@ const styles = StyleSheet.create({
   walletActions: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
   walletAction: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, minHeight: 40, borderRadius: 12, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
-  quickCard: { flexGrow: 1, flexBasis: '46%', minWidth: 150, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  quickCard: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   quickIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   quickLabel: { flex: 1 },
   referralCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md, padding: space.md, borderRadius: 18, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.goldLine },

@@ -3,7 +3,7 @@
  * لا تستخدم إيماءات حتى تبقى متوافقة مع كل الشاشات دون GestureHandlerRootView.
  */
 import React from 'react';
-import { Modal, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, gradients, radius, space } from '@/lib/theme';
@@ -17,6 +17,7 @@ export function Sheet({
   children,
   footer,
   maxHeight = '80%',
+  scrollable = true,
   style,
 }: {
   visible: boolean;
@@ -26,6 +27,7 @@ export function Sheet({
   children: React.ReactNode;
   footer?: React.ReactNode;
   maxHeight?: `${number}%`;
+  scrollable?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const insets = useSafeAreaInsets();
@@ -48,7 +50,18 @@ export function Sheet({
               </View>
             </View>
           ) : null}
-          <View style={styles.body}>{children}</View>
+          {scrollable ? (
+            <ScrollView
+              style={styles.bodyScroll}
+              contentContainerStyle={styles.bodyContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            <View style={styles.body}>{children}</View>
+          )}
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </LinearGradient>
       </View>
@@ -81,5 +94,7 @@ const styles = StyleSheet.create({
   },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: space.md },
   body: { flexShrink: 1 },
+  bodyScroll: { flexGrow: 0, flexShrink: 1 },
+  bodyContent: { paddingBottom: space.xs },
   footer: { marginTop: space.md },
 });

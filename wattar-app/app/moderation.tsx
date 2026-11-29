@@ -301,7 +301,7 @@ export default function ModerationScreen() {
                   </AppText>
                   {appeal.review_note ? (
                     <AppText variant="micro" color={colors.textSecondary} align="right" style={styles.appealNote}>
-                      ملاحظة المراجعة: {appeal.review_note}
+                      رد الإدارة: {appeal.review_note}
                     </AppText>
                   ) : null}
                 </Card>

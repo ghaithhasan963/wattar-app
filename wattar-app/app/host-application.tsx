@@ -93,7 +93,7 @@ export default function HostApplicationScreen() {
       if (submitError) throw submitError;
       setApplicationText('');
       await load();
-      Alert.alert('تم إرسال الطلب', 'ستراجع الإدارة طلب توثيق حسابك، ويظل برنامج المضيفات منفصلًا.');
+      Alert.alert('تم إرسال الطلب', 'سنُشعرك عند تحديث حالة طلبك.');
     } catch (caught: unknown) {
       Alert.alert('تعذر إرسال الطلب', caught instanceof Error ? caught.message : 'حاول مرة أخرى.');
     } finally {
@@ -144,7 +144,7 @@ export default function HostApplicationScreen() {
                   شارة موثوقية لحسابك
                 </AppText>
                 <AppText variant="caption" color={colors.textSecondary} align="center" style={styles.heroCopy}>
-                  هذا الطلب لمراجعة التوثيق فقط، ولا يضيفك إلى برنامج المضيفات أو يمنح صلاحية الرسائل الافتتاحية. برنامج المضيفات منفصل وتعيّنه الإدارة بعد موافقتك.
+                  قدّم نبذة قصيرة عنك للحصول على شارة موثوقية في الملف الشخصي.
                 </AppText>
               </Card>
             </Reveal>
@@ -159,7 +159,7 @@ export default function HostApplicationScreen() {
                     <View style={styles.statusCopy}>
                       <AppText variant="bodyStrong" color={colors.text} align="right">حسابك موثّق</AppText>
                       <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.statusText}>
-                        تظهر شارة التوثيق للآخرين. هذه الشارة مستقلة عن عضوية برنامج المضيفات.
+                        تظهر شارة التوثيق للآخرين.
                       </AppText>
                     </View>
                   </View>
@@ -187,7 +187,7 @@ export default function HostApplicationScreen() {
                       <AppText variant="bodyStrong" color={colors.danger} align="right">لم تتم الموافقة على الطلب السابق</AppText>
                       {application.review_note ? (
                         <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.statusText}>
-                          ملاحظة الإدارة: {application.review_note}
+                          ملاحظة: {application.review_note}
                         </AppText>
                       ) : null}
                     </Card>
@@ -198,12 +198,12 @@ export default function HostApplicationScreen() {
                   <Card padded style={styles.formCard}>
                     <AppText variant="title" color={colors.text} align="right">طلب توثيق الحساب</AppText>
                     <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.formCopy}>
-                      اكتبي نبذة تساعد الإدارة على مراجعة هويتك وموثوقية الحساب. الحد الأدنى 20 حرفًا.
+                      اكتب نبذة قصيرة عنك. الحد الأدنى 20 حرفًا.
                     </AppText>
                     <TextInput
                       value={applicationText}
                       onChangeText={setApplicationText}
-                      placeholder="عرّفي الإدارة بنفسك..."
+                      placeholder="اكتب نبذة عنك..."
                       placeholderTextColor={colors.textSecondary}
                       multiline
                       maxLength={2000}

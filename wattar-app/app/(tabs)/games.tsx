@@ -1,18 +1,18 @@
 /**
  * Wattar App — صفحة الألعاب
  * القائمة تُبنى من get_public_games(): الألعاب المفعّلة فقط تظهر، مع حالة
- * الإتاحة (إيقاف/منطقة/عمر)، RTP المعلن، والعروض الترويجية المعلنة.
+ * الإتاحة وRTP المعلن والعروض، بنصوص مختصرة تخدم اللاعب فقط.
  */
-import React, { useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useEffect, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Dice5, Gamepad2, Gem, Gift, Plane, Sparkles, Users } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
 import { usePublicGames } from '@/hooks/usePublicGames';
 import { supabase } from '@/lib/supabase';
-import { colors, fonts, radius, space, motion, gradients } from '@/lib/theme';
+import { colors, radius, space, motion, gradients } from '@/lib/theme';
+import { useGridColumns } from '@/lib/useGridColumns';
 import { CurrencyIcon } from '@/components/CurrencyIcon';
 import { formatPercent, gameUnavailableLabel, PublicGame } from '@/lib/gameConfig';
 import { Screen } from '@/components/ui/Screen';
@@ -36,23 +36,26 @@ function iconFor(game: PublicGame) {
 }
 
 export default function GamesScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const { profile } = useAuthStore();
   const loadProfile = useAuthStore((state) => state.loadProfile);
   const { reduceMotion } = usePreferencesStore();
   const [claimingBonus, setClaimingBonus] = useState(false);
   const { games, loading, error, reload } = usePublicGames();
 
-  // Entrance animation
-  const entrance = useSharedValue(0);
+  const gap = space.md;
+  const columns = useGridColumns({ minColumnWidth: 140, gap, maxColumns: 2 });
+  const cardWidth = (width - space.lg * 2 - gap * (columns - 1)) / columns;
+
+  const entrance = useSharedValue(reduceMotion ? 1 : 0);
   useEffect(() => {
     if (reduceMotion) {
       entrance.value = 1;
       return;
     }
     entrance.value = withDelay(80, withTiming(1, { duration: motion.entrance, easing: Easing.out(Easing.cubic) }));
-  }, [reduceMotion]);
+  }, [entrance, reduceMotion]);
 
   const entranceStyle = useAnimatedStyle(() => ({
     opacity: entrance.value,
@@ -69,10 +72,10 @@ export default function GamesScreen() {
         await loadProfile();
         Alert.alert('تمت الإضافة', `أضفنا ${Number(data.granted).toLocaleString()} Coin إلى رصيدك.`);
       } else {
-        Alert.alert('تم استخدام المكافأة اليومية', 'يمكنك استلام مكافأة الدخول مرة أخرى بعد مرور 24 ساعة.');
+        Alert.alert('مكافأة اليوم', 'استلمت مكافأة اليوم بالفعل. عد غدًا لمكافأة جديدة.');
       }
     } catch (caught: unknown) {
-      Alert.alert('تعذرت المكافأة اليومية', caught instanceof Error ? caught.message : 'حاول مرة أخرى.');
+      Alert.alert('تعذرت المكافأة', caught instanceof Error ? caught.message : 'حاول مرة أخرى.');
     } finally {
       setClaimingBonus(false);
     }
@@ -89,129 +92,134 @@ export default function GamesScreen() {
   return (
     <Screen style={styles.screen}>
       <Animated.View style={[styles.container, entranceStyle]}>
-        <Reveal index={0}>
-          <View style={styles.header}>
-            <AppText variant="h1" style={styles.title}>الألعاب</AppText>
-            <View style={styles.balanceCard}>
-              <View style={styles.balanceHeading}>
-                <CurrencyIcon currency="coin" size={28} />
-                <AppText variant="label">رصيد Coin</AppText>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.content}
+        >
+          <Reveal index={0}>
+            <View style={styles.header}>
+              <View style={styles.headerCopy}>
+                <AppText variant="h1">الألعاب</AppText>
+                <AppText variant="caption" color={colors.textSecondary}>جولات سريعة داخل Wattar</AppText>
               </View>
-              <AppText variant="numeric" color={colors.gold} style={styles.balanceValue}>
-                {profile?.balance_gold?.toLocaleString() ?? 0}
+              <View style={styles.balanceCard}>
+                <View style={styles.balanceHeading}>
+                  <CurrencyIcon currency="coin" size={22} />
+                  <AppText variant="micro" color={colors.textSecondary}>رصيدك</AppText>
+                </View>
+                <AppText variant="numeric" color={colors.gold} style={styles.balanceValue}>
+                  {Number(profile?.balance_gold ?? 0).toLocaleString()}
+                </AppText>
+              </View>
+            </View>
+          </Reveal>
+
+          <Reveal index={1}>
+            <Button
+              label={claimingBonus ? 'جاري الاستلام...' : 'استلام مكافأة اليوم'}
+              onPress={claimDailyBonus}
+              disabled={claimingBonus}
+              variant="gold"
+              size="md"
+              fullWidth
+              icon={claimingBonus ? null : <Gift size={18} color={colors.inkGold} />}
+              style={styles.claimButton}
+            />
+          </Reveal>
+
+          <Reveal index={2}>
+            <Card padded style={styles.communityCard} gradient={gradients.stageFade}>
+              <View style={styles.communityContent}>
+                <View style={styles.communityIcon}><Users size={21} color={colors.primary} /></View>
+                <View style={styles.communityCopy}>
+                  <AppText variant="title">تحديات الأصدقاء</AppText>
+                  <AppText variant="caption" color={colors.textSecondary} numberOfLines={2}>
+                    نرد جماعي مع أصدقائك
+                  </AppText>
+                </View>
+                <Button
+                  label="افتح"
+                  variant="primary"
+                  size="sm"
+                  onPress={() => router.push('/(tabs)/friends')}
+                  accessibilityLabel="افتح تحديات الأصدقاء"
+                  icon={<ArrowLeft size={17} color={colors.text} />}
+                  style={styles.communityButton}
+                />
+              </View>
+            </Card>
+          </Reveal>
+
+          <Reveal index={3}>
+            <SectionHeader
+              title="اختر لعبتك"
+              caption="العب برصيد Coin"
+              accentColor={colors.teal}
+              action={<AppText variant="micro" color={colors.teal}>{games.length} ألعاب</AppText>}
+            />
+          </Reveal>
+
+          {loading ? (
+            <Reveal index={4}>
+              <View style={styles.grid}>
+                {[...Array(4)].map((_, i) => (
+                  <Card key={i} padded style={[styles.skeletonCard, { width: cardWidth }]}>
+                    <Skeleton width={44} height={44} borderRadius={radius.lg} style={styles.skeletonIcon} />
+                    <Skeleton width="80%" height={16} borderRadius={radius.xs} style={styles.skeletonLine} />
+                    <Skeleton width="60%" height={12} borderRadius={radius.xs} style={styles.skeletonLine} />
+                    <View style={styles.skeletonBadges}>
+                      <Skeleton width={50} height={16} borderRadius={radius.pill} />
+                      <Skeleton width={50} height={16} borderRadius={radius.pill} />
+                    </View>
+                  </Card>
+                ))}
+              </View>
+            </Reveal>
+          ) : error ? (
+            <Reveal index={4}>
+              <Card padded style={styles.errorCard}>
+                <AppText variant="body" color={colors.danger} align="center">{error}</AppText>
+                <Button label="إعادة المحاولة" onPress={() => void reload()} variant="ghost" size="sm" style={styles.retryButton} />
+              </Card>
+            </Reveal>
+          ) : games.length === 0 ? (
+            <Reveal index={4}>
+              <Card padded style={styles.emptyCard}>
+                <EmptyState
+                  icon={<Gamepad2 size={28} color={colors.textSecondary} />}
+                  title="لا توجد ألعاب متاحة حالياً"
+                  caption="ستظهر الألعاب هنا عند تفعيلها."
+                />
+              </Card>
+            </Reveal>
+          ) : (
+            <Reveal index={4}>
+              <View style={styles.grid}>
+                {games.map((game, index) => (
+                  <Reveal key={game.game_type} index={Math.min(index, 5)} style={{ width: cardWidth }}>
+                    <GameCard game={game} width={cardWidth} onPress={() => openGame(game)} />
+                  </Reveal>
+                ))}
+              </View>
+            </Reveal>
+          )}
+
+          <Reveal index={5}>
+            <Card padded style={styles.safeCard} gradient={gradients.stageFade}>
+              <AppText variant="title">العب براحة بال</AppText>
+              <AppText variant="caption" color={colors.textSecondary} style={styles.safeCopy}>
+                كل جولة موثّقة في سجل حسابك، والاحتمالات المعلنة ظاهرة قبل اللعب.
               </AppText>
-            </View>
-          </View>
-        </Reveal>
-
-        <Reveal index={1}>
-          <Button
-            label={claimingBonus ? 'جاري الاستلام...' : 'استلام Coin اليومية'}
-            onPress={claimDailyBonus}
-            disabled={claimingBonus}
-            variant="gold"
-            size="md"
-            fullWidth
-            icon={claimingBonus ? null : <Gift size={18} color={colors.inkGold} />}
-            style={styles.claimButton}
-          />
-          <AppText variant="caption" color={colors.textSecondary} style={styles.pointsNotice}>
-            مكافأة يومية محدودة بالـCoin. الألعاب تُلعب برصيد Coin، والنتائج تُحسب على الخادم فقط.
-          </AppText>
-        </Reveal>
-
-        <Reveal index={2}>
-          <Card padded style={styles.communityCard} gradient={gradients.stageFade}>
-            <View style={styles.communityContent}>
-              <View style={styles.communityIcon}><Users size={22} color={colors.primary} /></View>
-              <View style={styles.communityCopy}>
-                <AppText variant="title">تحديات الأصدقاء</AppText>
-                <AppText variant="caption" color={colors.textSecondary}>نرد مجاني لشخصين أو أربعة — بدون عملات</AppText>
-              </View>
-              <Button
-                label="افتح"
-                variant="primary"
-                size="sm"
-                onPress={() => router.push('/(tabs)/friends')}
-                accessibilityLabel="افتح تحديات الأصدقاء"
-                icon={<ArrowLeft size={18} color={colors.text} />}
-                style={styles.communityButton}
-              />
-            </View>
-          </Card>
-        </Reveal>
-
-        <Reveal index={3}>
-          <SectionHeader
-            title="اختر لعبتك"
-            caption="جولات سريعة برصيد Coin فقط"
-            accentColor={colors.teal}
-            action={<AppText variant="micro" color={colors.teal} style={styles.gamesCount}>{games.length} ألعاب</AppText>}
-          />
-        </Reveal>
-
-        {loading ? (
-          <Reveal index={4}>
-            <View style={styles.skeletonGrid}>
-              {[...Array(4)].map((_, i) => (
-                <Card key={i} padded style={styles.gameCardSkeleton}>
-                  <Skeleton width={44} height={44} borderRadius={radius.lg} style={styles.skeletonIcon} />
-                  <Skeleton width="80%" height={16} borderRadius={radius.xs} style={styles.skeletonLine} />
-                  <Skeleton width="60%" height={12} borderRadius={radius.xs} style={styles.skeletonLine} />
-                  <View style={styles.skeletonBadges}>
-                    <Skeleton width={50} height={16} borderRadius={radius.pill} />
-                    <Skeleton width={50} height={16} borderRadius={radius.pill} />
-                  </View>
-                </Card>
-              ))}
-            </View>
-          </Reveal>
-        ) : error ? (
-          <Reveal index={4}>
-            <Card padded style={styles.errorCard}>
-              <AppText variant="body" color={colors.danger} align="center">{error}</AppText>
-              <Button label="إعادة المحاولة" onPress={() => void reload()} variant="ghost" size="sm" style={styles.retryButton} />
             </Card>
           </Reveal>
-        ) : games.length === 0 ? (
-          <Reveal index={4}>
-            <Card padded style={styles.emptyCard}>
-              <EmptyState
-                icon={<Gamepad2 size={28} color={colors.textSecondary} />}
-                title="لا توجد ألعاب متاحة حالياً"
-                caption="قد تكون جميع الألعاب معطلة أو غير متاحة في منطقتك."
-              />
-            </Card>
-          </Reveal>
-        ) : (
-          <Reveal index={4}>
-            <View style={styles.gamesGrid}>
-              {games.map((game, index) => (
-                <Reveal key={game.game_type} index={index % 4}>
-                  <GameCard game={game} onPress={() => openGame(game)} />
-                </Reveal>
-              ))}
-            </View>
-          </Reveal>
-        )}
-
-        <Reveal index={5}>
-          <Card padded style={styles.statsCard} gradient={gradients.stageFade}>
-            <AppText variant="h2" color={colors.text}>العب بأمان</AppText>
-            <AppText variant="body" color={colors.textSecondary} style={styles.pointsNotice}>
-              النتائج تُحدد على الخادم بعشوائية آمنة، وكل جولة تُسجَّل بشكل مستقل. Coin لا تُسحب نقدًا؛ السحب متاح لأرباح Diamond فقط.
-            </AppText>
-          </Card>
-        </Reveal>
+        </ScrollView>
       </Animated.View>
     </Screen>
   );
 }
 
-// ============================================================
-// Game Card Component
-// ============================================================
-function GameCard({ game, onPress }: { game: PublicGame; onPress: () => void }) {
+function GameCard({ game, width, onPress }: { game: PublicGame; width: number; onPress: () => void }) {
   const Icon = iconFor(game);
   const accent = game.accent_color || colors.primary;
 
@@ -219,19 +227,19 @@ function GameCard({ game, onPress }: { game: PublicGame; onPress: () => void }) 
     <Card
       padded
       onPress={game.available ? onPress : undefined}
-      style={[styles.gameCard, { borderTopColor: accent }, !game.available && styles.gameCardDisabled]}
+      style={[styles.gameCard, { width, borderTopColor: accent }, !game.available && styles.gameCardDisabled]}
       accessibilityLabel={`افتح لعبة ${game.display_name}`}
     >
       <View style={styles.gameCardTop}>
         <View style={[styles.gameIconBg, { backgroundColor: `${accent}22` }]}>
-          <Icon size={26} color={accent} />
+          <Icon size={24} color={accent} />
         </View>
         <ArrowLeft size={17} color={colors.textSecondary} />
       </View>
       <View style={styles.gameInfo}>
-        <AppText variant="title" color={colors.text} style={styles.gameName}>{game.display_name}</AppText>
+        <AppText variant="title" style={styles.gameName} numberOfLines={1}>{game.display_name}</AppText>
         <AppText variant="caption" color={colors.textSecondary} numberOfLines={2} style={styles.gameDesc}>
-          {game.description ?? 'جولة سريعة برصيد Coin.'}
+          {game.description ?? 'جولة سريعة.'}
         </AppText>
         <View style={styles.badgeRow}>
           <View style={styles.rtpPill}>
@@ -239,12 +247,12 @@ function GameCard({ game, onPress }: { game: PublicGame; onPress: () => void }) 
           </View>
           {game.promo ? (
             <View style={styles.promoPill}>
-              <AppText variant="micro" color={colors.gold}>×{game.promo.multiplier} عرض</AppText>
+              <AppText variant="micro" color={colors.gold}>×{game.promo.multiplier}</AppText>
             </View>
           ) : null}
           {game.test_mode_enabled ? (
             <View style={styles.testPill}>
-              <AppText variant="micro" color={colors.primary}>محاكاة</AppText>
+              <AppText variant="micro" color={colors.primary}>تجربة</AppText>
             </View>
           ) : null}
         </View>
@@ -260,74 +268,66 @@ function GameCard({ game, onPress }: { game: PublicGame; onPress: () => void }) 
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  container: { flex: 1, paddingHorizontal: space.lg, paddingBottom: space.xxxl },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
-  title: { flex: 1, textAlign: 'center' },
+  container: { flex: 1 },
+  content: { paddingHorizontal: space.lg, paddingBottom: space.xxxl },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.md },
+  headerCopy: { flex: 1, gap: 2 },
   balanceCard: {
-    paddingHorizontal: space.md,
+    minWidth: 108,
+    paddingHorizontal: space.sm,
     paddingVertical: space.sm,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.borderSoft,
   },
-  balanceHeading: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  balanceValue: { textAlign: 'right', marginTop: space.xs },
-  claimButton: { marginTop: space.md, marginBottom: space.xs },
-  pointsNotice: { textAlign: 'right', lineHeight: 22, marginTop: space.xs },
+  balanceHeading: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
+  balanceValue: { textAlign: 'right', marginTop: 2 },
+  claimButton: { marginBottom: space.sm },
   communityCard: { marginBottom: space.lg },
-  communityContent: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  communityContent: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   communityIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 16,
+    width: 42,
+    height: 42,
+    borderRadius: 15,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  communityCopy: { flex: 1, gap: space.xs },
-  communityButton: { minWidth: 40 },
-  gamesCount: { textAlign: 'center' },
-  skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginBottom: space.lg },
-  gameCardSkeleton: { flexGrow: 1, flexBasis: '46%', maxWidth: '49%', minWidth: 150, minHeight: 200 },
+  communityCopy: { flex: 1, gap: 2 },
+  communityButton: { minWidth: 64 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginBottom: space.lg },
+  skeletonCard: { minHeight: 196 },
   skeletonIcon: { marginBottom: space.md },
   skeletonLine: { marginBottom: space.sm },
   skeletonBadges: { flexDirection: 'row', gap: space.sm },
   errorCard: { alignItems: 'center', marginBottom: space.lg },
   retryButton: { marginTop: space.md },
-  emptyCard: { marginTop: space.lg },
-  gamesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginBottom: space.lg },
-  gameCard: {
-    flexGrow: 1,
-    flexBasis: '46%',
-    maxWidth: '49%',
-    minWidth: 150,
-    minHeight: 200,
-    borderTopWidth: 3,
-  },
+  emptyCard: { marginBottom: space.lg },
+  gameCard: { minHeight: 196, borderTopWidth: 3 },
   gameCardDisabled: { opacity: 0.55 },
   gameCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   gameIconBg: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
+    width: 46,
+    height: 46,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
   gameInfo: { flex: 1, justifyContent: 'flex-end', marginTop: space.md },
   gameName: { textAlign: 'right' },
-  gameDesc: { textAlign: 'right', lineHeight: 18, marginTop: space.xs },
+  gameDesc: { textAlign: 'right', lineHeight: 18, marginTop: 2, minHeight: 36 },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.sm },
   rtpPill: {
-    paddingVertical: space.xs,
+    paddingVertical: 3,
     paddingHorizontal: space.sm,
     borderRadius: radius.pill,
     backgroundColor: colors.tealSoft,
     borderWidth: 1,
-    borderColor: colors.tealEdge,
+    borderColor: colors.tealLine,
   },
   promoPill: {
-    paddingVertical: space.xs,
+    paddingVertical: 3,
     paddingHorizontal: space.sm,
     borderRadius: radius.pill,
     backgroundColor: colors.goldSoft,
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
     borderColor: colors.goldLine,
   },
   testPill: {
-    paddingVertical: space.xs,
+    paddingVertical: 3,
     paddingHorizontal: space.sm,
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,
@@ -343,5 +343,6 @@ const styles = StyleSheet.create({
     borderColor: colors.borderSoft,
   },
   unavailableText: { textAlign: 'right', marginTop: space.sm },
-  statsCard: { marginTop: space.lg },
+  safeCard: { marginTop: 0 },
+  safeCopy: { lineHeight: 20, marginTop: space.xs },
 });

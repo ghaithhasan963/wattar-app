@@ -334,7 +334,7 @@ export default function MembershipScreen() {
 
           <Reveal index={8}>
             <AppText variant="micro" color={colors.textSecondary} align="center" style={styles.disclaimer}>
-              VIP مدفوع حصراً بكوين من محفظتك ولا يتضمن أي دفع حقيقي عبر متجر التطبيقات. العقوبات الأمنية وقرارات الإدارة تتجاوز حماية VIP.
+              تُطبَّق قواعد المجتمع على جميع الحسابات.
             </AppText>
           </Reveal>
         </ScrollView>

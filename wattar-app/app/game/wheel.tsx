@@ -5,7 +5,7 @@
  */
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet, Animated, Easing, Alert, ScrollView,
+  View, Text, TouchableOpacity, StyleSheet, Animated, Easing, Alert, ScrollView, useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
@@ -31,12 +31,12 @@ interface WheelResponse {
   promo_reward: boolean;
 }
 
-const WHEEL_SIZE = 292;
-const WHEEL_CENTER = WHEEL_SIZE / 2;
-const WHEEL_RADIUS = WHEEL_SIZE / 2 - 6;
-
 export default function WheelGame() {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const wheelSize = Math.min(292, Math.max(220, windowWidth - 64));
+  const wheelCenter = wheelSize / 2;
+  const wheelRadius = wheelSize / 2 - 6;
   const { profile, loadProfile } = useAuthStore();
   const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
   const { find } = usePublicGames();
@@ -131,11 +131,11 @@ export default function WheelGame() {
   const sectorPath = (index: number) => {
     const start = (index * segmentAngle - 90) * Math.PI / 180;
     const end = ((index + 1) * segmentAngle - 90) * Math.PI / 180;
-    const x1 = WHEEL_CENTER + WHEEL_RADIUS * Math.cos(start);
-    const y1 = WHEEL_CENTER + WHEEL_RADIUS * Math.sin(start);
-    const x2 = WHEEL_CENTER + WHEEL_RADIUS * Math.cos(end);
-    const y2 = WHEEL_CENTER + WHEEL_RADIUS * Math.sin(end);
-    return `M ${WHEEL_CENTER} ${WHEEL_CENTER} L ${x1} ${y1} A ${WHEEL_RADIUS} ${WHEEL_RADIUS} 0 0 1 ${x2} ${y2} Z`;
+    const x1 = wheelCenter + wheelRadius * Math.cos(start);
+    const y1 = wheelCenter + wheelRadius * Math.sin(start);
+    const x2 = wheelCenter + wheelRadius * Math.cos(end);
+    const y2 = wheelCenter + wheelRadius * Math.sin(end);
+    return `M ${wheelCenter} ${wheelCenter} L ${x1} ${y1} A ${wheelRadius} ${wheelRadius} 0 0 1 ${x2} ${y2} Z`;
   };
 
   return (
@@ -155,12 +155,12 @@ export default function WheelGame() {
 
       <View style={styles.wheelContainer}>
         <View style={styles.pointer} />
-        <Animated.View style={[styles.wheel, { transform: [{ rotate: spinDeg }] }]}>
-          <Svg width={WHEEL_SIZE} height={WHEEL_SIZE} viewBox={`0 0 ${WHEEL_SIZE} ${WHEEL_SIZE}`}>
+        <Animated.View style={[styles.wheel, { width: wheelSize, height: wheelSize, borderRadius: wheelSize / 2, transform: [{ rotate: spinDeg }] }]}>
+          <Svg width={wheelSize} height={wheelSize} viewBox={`0 0 ${wheelSize} ${wheelSize}`}>
             {segments.map((segment, index) => {
               const labelAngle = (index * segmentAngle + segmentAngle / 2 - 90) * Math.PI / 180;
-              const labelX = WHEEL_CENTER + (WHEEL_RADIUS - 46) * Math.cos(labelAngle);
-              const labelY = WHEEL_CENTER + (WHEEL_RADIUS - 46) * Math.sin(labelAngle);
+              const labelX = wheelCenter + (wheelRadius - 46) * Math.cos(labelAngle);
+              const labelY = wheelCenter + (wheelRadius - 46) * Math.sin(labelAngle);
               return (
                 <React.Fragment key={`${segment.label}-${index}`}>
                   <Path d={sectorPath(index)} fill={segment.color} stroke={colors.backgroundDeep} strokeWidth={2} />
@@ -178,8 +178,8 @@ export default function WheelGame() {
                 </React.Fragment>
               );
             })}
-            <Circle cx={WHEEL_CENTER} cy={WHEEL_CENTER} r={32} fill={colors.backgroundDeep} stroke={colors.gold} strokeWidth={4} />
-            <SvgText x={WHEEL_CENTER} y={WHEEL_CENTER + 8} fill={colors.gold} fontSize={22} fontFamily={fonts.bold} textAnchor="middle">
+            <Circle cx={wheelCenter} cy={wheelCenter} r={32} fill={colors.backgroundDeep} stroke={colors.gold} strokeWidth={4} />
+            <SvgText x={wheelCenter} y={wheelCenter + 8} fill={colors.gold} fontSize={22} fontFamily={fonts.bold} textAnchor="middle">
               W
             </SvgText>
           </Svg>
@@ -270,9 +270,6 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   wheel: {
-    width: WHEEL_SIZE,
-    height: WHEEL_SIZE,
-    borderRadius: WHEEL_SIZE / 2,
     borderWidth: 4,
     borderColor: colors.gold,
     overflow: 'hidden',
@@ -290,6 +287,7 @@ const styles = StyleSheet.create({
   segmentBtn: {
     flexBasis: '30%',
     flexGrow: 1,
+    minWidth: 0,
     paddingHorizontal: 8,
     paddingVertical: 10,
     borderRadius: 12,

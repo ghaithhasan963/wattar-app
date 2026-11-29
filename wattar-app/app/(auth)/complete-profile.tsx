@@ -132,7 +132,7 @@ export default function CompleteProfileScreen() {
           <View style={styles.privacyNote}>
             <LockKeyhole size={16} color={colors.gold} />
             <Text style={styles.privacyText}>
-              نتحقق من بلوغ 18 عامًا على الخادم ولا نحتفظ بتاريخ ميلادك. هذا ليس توثيق هوية؛ لن نطلب رفع صورة هويتك هنا.
+              يُستخدم تاريخ ميلادك للتحقق من العمر دون مشاركته مع الآخرين.
             </Text>
           </View>
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LockKeyhole, ShieldAlert } from 'lucide-react-native';
@@ -100,11 +100,11 @@ export default function RecoverPasswordScreen() {
   if (gate === 'checking') {
     return (
       <Screen style={styles.screen}>
-        <View style={styles.center}>
+        <ScrollView contentContainerStyle={[styles.center, styles.centerScroll]} keyboardShouldPersistTaps="handled">
           <Card padded style={styles.card}>
             <AppText variant="body" color={colors.textSecondary} align="center">{gateMessage}</AppText>
           </Card>
-        </View>
+        </ScrollView>
       </Screen>
     );
   }
@@ -112,7 +112,7 @@ export default function RecoverPasswordScreen() {
   if (gate === 'blocked') {
     return (
       <Screen style={styles.screen}>
-        <Animated.View style={[styles.center, entranceStyle]}>
+        <Animated.ScrollView contentContainerStyle={[styles.center, styles.centerScroll]} style={entranceStyle} keyboardShouldPersistTaps="handled">
           <Card padded style={styles.card}>
             <View style={[styles.icon, styles.iconDanger]}><ShieldAlert size={24} color={colors.danger} /></View>
             <AppText variant="h2" align="right" style={styles.title}>رابط إعادة التعيين غير صالح</AppText>
@@ -125,14 +125,14 @@ export default function RecoverPasswordScreen() {
               fullWidth
             />
           </Card>
-        </Animated.View>
+        </Animated.ScrollView>
       </Screen>
     );
   }
 
   return (
     <Screen style={styles.screen}>
-      <Animated.View style={[styles.center, entranceStyle]}>
+      <Animated.ScrollView contentContainerStyle={[styles.center, styles.centerScroll]} style={entranceStyle} keyboardShouldPersistTaps="handled">
         <Card padded style={styles.card}>
           <View style={styles.icon}><LockKeyhole size={24} color={colors.primary} /></View>
           <AppText variant="h2" align="right" style={styles.title}>اختيار كلمة مرور جديدة</AppText>
@@ -175,14 +175,15 @@ export default function RecoverPasswordScreen() {
             fullWidth
           />
         </Card>
-      </Animated.View>
+      </Animated.ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', paddingHorizontal: space.lg },
+  center: { justifyContent: 'center', paddingHorizontal: space.lg, paddingBottom: space.xxl },
+  centerScroll: { flexGrow: 1 },
   card: { gap: 0 },
   icon: {
     width: 52,

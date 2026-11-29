@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Image, RefreshControl, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowDownToLine, ArrowRightLeft, ArrowUpFromLine, Coins, Gem, History, Info, ShieldCheck, Users } from 'lucide-react-native';
 import { supabase, callFunction, uploadPrivateMedia } from '@/lib/supabase';
@@ -199,9 +199,8 @@ export default function WalletScreen() {
 
   const eligibilityHint = useMemo(() => {
     if (!walletOptions) return '';
-    if (isHost) return 'أنت مضيفة موثقة — يمكنك سحب Diamond كدولار أو تحويله إلى Coin.';
-    if (isAgent) return 'أنت وكيل معتمد — يمكنك سحب Diamond كدولار أو تحويله إلى Coin.';
-    return 'المستخدم العادي يحوّل Diamond إلى Coin للاستخدام داخل التطبيق. السحب النقدي متاح للمضيفات الموثقات والوكلاء فقط.';
+    if (isHost || isAgent) return 'يمكنك تحويل Diamond إلى Coin أو سحبه حسب الخيارات المتاحة لحسابك.';
+    return 'يمكن تحويل Diamond إلى Coin للاستخدام داخل التطبيق.';
   }, [isAgent, isHost, walletOptions]);
 
   const handleRefresh = () => {
@@ -211,6 +210,11 @@ export default function WalletScreen() {
   return (
     <Screen style={styles.screen}>
       <Animated.View style={[styles.container, entranceStyle]}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollContent}
+        >
         <SectionHeader
           title="المحفظة"
           caption="أرصدة واضحة، عمولات ظاهرة، وتحويلات سلسة"
@@ -240,7 +244,7 @@ export default function WalletScreen() {
               </View>
               <AppText variant="h2" align="center">المحفظة غير متاحة حاليًا</AppText>
               <AppText variant="body" color={colors.textSecondary} align="center" style={styles.gateText}>
-                يجب أن يكون الحساب نشطًا ومؤكد العمر لاستخدام المحفظة.
+                المحفظة غير متاحة لهذا الحساب حاليًا.
               </AppText>
             </View>
           </Card>
@@ -373,21 +377,10 @@ export default function WalletScreen() {
 
             <Reveal index={4}>
               <Card padded style={styles.noticeCard}>
-                <AppText variant="h2" color={colors.gold}>عملتان، لكل واحدة استخدام واضح</AppText>
-                <View style={styles.noticeList}>
-                  <View style={styles.noticeItem}>
-                    <View style={styles.noticeBullet} />
-                    <AppText variant="body">
-                      <AppText variant="bodyStrong" color={colors.gold}>Coin</AppText> يُشترى بالدولار ويُستخدم داخل Wattar فقط، ولا يُسحب نقدًا.
-                    </AppText>
-                  </View>
-                  <View style={styles.noticeItem}>
-                    <View style={styles.noticeBullet} />
-                    <AppText variant="body">
-                      <AppText variant="bodyStrong" color={colors.teal}>Diamond</AppText> يأتي من أرباح الهدايا ويمكن تحويله إلى Coin، أو سحبه كدولار للمضيفات الموثقات والوكلاء.
-                    </AppText>
-                  </View>
-                </View>
+                <AppText variant="h2" color={colors.gold}>رصيدك داخل Wattar</AppText>
+                <AppText variant="body" style={styles.noticeCopy}>
+                  Coin للاستخدام داخل التطبيق. Diamond قابل للتحويل إلى Coin، مع خيارات السحب المتاحة لحسابك.
+                </AppText>
               </Card>
             </Reveal>
 
@@ -397,7 +390,7 @@ export default function WalletScreen() {
                   <EmptyState
                     icon={<Coins size={24} color={colors.gold} />}
                     title="لا توجد وسائل شحن حالياً"
-                    caption="لم تفعّل الإدارة وسائل شحن حاليًا. راجع لاحقاً."
+                    caption="ستظهر وسائل الشحن هنا عند تفعيلها."
                   />
                 </Card>
               </Reveal>
@@ -470,6 +463,7 @@ export default function WalletScreen() {
             </Reveal>
           </>
         )}
+        </ScrollView>
       </Animated.View>
 
       {access ? (
@@ -1193,7 +1187,8 @@ function WithdrawalSheet({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  container: { flex: 1, paddingHorizontal: space.lg, paddingBottom: space.xxl },
+  container: { flex: 1 },
+  scrollContent: { paddingHorizontal: space.lg, paddingBottom: space.xxl },
   errorCard: { marginTop: space.md, marginBottom: space.md },
   errorContent: { alignItems: 'center', gap: space.md },
   retryButton: { marginTop: space.xs },
@@ -1223,20 +1218,20 @@ const styles = StyleSheet.create({
     padding: space.xl,
     gap: space.md,
   },
-  balanceItem: { flex: 1, minWidth: 120, alignItems: 'center', gap: space.xs },
+  balanceItem: { flex: 1, flexBasis: '46%', minWidth: 0, alignItems: 'center', gap: space.xs },
   balanceIcon: {
     width: 52,
     height: 52,
     borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: colors.glassStrong,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: space.xs,
   },
-  balanceDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.18)', marginHorizontal: space.md },
+  balanceDivider: { width: 1, backgroundColor: colors.glassEdge },
   balanceHint: { marginTop: 2 },
   quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg },
-  quickAction: { flexGrow: 1, flexBasis: 160, alignItems: 'center', paddingVertical: space.lg, paddingHorizontal: space.md },
+  quickAction: { flexGrow: 1, flexBasis: '48%', minWidth: 0, alignItems: 'center', paddingVertical: space.lg, paddingHorizontal: space.md },
   quickContent: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   quickIconGold: {
     width: 44,
@@ -1288,6 +1283,7 @@ const styles = StyleSheet.create({
   conversionArrow: { opacity: 0.6 },
   conversionButton: { marginTop: space.md },
   noticeCard: { marginBottom: space.lg },
+  noticeCopy: { marginTop: space.sm, lineHeight: 22 },
   noticeList: { gap: space.md, marginTop: space.md },
   noticeItem: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   noticeBullet: {

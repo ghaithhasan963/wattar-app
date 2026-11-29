@@ -35,14 +35,14 @@ export function requiresPriceConfirmation(quote: MessageQuote | null | undefined
 
 /** سطر تحت اسم الطرف الآخر في ترويسة المحادثة. */
 export function getConversationSubtitle(quote: MessageQuote | null | undefined): string {
-  return isUnlimitedMessaging(quote) ? 'محادثة مجانية بلا حد' : 'محادثة خاصة';
+  return isUnlimitedMessaging(quote) ? 'محادثة مفتوحة' : 'محادثة خاصة';
 }
 
 /** شريط التسعير فوق مربع الكتابة. */
 export function getPricingNotice(quote: MessageQuote): string {
-  if (isUnlimitedMessaging(quote)) return 'الرسائل مجانية';
+  if (isUnlimitedMessaging(quote)) return 'محادثة مفتوحة';
   if (quote.free_remaining !== null && quote.free_remaining > 0) {
-    return `متبقي ${quote.free_remaining} من الرسائل المجانية في هذه المحادثة`;
+    return `متبقي ${quote.free_remaining} رسالة في هذه المحادثة`;
   }
   const price = quote.price_coin.toLocaleString();
   const commission = quote.recipient_is_host

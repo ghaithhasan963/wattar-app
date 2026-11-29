@@ -165,7 +165,7 @@ export default function ProtectionScreen() {
                 أدوات الحماية المدفوعة
               </AppText>
               <AppText variant="caption" color={colors.textSecondary} align="center" style={styles.heroCopy}>
-                مانع الطرد ومانع الحظر — دائم أو اشتراك أو باقة، تُشترى بكوين من محفظتك فقط. تمنع إدارة الغرفة (المالك والمشرفون) فقط؛ لا تنفع ضد قرار الإدارة والمخالفات الجسيمة.
+                مانع الطرد ومانع الحظر — دائم أو اشتراك أو باقة. تحمي مقعدك من إجراءات الغرفة.
               </AppText>
             </Card>
           </Reveal>
@@ -294,7 +294,7 @@ export default function ProtectionScreen() {
 
           <Reveal index={8}>
             <AppText variant="micro" color={colors.textSecondary} align="center" style={styles.disclaimer}>
-              الحمايات تُشترى حصراً بكوين من محفظتك ولا تتضمن أي دفع حقيقي عبر متجر التطبيقات. قرار الإدارة والمخالفات الجسيمة يتجاوز كل الحمايات.
+              تُطبَّق قواعد المجتمع على جميع الحسابات.
             </AppText>
           </Reveal>
         </ScrollView>

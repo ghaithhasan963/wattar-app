@@ -152,7 +152,7 @@ export default function DiceGame() {
       <StatusBar style="light" />
       <GameHeader
         title={game?.display_name ?? 'نرد'}
-        subtitle={game?.description ?? 'توقع أن تكون النتيجة أعلى أو أدنى من حدّك. المضاعف يُحسب على الخادم من RTP.'}
+        subtitle={game?.description ?? 'توقع أعلى أو أدنى من حدّك، ثم شاهد النتيجة.'}
         balance={profile?.balance_gold ?? 0}
       />
 

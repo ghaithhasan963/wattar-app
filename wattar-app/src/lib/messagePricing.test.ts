@@ -38,22 +38,22 @@ describe('من يستحق الرسائل المجانية بلا حد', () => {
   it('الصديق المقبول مجاني بلا حد', () => {
     const quote = { ...strangerPaid, is_friend: true };
     expect(isUnlimitedMessaging(quote)).toBe(true);
-    expect(getPricingNotice(quote)).toBe('الرسائل مجانية');
-    expect(getConversationSubtitle(quote)).toBe('محادثة مجانية بلا حد');
+    expect(getPricingNotice(quote)).toBe('محادثة مفتوحة');
+    expect(getConversationSubtitle(quote)).toBe('محادثة مفتوحة');
     expect(requiresPriceConfirmation(quote)).toBe(false);
   });
 
   it('المتابع المتبادل مجاني بلا حد حتى لو ما في صداقة', () => {
     const quote = { ...strangerPaid, is_friend: false, is_mutual_follow: true };
     expect(isUnlimitedMessaging(quote)).toBe(true);
-    expect(getPricingNotice(quote)).toBe('الرسائل مجانية');
-    expect(getConversationSubtitle(quote)).toBe('محادثة مجانية بلا حد');
+    expect(getPricingNotice(quote)).toBe('محادثة مفتوحة');
+    expect(getConversationSubtitle(quote)).toBe('محادثة مفتوحة');
   });
 
   it('المضيف المُرسِل مجاني بلا حد', () => {
     const quote = { ...strangerPaid, sender_is_host: true };
     expect(isUnlimitedMessaging(quote)).toBe(true);
-    expect(getPricingNotice(quote)).toBe('الرسائل مجانية');
+    expect(getPricingNotice(quote)).toBe('محادثة مفتوحة');
   });
 
   it('كون الطرف الآخر مضيفاً لا يجعل رسائلي مجانية', () => {
@@ -76,7 +76,7 @@ describe('من يستحق الرسائل المجانية بلا حد', () => {
 
 describe('شريط التسعير', () => {
   it('يعرض العداد المتبقي للغريب', () => {
-    expect(getPricingNotice(strangerFree)).toBe('متبقي 5 من الرسائل المجانية في هذه المحادثة');
+    expect(getPricingNotice(strangerFree)).toBe('متبقي 5 رسالة في هذه المحادثة');
   });
 
   it('يعرض السعر بعد استنفاد المجاني', () => {

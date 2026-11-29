@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, KeyRound } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
@@ -66,6 +66,11 @@ export default function PasswordScreen() {
   return (
     <Screen style={styles.screen}>
       <Animated.View style={[styles.container, entranceStyle]}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         <View style={styles.header}>
           <Button
             label="رجوع"
@@ -135,6 +140,7 @@ export default function PasswordScreen() {
             />
           </Card>
         </Reveal>
+        </ScrollView>
       </Animated.View>
     </Screen>
   );
@@ -142,7 +148,8 @@ export default function PasswordScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  container: { flex: 1, paddingHorizontal: space.lg },
+  container: { flex: 1 },
+  scrollContent: { paddingHorizontal: space.lg, paddingBottom: space.xxl },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.lg },
   title: { flex: 1, textAlign: 'center' },
   card: { gap: 0 },

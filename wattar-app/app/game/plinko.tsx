@@ -185,7 +185,7 @@ export default function PlinkoGame() {
       <StatusBar style="light" />
       <GameHeader
         title={game?.display_name ?? 'بلانغو'}
-        subtitle={game?.description ?? 'اختر مستوى المخاطرة وأسقط الكرة. الخانة تُختار على الخادم بتوزيع ثنائي معلن.'}
+        subtitle={game?.description ?? 'اختر مستوى المخاطرة وأسقط الكرة.'}
         balance={profile?.balance_gold ?? 0}
       />
 
@@ -285,7 +285,7 @@ export default function PlinkoGame() {
           ))}
         </View>
         <Text style={styles.riskHint}>
-          RTP المعلن {formatPercent(game?.declared_rtp ?? 0)} — {slotCount} خانة بتوزيع ثنائي دقيق.
+          RTP المعلن {formatPercent(game?.declared_rtp ?? 0)} — {slotCount} خانة.
         </Text>
 
         <GameBetControl

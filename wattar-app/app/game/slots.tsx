@@ -12,6 +12,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Zap } from 'lucide-react-native';
@@ -39,7 +40,6 @@ interface SlotsResponse {
   winning_paylines: Array<{ line: number; symbol: string; count: number; multiplier: number; kind: string }>;
 }
 
-const CELL = 64;
 const GAP = 6;
 const COLS = 4;
 const ROWS = 4;
@@ -53,6 +53,10 @@ const DEFAULT_GRID = [
 
 export default function SlotsGame() {
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const cell = Math.min(64, Math.max(48, Math.floor((windowWidth - 82) / COLS)));
+  const cellStyle = { width: cell, height: cell };
+  const viewportStyle = { width: cell, height: (cell + GAP) * ROWS - GAP };
   const { profile, loadProfile } = useAuthStore();
   const reduceMotion = usePreferencesStore((s) => s.reduceMotion);
   const { find } = usePublicGames();
@@ -195,13 +199,13 @@ export default function SlotsGame() {
             {Array.from({ length: COLS }).map((_, colIdx) => {
               const strip = strips[colIdx];
               const anim = reelAnim[colIdx];
-              const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [-(STRIP_LEN - ROWS) * (CELL + GAP), 0] });
+              const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [-(STRIP_LEN - ROWS) * (cell + GAP), 0] });
               return (
-                <View key={colIdx} style={styles.colViewport}>
+                <View key={colIdx} style={[styles.colViewport, viewportStyle]}>
                   {strip ? (
                     <Animated.View style={{ transform: [{ translateY }] }}>
                       {strip.map((sym, i) => (
-                        <View key={`${colIdx}-${i}`} style={styles.cell}><Text style={styles.symbol}>{sym}</Text></View>
+                        <View key={`${colIdx}-${i}`} style={[styles.cell, cellStyle]}><Text style={[styles.symbol, { fontSize: Math.round(cell * 0.47) }]}>{sym}</Text></View>
                       ))}
                     </Animated.View>
                   ) : (
@@ -209,8 +213,8 @@ export default function SlotsGame() {
                       {grid[colIdx].map((sym, rowIdx) => {
                         const hit = winningCells.has(`${colIdx}:${rowIdx}`);
                         return (
-                          <View key={`${colIdx}-${rowIdx}`} style={[styles.cell, hit && styles.cellWin]}>
-                            <Text style={styles.symbol}>{sym}</Text>
+                          <View key={`${colIdx}-${rowIdx}`} style={[styles.cell, cellStyle, hit && styles.cellWin]}>
+                            <Text style={[styles.symbol, { fontSize: Math.round(cell * 0.47) }]}>{sym}</Text>
                           </View>
                         );
                       })}
@@ -260,7 +264,7 @@ export default function SlotsGame() {
         {config.bonusBuy.enabled && (
           <View style={styles.bonusInfo}>
             <Text style={styles.bonusInfoTitle}>شراء البونص</Text>
-            <Text style={styles.meta}>التكلفة {config.bonusBuy.costMultiplier}× الرهان الأساسي. RTP البونص محسوب على الخادم ولا يسبب خسارة للمنصة.</Text>
+            <Text style={styles.meta}>التكلفة {config.bonusBuy.costMultiplier}× الرهان الأساسي. الاحتمالات والجوائز ظاهرة قبل الشراء.</Text>
           </View>
         )}
       </View>
@@ -289,8 +293,8 @@ const styles = StyleSheet.create({
   toggleDotOn: { alignSelf: 'flex-start' },
   gridFrame: { alignItems: 'center', paddingVertical: space.sm },
   grid: { flexDirection: 'row-reverse', gap: GAP, padding: space.sm, backgroundColor: colors.background, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong },
-  colViewport: { width: CELL, height: (CELL + GAP) * ROWS - GAP, overflow: 'hidden' },
-  cell: { width: CELL, height: CELL, marginBottom: GAP, borderRadius: radius.md, backgroundColor: colors.surfaceElevated, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
+  colViewport: { overflow: 'hidden' },
+  cell: { marginBottom: GAP, borderRadius: radius.md, backgroundColor: colors.surfaceElevated, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
   cellWin: { borderColor: colors.gold, backgroundColor: colors.goldSoft, shadowColor: colors.goldGlow, shadowOpacity: 0.8, shadowRadius: 8, elevation: 4 },
   symbol: { fontSize: 30 },
   spinButton: { backgroundColor: colors.primary, borderRadius: radius.md, minHeight: 52, alignItems: 'center', justifyContent: 'center' },

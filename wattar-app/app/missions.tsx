@@ -125,9 +125,9 @@ export default function MissionsScreen() {
           <Reveal index={0}>
             <Card padded style={styles.hero}>
               <View style={styles.heroIcon}><Target size={24} color={colors.gold} /></View>
-              <AppText variant="h2" align="right">تقدّم والعب مجانًا</AppText>
+              <AppText variant="h2" align="right">أهداف ومكافآت</AppText>
               <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.heroCopy}>
-                أكمل أهدافًا مجتمعية واستلم Coin وXP. كل مهمة تعطي حتى 100 Coin مجانًا، والـCoin عملة اللعب والهدايا داخل التطبيق.
+                أكمل المهام واستلم Coin وXP. المكافآت ظاهرة مع كل مهمة.
               </AppText>
             </Card>
           </Reveal>

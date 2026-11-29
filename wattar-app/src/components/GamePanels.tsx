@@ -47,7 +47,7 @@ export function GameOddsCard({ game }: { game: PublicGame | null }) {
           <Text style={styles.promoText}>
             {game.promo.label ?? 'عرض ترويجي'} · ×{game.promo.multiplier}
           </Text>
-          <Text style={styles.promoHint}>مكافأة معلنة إضافية، لا تغيّر الاحتمالات الأساسية.</Text>
+          <Text style={styles.promoHint}>مكافأة إضافية لهذه الفترة.</Text>
         </View>
       ) : null}
 
@@ -55,7 +55,7 @@ export function GameOddsCard({ game }: { game: PublicGame | null }) {
 
       {game.rules ? <Text style={styles.rules}>{game.rules}</Text> : null}
       <Text style={styles.note}>
-        النتيجة تُحسب على الخادم فقط، وكل جولة مسجّلة بشكل مستقل.
+        كل جولة موثّقة في سجل حسابك.
       </Text>
     </View>
   );
@@ -121,17 +121,15 @@ function OddsBody({ gameType, odds }: { gameType: GameType; odds: Record<string,
   if (gameType === 'dice') {
     return (
       <View style={styles.rows}>
-        <Text style={styles.rowHint}>
-          المضاعف = (1 ÷ احتمال الفوز) × RTP. النتيجة رقمية من 1 إلى 100.
-        </Text>
-        <Text style={styles.rowHint}>احتمال الفوز يظهر مباشرة قبل كل جولة.</Text>
+        <Text style={styles.rowHint}>النتيجة رقمية من 1 إلى 100.</Text>
+        <Text style={styles.rowHint}>احتمال الفوز يظهر قبل كل جولة.</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.rows}>
-      <Text style={styles.rowHint}>P(تجاوز x) = RTP ÷ x — كلما ارتفع هدف السحب قلّ احتمال الوصول.</Text>
+      <Text style={styles.rowHint}>كلما ارتفع هدف السحب قلّ احتمال الوصول.</Text>
     </View>
   );
 }

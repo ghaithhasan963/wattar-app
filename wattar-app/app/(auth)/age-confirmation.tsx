@@ -50,7 +50,7 @@ export default function AgeConfirmationScreen() {
         <View style={styles.icon}><ShieldCheck size={30} color={colors.primary} /></View>
         <Text style={styles.title}>تأكيد العمر</Text>
         <Text style={styles.description}>
-          يتطلب استخدام Wattar أن يكون عمرك 18 عامًا أو أكثر. نتحقق من تاريخ الميلاد على الخادم ولا نحتفظ به؛ هذا ليس توثيقًا للهوية.
+          يتطلب استخدام Wattar أن يكون عمرك 18 عامًا أو أكثر. يُستخدم تاريخ الميلاد للتحقق دون مشاركته مع الآخرين.
         </Text>
 
         <Text style={styles.dateLabel}>تاريخ الميلاد</Text>

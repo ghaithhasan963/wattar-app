@@ -247,7 +247,7 @@ export default function AviatorGame() {
             ))}
           </View>
           <Text style={styles.targetHint}>
-            RTP المعلن {formatPercent(rtp)} — تُحدد نقطة الانهيار على الخادم قبل عرض المسار.
+            RTP المعلن {formatPercent(rtp)}
           </Text>
         </View>
 

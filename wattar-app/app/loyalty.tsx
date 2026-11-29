@@ -136,7 +136,7 @@ export default function LoyaltyScreen() {
                 <View style={styles.heroIcon}><Flame size={26} color={colors.gold} /></View>
                 <AppText variant="h2" color={colors.text} style={styles.heroTitle}>حضور يومي، نقاط وشارات</AppText>
                 <AppText variant="caption" color={colors.textSecondary} style={styles.heroCopy}>
-                  سجّل حضورك كل يوم لتزيد سلسلتك. النقاط تُحسب على الخادم حسب توقيت الإدارة، وهي للعرض والشارات فقط — لا تُحوَّل إلى رصيد أو Coin.
+                  سجّل حضورك كل يوم لتزيد سلسلتك وتجمع الشارات.
                 </AppText>
               </View>
             </Card>

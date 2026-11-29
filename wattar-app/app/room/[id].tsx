@@ -314,7 +314,7 @@ export default function RoomScreen() {
         }
         if (!configured || !lkRoom) {
           await leaveVoice(lkRoom);
-          setVoiceError('خدمة الصوت الحي غير مهيأة على الخادم.');
+          setVoiceError('الصوت غير متاح حالياً.');
           setVoiceState(VOICE_UNAVAILABLE);
           return;
         }
@@ -941,7 +941,7 @@ export default function RoomScreen() {
 
     const newMute = !isMuted;
     if (!newMute && (!lkRoomRef.current || voiceState !== VOICE_ON)) {
-      Alert.alert('الصوت غير متاح', 'يجب تفعيل خدمة الصوت الحي على الخادم قبل استخدام الميكروفون.');
+      Alert.alert('الصوت غير متاح', 'الميكروفون غير متاح حالياً.');
       return;
     }
 
@@ -1006,7 +1006,7 @@ export default function RoomScreen() {
         setPasswordInput('');
         Alert.alert(
           'تم التحقق من كلمة المرور',
-          'كلمة المرور صحيحة. خدمة الصوت الحي غير مضبوطة على الخادم، تعمل الغرفة بدون صوت.',
+          'كلمة المرور صحيحة. الصوت غير متاح حالياً.',
         );
         return;
       }
@@ -2501,7 +2501,7 @@ function GiftsModal({
                 </Text>
               </View>
             )}
-            <Text style={styles.balanceText}>الهدايا تُدفع بعملة Coin فقط، وCoin تُشحن بالدولار (1$ = 3000 Coin).</Text>
+            <Text style={styles.balanceText}>اختر هدية لإرسالها لصاحب المقعد.</Text>
           </>
         ) : (
           <>

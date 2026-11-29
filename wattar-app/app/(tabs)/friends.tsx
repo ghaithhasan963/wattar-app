@@ -324,7 +324,7 @@ export default function FriendsScreen() {
       if (error) throw error;
       if (typeof data !== 'string') throw new Error('لم يتم إنشاء التحدي');
       setSelectedOpponents([]);
-      Alert.alert('تم إرسال التحدي', 'التحدي مجاني ولا يستخدم رصيد الذهب.');
+      Alert.alert('تم إرسال التحدي', 'سيظهر التحدي للأصدقاء.');
       await loadSocialData();
     } catch (error: unknown) {
       Alert.alert('تعذر إنشاء التحدي', error instanceof Error ? error.message : 'حاول مرة أخرى.');
@@ -439,7 +439,7 @@ export default function FriendsScreen() {
     ? 'اكتشف أصدقاءك وتابع الحسابات التي تهمك.'
     : activeSection === 'inbox'
       ? 'رسائلك وطلبات التواصل ودعوات الغرف في مكان واحد.'
-      : 'تحديات مجانية مع أصدقائك، بعيدًا عن أرصدة المحفظة.';
+      : 'تحديات نرد مع أصدقائك.';
 
   const renderUser = (person: PublicUser, action: 'add' | 'message' | 'follow') => {
     const isFollowing = following.some((item) => item.user_id === person.user_id);
@@ -516,9 +516,9 @@ export default function FriendsScreen() {
             <View style={styles.challengeCreateCard}>
               <View style={styles.challengeHeading}>
                 <Dices size={19} color={socialPalette.gold} />
-                <Text style={styles.challengeTitle}>تحدٍ اجتماعي مجاني</Text>
+                <Text style={styles.challengeTitle}>تحدي النرد</Text>
               </View>
-              <Text style={styles.challengeDescription}>النرد يدار على الخادم؛ لا يستخدم الذهب أو أي رصيد مالي.</Text>
+              <Text style={styles.challengeDescription}>نرد اجتماعي مع أصدقائك، دون رهان.</Text>
               <View style={styles.playerCountRow}>
                 {([2, 4] as const).map((count) => (
                   <TouchableOpacity
@@ -601,7 +601,7 @@ export default function FriendsScreen() {
                 ) : null}
               </View>
             ))}
-            {!challenges.length && <EmptyState text="أرسل تحديًا مجانيًا للأصدقاء. التحديات لا تستخدم الذهب." />}
+            {!challenges.length && <EmptyState text="أرسل تحدي نرد إلى أصدقائك." />}
           </View>
       );
     }

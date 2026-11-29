@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ActivityIndicator, Image, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, ActivityIndicator, Image, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Coins, Gift, Sparkles } from 'lucide-react-native';
 import { callFunction, supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { colors, fonts, radius, space, motion, gradients } from '@/lib/theme';
+import { useGridColumns } from '@/lib/useGridColumns';
 import { CurrencyIcon } from '@/components/CurrencyIcon';
 import { GiftEffectOverlay, GiftEffectPayload } from '@/components/GiftEffectOverlay';
 import { Screen } from '@/components/ui/Screen';
@@ -84,6 +85,7 @@ const rarityColors: Record<string, string> = {
 export default function StoreScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const { profile, loadProfile } = useAuthStore();
   const [gifts, setGifts] = useState<GiftItem[]>([]);
   const [following, setFollowing] = useState<FollowedUser[]>([]);
@@ -137,6 +139,10 @@ export default function StoreScreen() {
   }, [loadStore]);
 
   const balance = profile?.balance_gold ?? 0;
+
+  const gap = space.md;
+  const columns = useGridColumns({ minColumnWidth: 140, gap, maxColumns: 2 });
+  const cardWidth = (width - space.lg * 2 - gap * (columns - 1)) / columns;
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(gifts.map((gift) => gift.category).filter((value): value is string => !!value)));
@@ -208,6 +214,11 @@ export default function StoreScreen() {
   return (
     <Screen style={styles.screen}>
       <Animated.View style={[styles.container, entranceStyle]}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollContent}
+        >
         <View style={styles.header}>
           <Button
             label="رجوع"
@@ -227,7 +238,7 @@ export default function StoreScreen() {
               <View style={styles.heroIcon}><Gift size={26} color={colors.gold} /></View>
               <AppText variant="h2" color={colors.text} style={styles.heroTitle}>اختَر هدية وشاركها</AppText>
               <AppText variant="caption" color={colors.textSecondary} style={styles.heroCopy}>
-                ادفع Coins عند الإرسال فقط. الهدايا تُسوّى بأمان، ولا يوجد تحويل بين عملة اللعب ورصيد Coin.
+                اختر هديتك وأرسلها لمن تتابعه.
               </AppText>
             </View>
           </Card>
@@ -243,7 +254,7 @@ export default function StoreScreen() {
               <CurrencyIcon currency="coin" size={44} />
             </View>
             <AppText variant="caption" color={colors.inkGold} style={styles.walletNote}>
-              Coin للشحن والهدايا والألعاب داخل Wattar، ولا تُسحب نقدًا.
+              Coin للاستخدام داخل Wattar.
             </AppText>
           </Card>
         </Reveal>
@@ -273,7 +284,7 @@ export default function StoreScreen() {
         <Reveal index={4}>
           <SectionHeader
             title="الهدايا المتاحة"
-            caption="الأسعار بوحدة Coins لكل هدية — تُخصم عند الإرسال"
+            caption="السعر يظهر لكل هدية ويُخصم عند الإرسال"
             accentColor={colors.gold}
           />
         </Reveal>
@@ -291,9 +302,9 @@ export default function StoreScreen() {
 
         {loading ? (
           <Reveal index={6}>
-            <View style={styles.skeletonGrid}>
+            <View style={styles.grid}>
               {[...Array(6)].map((_, i) => (
-                <Card key={i} padded style={styles.giftCardSkeleton}>
+                <Card key={i} padded style={[styles.giftCardSkeleton, { width: cardWidth }]}>
                   <Skeleton width={66} height={66} borderRadius={radius.lg} style={styles.skeletonArt} />
                   <Skeleton width="80%" height={12} borderRadius={radius.xs} style={styles.skeletonLine} />
                   <Skeleton width="60%" height={10} borderRadius={radius.xs} style={styles.skeletonLine} />
@@ -314,11 +325,12 @@ export default function StoreScreen() {
           </Reveal>
         ) : (
           <Reveal index={6}>
-            <View style={styles.giftGrid}>
+            <View style={styles.grid}>
               {visibleGifts.map((gift, index) => (
-                <Reveal key={gift.id} index={index % 6}>
+                <Reveal key={gift.id} index={index % 6} style={{ width: cardWidth }}>
                   <GiftCard
                     gift={gift}
+                    width={cardWidth}
                     balance={balance}
                     onPress={() => setSelectedGift(gift)}
                     disabled={!gift.available || balance < gift.price}
@@ -328,6 +340,7 @@ export default function StoreScreen() {
             </View>
           </Reveal>
         )}
+        </ScrollView>
       </Animated.View>
 
       {selectedGift ? (
@@ -350,11 +363,13 @@ export default function StoreScreen() {
 // ============================================================
 function GiftCard({
   gift,
+  width,
   balance,
   onPress,
   disabled,
 }: {
   gift: GiftItem;
+  width: number;
   balance: number;
   onPress: () => void;
   disabled: boolean;
@@ -368,7 +383,7 @@ function GiftCard({
     <Card
       padded
       onPress={sendable ? onPress : undefined}
-      style={[styles.giftCard, !gift.available && styles.giftCardDisabled]}
+      style={[styles.giftCard, { width }, !gift.available && styles.giftCardDisabled]}
     >
       <View style={styles.giftArt}>
         {remoteIcon ? (
@@ -493,7 +508,7 @@ function GiftRecipientModal({
             />
           </View>
         ) : (
-          <View style={styles.recipientList}>
+          <ScrollView style={styles.recipientList} nestedScrollEnabled showsVerticalScrollIndicator={false}>
             {following.map((item) => (
               <TouchableOpacity
                 key={item.user_id}
@@ -513,7 +528,7 @@ function GiftRecipientModal({
                 )}
               </TouchableOpacity>
             ))}
-          </View>
+          </ScrollView>
         )}
       </Animated.View>
     </Animated.View>
@@ -522,7 +537,8 @@ function GiftRecipientModal({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  container: { flex: 1, paddingHorizontal: space.lg, paddingBottom: space.xxl },
+  container: { flex: 1 },
+  scrollContent: { paddingHorizontal: space.lg, paddingBottom: space.xxl },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
   heroCard: { marginBottom: space.md, borderRadius: radius.xl },
   heroContent: { alignItems: 'flex-end', gap: space.sm },
@@ -547,13 +563,12 @@ const styles = StyleSheet.create({
   campaignContent: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   campaignText: { flex: 1, textAlign: 'right', lineHeight: 22 },
   chips: { flexDirection: 'row', gap: space.sm, paddingVertical: space.xs, marginBottom: space.md },
-  skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginBottom: space.lg },
-  giftCardSkeleton: { flexGrow: 1, flexBasis: '46%', maxWidth: '49%', minWidth: 150, minHeight: 200 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginBottom: space.lg },
+  giftCardSkeleton: { minHeight: 200 },
   skeletonArt: { marginBottom: space.md },
   skeletonLine: { marginBottom: space.sm },
   emptyCard: { marginTop: space.md, marginBottom: space.md },
-  giftGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  giftCard: { flexGrow: 1, flexBasis: '46%', maxWidth: '49%', minWidth: 150, minHeight: 220, alignItems: 'center' },
+  giftCard: { minHeight: 220, alignItems: 'center' },
   giftCardDisabled: { opacity: 0.55 },
   giftArt: {
     width: 72,

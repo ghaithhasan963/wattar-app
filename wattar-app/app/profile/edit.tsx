@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, Platform, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { BadgeCheck, Camera, ChevronRight, Save, ShieldCheck, User } from 'lucide-react-native';
@@ -107,22 +107,22 @@ export default function EditProfileScreen() {
   const startGenderVerification = async () => {
     if (!user?.id || !profile) return;
     if (!gender) {
-      Alert.alert('حدد الجنس أولًا', 'اختر جنس حسابك ثم ابدأ توثيق الجنس.');
+      Alert.alert('حدد الجنس أولًا', 'اختر جنس حسابك ثم ابدأ التحقق.');
       return;
     }
     if (profile.gender_verified_at) {
-      Alert.alert('موثّق', 'تم توثيق جنس حسابك بالفعل.');
+      Alert.alert('تم التحقق', 'حسابك موثّق بالفعل.');
       return;
     }
     if (verification.status === 'pending') {
-      Alert.alert('طلب قيد المراجعة', 'لديك طلب توثيق جنس قيد المراجعة حاليًا.');
+      Alert.alert('طلب قيد المراجعة', 'لديك طلب قيد المراجعة حاليًا.');
       return;
     }
 
     const challenge = VERIFICATION_CHALLENGES[Math.floor(Math.random() * VERIFICATION_CHALLENGES.length)];
     Alert.alert(
-      'توثيق الجنس بالكاميرا',
-      `التقط سيلفي مباشر من الكاميرا الآن.\n\nالتحدي المطلوب: ${challenge.prompt}\n\nلا يمكن رفع صورة من الملفات. ستراجع الإدارة الصورة يدويًا.`,
+      'تحقق الحساب بالكاميرا',
+      `التقط سيلفي من الكاميرا الآن.\n\nالمطلوب: ${challenge.prompt}\n\nسيُستخدم السيلفي لإكمال التحقق.`,
       [
         { text: 'إلغاء', style: 'cancel' },
         {
@@ -131,7 +131,7 @@ export default function EditProfileScreen() {
             try {
               const permission = await ImagePicker.requestCameraPermissionsAsync();
               if (permission.status !== 'granted') {
-                Alert.alert('الإذن مطلوب', 'يرجى السماح بالوصول للكاميرا لإكمال توثيق الجنس.');
+                Alert.alert('الإذن مطلوب', 'يرجى السماح بالوصول للكاميرا لإكمال التحقق.');
                 return;
               }
               const result = await ImagePicker.launchCameraAsync({
@@ -158,10 +158,10 @@ export default function EditProfileScreen() {
               });
               if (error) throw error;
               await loadVerification();
-              Alert.alert('تم إرسال الطلب', 'تم إرسال سيلفي توثيق الجنس للمراجعة اليدوية.');
+              Alert.alert('تم إرسال الطلب', 'أُرسل السيلفي بنجاح. سيظهر لك تحديث الحالة هنا.');
             } catch (err) {
-              const msg = err instanceof Error ? err.message : 'تعذر إرسال طلب توثيق الجنس.';
-              Alert.alert('تعذر التوثيق', msg);
+              const msg = err instanceof Error ? err.message : 'تعذر إرسال الطلب.';
+              Alert.alert('تعذر التحقق', msg);
             } finally {
               setVerificationBusy(false);
             }
@@ -245,6 +245,11 @@ export default function EditProfileScreen() {
   return (
     <Screen style={styles.screen}>
       <Animated.View style={[styles.container, containerStyle] as any}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         <SectionHeader
           title="تعديل الملف الشخصي"
           caption="غيّر صورتك واسمك ونبذتك — تُحدّث فوراً."
@@ -379,7 +384,7 @@ export default function EditProfileScreen() {
 
         <Card style={[styles.formCard, containerStyle] as any}>
           <View style={styles.formSection}>
-            <SectionHeader title="توثيق الجنس" caption="مجاني - مراجعة يدوية من الإدارة" />
+            <SectionHeader title="تحقق الحساب" caption="خطوة واحدة لإتمام التحقق" />
             <View style={styles.verificationBox}>
               <View style={styles.verificationStatusRow}>
                 {profile?.gender_verified_at || verification.status === 'approved' ? (
@@ -390,27 +395,27 @@ export default function EditProfileScreen() {
                 <View style={{ flex: 1 }}>
                   <AppText variant="label" color={colors.text}>
                     {profile?.gender_verified_at || verification.status === 'approved'
-                      ? 'تم توثيق جنس حسابك'
+                      ? 'تم التحقق من حسابك'
                       : verification.status === 'pending'
-                        ? 'طلب التوثيق قيد المراجعة'
+                        ? 'التحقق قيد المراجعة'
                         : verification.status === 'rejected'
-                          ? 'تم رفض طلب التوثيق'
-                          : 'الحساب غير موثّق بعد'}
+                          ? 'تعذر إكمال التحقق'
+                          : 'حسابك غير موثّق بعد'}
                   </AppText>
                   <AppText variant="caption" color={colors.textSecondary}>
                     {profile?.gender_verified_at || verification.status === 'approved'
-                      ? 'شكراً لك، تم تأكيد جنس حسابك من قبل الإدارة.'
+                      ? 'اكتمل التحقق بنجاح.'
                       : verification.status === 'pending'
-                        ? 'سنراجع السيلفي الذي التقطته بالكاميرا قريبًا.'
+                        ? 'سيظهر لك تحديث الحالة هنا.'
                         : verification.status === 'rejected'
-                          ? (verification.review_note ? `سبب الرفض: ${verification.review_note}` : 'يمكنك إعادة المحاولة بتحدٍ كاميرا جديد.')
-                          : 'لمنع انتحال الجنس، التقط سيلفي مباشر بالكاميرا مع تحدٍ عشوائي. لا يمكن رفع صور من الملفات.'}
+                          ? 'التقط سيلفي جديدًا للمحاولة مرة أخرى.'
+                          : 'التقط سيلفي من الكاميرا لإتمام التحقق.'}
                   </AppText>
                 </View>
               </View>
               {!profile?.gender_verified_at && verification.status !== 'approved' && verification.status !== 'pending' && (
                 <Button
-                  label={verificationBusy ? 'جارٍ الإرسال...' : 'بدء توثيق الجنس بالكاميرا'}
+                  label={verificationBusy ? 'جارٍ الإرسال...' : 'بدء التحقق بالكاميرا'}
                   onPress={startGenderVerification}
                   disabled={verificationBusy || verificationLoading}
                   loading={verificationBusy}
@@ -435,7 +440,7 @@ export default function EditProfileScreen() {
           icon={<Save size={18} color={colors.text} />}
           style={[styles.saveButton, containerStyle] as any}
         />
-
+        </ScrollView>
       </Animated.View>
     </Screen>
   );
@@ -443,7 +448,8 @@ export default function EditProfileScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  container: { flex: 1, paddingHorizontal: space.lg, paddingBottom: space.xxl },
+  container: { flex: 1 },
+  content: { paddingHorizontal: space.lg, paddingBottom: space.xxl },
   avatarCard: { marginTop: space.md, marginBottom: space.md },
   avatarWrapper: { alignItems: 'center', gap: space.sm },
   avatarButton: { position: 'relative' },
@@ -496,7 +502,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  zodiacChip: { minWidth: 72, paddingHorizontal: space.sm },
+  zodiacChip: { minWidth: 58, paddingHorizontal: space.sm, flexShrink: 1 },
   optionChipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   verificationBox: { gap: space.md },
   verificationStatusRow: { flexDirection: 'row-reverse', alignItems: 'flex-start', gap: space.sm },
