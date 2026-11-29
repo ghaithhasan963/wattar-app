@@ -1219,9 +1219,11 @@ const styles = StyleSheet.create({
   },
   balanceRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     padding: space.xl,
+    gap: space.md,
   },
-  balanceItem: { flex: 1, alignItems: 'center', gap: space.xs },
+  balanceItem: { flex: 1, minWidth: 120, alignItems: 'center', gap: space.xs },
   balanceIcon: {
     width: 52,
     height: 52,
@@ -1233,8 +1235,8 @@ const styles = StyleSheet.create({
   },
   balanceDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.18)', marginHorizontal: space.md },
   balanceHint: { marginTop: 2 },
-  quickActions: { flexDirection: 'row', gap: space.sm, marginBottom: space.lg },
-  quickAction: { flex: 1, alignItems: 'center', paddingVertical: space.lg, paddingHorizontal: space.md },
+  quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg },
+  quickAction: { flexGrow: 1, flexBasis: 160, alignItems: 'center', paddingVertical: space.lg, paddingHorizontal: space.md },
   quickContent: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   quickIconGold: {
     width: 44,
@@ -1365,7 +1367,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   conversionRateCard: { borderRadius: radius.xl, overflow: 'hidden', marginBottom: space.lg },
-  conversionRateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: space.lg },
+  conversionRateRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, padding: space.lg },
   conversionRateSide: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   conversionRateValue: { marginTop: space.xs, textAlign: 'center' },
   maxButton: { minWidth: 70 },
