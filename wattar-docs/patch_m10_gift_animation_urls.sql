@@ -5,7 +5,7 @@
 -- 1) أنتج الأصول حسب wattar-docs/M10_GIFT_3D_ASSET_CONTRACT.md
 -- 2) ارفعها إلى Supabase Storage (bucket عام مثل gifts-3d) أو CDN
 -- 3) استبدل <PUBLIC_URL> بالروابط العامة النهائية
--- 4) راجع الأسماء/المعرّفات لتطابق كتالوج public.gifts الحالي
+-- 4) راجع الأسماء/المعرّفات لتطابق كتالوج public.gifts الحالي (16 هدية حالياً)
 -- 5) طبّق على remoto بعد تأكيد صريح، ثم حدّث MIGRATIONS_REGISTRY.md
 --
 -- ملاحظة: التحديث بالاسم (name) لأن الكتالوج الحالي معرّف بالأسماء الإنجليزية في patch_m10_gift_catalog_expand.sql.
