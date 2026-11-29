@@ -866,7 +866,7 @@ function ConversionSheet({
       visible={visible}
       onClose={onClose}
       title="تحويل Diamond إلى Coin"
-      subtitle="التحويل فوري داخل التطبيق. لا يمكن تحويل Coin إلى Diamond مرة أخرى."
+      subtitle="التحويل فوري داخل التطبيق من Diamond إلى Coin."
       maxHeight="85%"
     >
       <View style={styles.sheetContent}>
@@ -913,7 +913,7 @@ function ConversionSheet({
           </View>
           <View style={styles.mathRow}>
             <AppText variant="label">رسوم التحويل</AppText>
-            <AppText variant="bodyStrong" color={colors.success}>مجانًا</AppText>
+            <AppText variant="bodyStrong" color={colors.success}>بدون رسوم</AppText>
           </View>
           <View style={styles.mathDivider} />
           <View style={styles.mathRowHighlight}>
