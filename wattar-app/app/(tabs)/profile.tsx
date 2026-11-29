@@ -284,6 +284,12 @@ export default function ProfileScreen() {
                   </AppText>
                 </View>
               ) : null}
+              {profile?.gender_verified_at ? (
+                <View style={[styles.chip, styles.chipVerified]}>
+                  <BadgeCheck size={11} color={colors.teal} />
+                  <AppText variant="micro" color={colors.teal}>جنس موثّق</AppText>
+                </View>
+              ) : null}
               {profile?.zodiac_sign ? (
                 <View style={styles.chip}>
                   <Sparkles size={11} color={colors.gold} />
@@ -415,6 +421,7 @@ export default function ProfileScreen() {
           <View style={styles.quickGrid}>
             <QuickAction icon={ImagePlus} label="ملفي والمنشورات" color={colors.primary} onPress={() => profile?.id && router.push(`/user/${profile.id}`)} />
             <QuickAction icon={BadgeCheck} label="توثيق الحساب" color={colors.gold} onPress={() => router.push('/host-application')} />
+            <QuickAction icon={ShieldCheck} label={profile?.gender_verified_at ? 'الجنس موثّق' : 'توثيق الجنس'} color={profile?.gender_verified_at ? colors.teal : colors.gold} onPress={() => router.push('/profile/edit')} />
             <QuickAction icon={LockKeyhole} label={isPrivate ? 'الملف للأصدقاء' : 'الملف عام'} color={colors.teal} onPress={toggleProfileVisibility} />
             <QuickAction icon={Crown} label="عضوية VIP" color={colors.gold} onPress={() => router.push('/membership')} />
             <QuickAction icon={ShieldCheck} label="حمايات الغرف" color={colors.teal} onPress={() => router.push('/protection')} />
@@ -534,6 +541,7 @@ const styles = StyleSheet.create({
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.xs, marginTop: space.md },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: space.sm, paddingVertical: 5, borderRadius: 20, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border },
   chipInteractive: { backgroundColor: colors.goldSoft, borderColor: colors.goldLine },
+  chipVerified: { backgroundColor: colors.tealSoft, borderColor: colors.tealLine },
   statsRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.md, paddingVertical: space.sm, paddingHorizontal: space.xs },
   statCard: { width: '50%', alignItems: 'center', gap: 2, paddingVertical: space.sm },
   statDivider: { width: 1, height: 28, backgroundColor: colors.border },

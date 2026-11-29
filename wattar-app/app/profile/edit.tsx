@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Image, Platform, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { Camera, ChevronRight, Save, User } from 'lucide-react-native';
+import { BadgeCheck, Camera, ChevronRight, Save, ShieldCheck, User } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
-import { uploadImage } from '@/lib/supabase';
+import { supabase, uploadImage, uploadPrivateMedia } from '@/lib/supabase';
 import { colors, fonts, radius, space, motion } from '@/lib/theme';
 import { Screen } from '@/components/ui/Screen';
 import { SectionHeader } from '@/components/ui/Display';
@@ -36,6 +36,22 @@ const ZODIAC_OPTIONS = [
 type Gender = typeof GENDER_OPTIONS[number]['value'];
 type ZodiacSign = typeof ZODIAC_OPTIONS[number]['value'];
 
+const VERIFICATION_CHALLENGES = [
+  { code: 'two_fingers', prompt: 'ارفع إصبعين بيدك اليمنى بجانب وجهك' },
+  { code: 'thumb_up', prompt: 'ارفع إبهامك للأعلى بجانب وجهك' },
+  { code: 'peace', prompt: 'اصنع علامة السلام (✌️) بيدك اليسرى' },
+  { code: 'hand_cheek', prompt: 'ضع يدك اليمنى على خدك' },
+  { code: 'three_fingers', prompt: 'ارفع ثلاث أصابع بيدك اليسرى' },
+  { code: 'ok_sign', prompt: 'اصنع علامة OK بيدك اليمنى بجانب وجهك' },
+] as const;
+
+type VerificationStatus = 'none' | 'pending' | 'approved' | 'rejected';
+interface GenderVerificationState {
+  status: VerificationStatus;
+  review_note?: string | null;
+  created_at?: string | null;
+}
+
 export default function EditProfileScreen() {
   const router = useRouter();
   const { profile, user, updateProfile } = useAuthStore();
@@ -47,6 +63,9 @@ export default function EditProfileScreen() {
   const [gender, setGender] = useState<Gender | null>((profile?.gender as Gender | null) ?? null);
   const [zodiacSign, setZodiacSign] = useState<ZodiacSign | null>((profile?.zodiac_sign as ZodiacSign | null) ?? null);
   const [saving, setSaving] = useState(false);
+  const [verification, setVerification] = useState<GenderVerificationState>({ status: 'none' });
+  const [verificationLoading, setVerificationLoading] = useState(false);
+  const [verificationBusy, setVerificationBusy] = useState(false);
 
   // Entrance animation
   const entrance = useSharedValue(0);
@@ -67,6 +86,90 @@ export default function EditProfileScreen() {
     setGender((profile?.gender as Gender | null) ?? null);
     setZodiacSign((profile?.zodiac_sign as ZodiacSign | null) ?? null);
   }, [profile]);
+
+  const loadVerification = useCallback(async () => {
+    if (!profile?.id) return;
+    setVerificationLoading(true);
+    try {
+      const { data, error } = await supabase.rpc('get_my_gender_verification');
+      if (error) throw error;
+      const row = (data ?? { status: 'none' }) as GenderVerificationState;
+      setVerification({ status: (row.status as VerificationStatus) || 'none', review_note: row.review_note ?? null, created_at: row.created_at ?? null });
+    } catch {
+      // لا نمنع تعديل الملف إذا تعذر تحميل حالة التوثيق
+    } finally {
+      setVerificationLoading(false);
+    }
+  }, [profile?.id]);
+
+  useEffect(() => { void loadVerification(); }, [loadVerification]);
+
+  const startGenderVerification = async () => {
+    if (!user?.id || !profile) return;
+    if (!gender) {
+      Alert.alert('حدد الجنس أولًا', 'اختر جنس حسابك ثم ابدأ توثيق الجنس.');
+      return;
+    }
+    if (profile.gender_verified_at) {
+      Alert.alert('موثّق', 'تم توثيق جنس حسابك بالفعل.');
+      return;
+    }
+    if (verification.status === 'pending') {
+      Alert.alert('طلب قيد المراجعة', 'لديك طلب توثيق جنس قيد المراجعة حاليًا.');
+      return;
+    }
+
+    const challenge = VERIFICATION_CHALLENGES[Math.floor(Math.random() * VERIFICATION_CHALLENGES.length)];
+    Alert.alert(
+      'توثيق الجنس بالكاميرا',
+      `التقط سيلفي مباشر من الكاميرا الآن.\n\nالتحدي المطلوب: ${challenge.prompt}\n\nلا يمكن رفع صورة من الملفات. ستراجع الإدارة الصورة يدويًا.`,
+      [
+        { text: 'إلغاء', style: 'cancel' },
+        {
+          text: 'فتح الكاميرا',
+          onPress: async () => {
+            try {
+              const permission = await ImagePicker.requestCameraPermissionsAsync();
+              if (permission.status !== 'granted') {
+                Alert.alert('الإذن مطلوب', 'يرجى السماح بالوصول للكاميرا لإكمال توثيق الجنس.');
+                return;
+              }
+              const result = await ImagePicker.launchCameraAsync({
+                mediaTypes: ['images'],
+                allowsEditing: false,
+                quality: 0.85,
+                cameraType: ImagePicker.CameraType.front,
+              });
+              if (result.canceled || !result.assets?.[0]?.uri) return;
+
+              setVerificationBusy(true);
+              const asset = result.assets[0];
+              const ext = (asset.uri.split('.').pop() || 'jpg').toLowerCase().replace('jpeg', 'jpg');
+              const safeExt = ['jpg', 'png', 'webp'].includes(ext) ? ext : 'jpg';
+              const mime = safeExt === 'png' ? 'image/png' : safeExt === 'webp' ? 'image/webp' : 'image/jpeg';
+              const path = `${user.id}/${Date.now()}_${challenge.code}.${safeExt}`;
+
+              await uploadPrivateMedia(asset.uri, 'gender-verification', path, mime, 6 * 1024 * 1024);
+              const { error } = await supabase.rpc('submit_gender_verification', {
+                p_claimed_gender: gender,
+                p_challenge_code: challenge.code,
+                p_challenge_prompt_ar: challenge.prompt,
+                p_image_path: path,
+              });
+              if (error) throw error;
+              await loadVerification();
+              Alert.alert('تم إرسال الطلب', 'تم إرسال سيلفي توثيق الجنس للمراجعة اليدوية.');
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : 'تعذر إرسال طلب توثيق الجنس.';
+              Alert.alert('تعذر التوثيق', msg);
+            } finally {
+              setVerificationBusy(false);
+            }
+          },
+        },
+      ],
+    );
+  };
 
   const pickAvatar = async () => {
     try {
@@ -274,6 +377,53 @@ export default function EditProfileScreen() {
           </View>
         </Card>
 
+        <Card style={[styles.formCard, containerStyle] as any}>
+          <View style={styles.formSection}>
+            <SectionHeader title="توثيق الجنس" caption="مجاني - مراجعة يدوية من الإدارة" />
+            <View style={styles.verificationBox}>
+              <View style={styles.verificationStatusRow}>
+                {profile?.gender_verified_at || verification.status === 'approved' ? (
+                  <BadgeCheck size={20} color={colors.teal} />
+                ) : (
+                  <ShieldCheck size={20} color={colors.gold} />
+                )}
+                <View style={{ flex: 1 }}>
+                  <AppText variant="label" color={colors.text}>
+                    {profile?.gender_verified_at || verification.status === 'approved'
+                      ? 'تم توثيق جنس حسابك'
+                      : verification.status === 'pending'
+                        ? 'طلب التوثيق قيد المراجعة'
+                        : verification.status === 'rejected'
+                          ? 'تم رفض طلب التوثيق'
+                          : 'الحساب غير موثّق بعد'}
+                  </AppText>
+                  <AppText variant="caption" color={colors.textSecondary}>
+                    {profile?.gender_verified_at || verification.status === 'approved'
+                      ? 'شكراً لك، تم تأكيد جنس حسابك من قبل الإدارة.'
+                      : verification.status === 'pending'
+                        ? 'سنراجع السيلفي الذي التقطته بالكاميرا قريبًا.'
+                        : verification.status === 'rejected'
+                          ? (verification.review_note ? `سبب الرفض: ${verification.review_note}` : 'يمكنك إعادة المحاولة بتحدٍ كاميرا جديد.')
+                          : 'لمنع انتحال الجنس، التقط سيلفي مباشر بالكاميرا مع تحدٍ عشوائي. لا يمكن رفع صور من الملفات.'}
+                  </AppText>
+                </View>
+              </View>
+              {!profile?.gender_verified_at && verification.status !== 'approved' && verification.status !== 'pending' && (
+                <Button
+                  label={verificationBusy ? 'جارٍ الإرسال...' : 'بدء توثيق الجنس بالكاميرا'}
+                  onPress={startGenderVerification}
+                  disabled={verificationBusy || verificationLoading}
+                  loading={verificationBusy}
+                  variant="teal"
+                  size="md"
+                  fullWidth
+                  icon={<Camera size={16} color={colors.inkTeal} />}
+                />
+              )}
+            </View>
+          </View>
+        </Card>
+
         <Button
           label="حفظ التغييرات"
           onPress={save}
@@ -317,6 +467,7 @@ const styles = StyleSheet.create({
   },
   avatarHint: { fontFamily: fonts.semibold },
   formCard: { marginBottom: space.lg },
+  formSection: { gap: space.md },
   form: { gap: space.md },
   field: { gap: space.xs },
   input: {
@@ -347,5 +498,7 @@ const styles = StyleSheet.create({
   },
   zodiacChip: { minWidth: 72, paddingHorizontal: space.sm },
   optionChipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  verificationBox: { gap: space.md },
+  verificationStatusRow: { flexDirection: 'row-reverse', alignItems: 'flex-start', gap: space.sm },
   saveButton: { marginTop: space.lg },
 });

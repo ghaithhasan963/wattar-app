@@ -36,6 +36,7 @@ interface UserProfile {
   zodiac_sign: 'aries' | 'taurus' | 'gemini' | 'cancer' | 'leo' | 'virgo' | 'libra' | 'scorpio' | 'sagittarius' | 'capricorn' | 'aquarius' | 'pisces' | null;
   profile_visibility: 'public' | 'friends';
   onboarding_completed_at: string | null;
+  gender_verified_at: string | null;
 }
 
 interface AuthState {

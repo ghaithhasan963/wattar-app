@@ -29,8 +29,8 @@ describe('الاحتمالات المعلنة (M9.4)', () => {
     expect(plinkoRtp(12, DEFAULT_PLINKO_TABLE.multipliers)).toBeCloseTo(29.37, 2);
   });
 
-  it('RTP Slots = Σ احتمال × مضاعف = 30%', () => {
-    expect(slotsRtp(DEFAULT_SLOTS_TIERS)).toBeCloseTo(30, 2);
+  it('RTP Slots = Σ احتمال × مضاعف = 29.45%', () => {
+    expect(slotsRtp(DEFAULT_SLOTS_TIERS)).toBeCloseTo(29.45, 2);
   });
 
   it('توزيع بلانغو الثنائي مجموعه 1 وC(12,6)=924', () => {
@@ -88,13 +88,20 @@ describe('تحويل إعدادات الخادم', () => {
     expect(table.rows).toBe(12);
   });
 
-  it('يقرأ جدول Slots ورموز الخسارة', () => {
+  it('يقرأ جدول Slots 4x4 ورموز الخسارة وشراء البونص', () => {
     const config = toSlotsConfig({
-      tiers: [{ symbol: '🍒', multiplier: 3, probability: 0.1 }],
+      tiers: [{ symbol: '🍒', multiplier: 3, probability: 0.1, count: 3, kind: 'line' }],
       loss_symbols: ['🍋', '🍀', '⭐', '🍇'],
+      paylines: [[0,0,0,0],[1,1,1,1]],
+      bonus_buy: { enabled: true, cost_multiplier: 50, tiers: [{ symbol: '💎', multiplier: 20, probability: 0.01, count: 4, kind: 'bonus' }] },
     });
-    expect(config.tiers).toEqual([{ symbol: '🍒', multiplier: 3, probability: 0.1 }]);
+    expect(config.reels).toBe(4);
+    expect(config.rows).toBe(4);
+    expect(config.paylines).toHaveLength(2);
+    expect(config.tiers[0]).toMatchObject({ symbol: '🍒', multiplier: 3, probability: 0.1, count: 3, kind: 'line' });
     expect(config.lossSymbols).toHaveLength(4);
+    expect(config.bonusBuy.enabled).toBe(true);
+    expect(config.bonusBuy.costMultiplier).toBe(50);
   });
 
   it('يرفض الألعاب غير المعروفة ويرتب حسب sort_order', () => {

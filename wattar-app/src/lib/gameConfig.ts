@@ -53,6 +53,25 @@ export interface SlotsTier {
   symbol: string;
   multiplier: number;
   probability: number;
+  /** عدد الرموز المتطابقة (3 أو 4) - اختياري للتوافق */
+  count?: 3 | 4;
+  /** نوع الجائزة: line = خط دفع، scatter = مبعثر، bonus = شراء بونص */
+  kind?: 'line' | 'scatter' | 'bonus';
+}
+
+export interface SlotsBonusBuyConfig {
+  enabled: boolean;
+  costMultiplier: number;
+  tiers: SlotsTier[];
+}
+
+export interface SlotsConfig {
+  reels: number;
+  rows: number;
+  paylines: number[][];
+  tiers: SlotsTier[];
+  lossSymbols: string[];
+  bonusBuy: SlotsBonusBuyConfig;
 }
 
 export interface PlinkoTable {
@@ -74,13 +93,49 @@ export const DEFAULT_PLINKO_TABLE: PlinkoTable = {
   multipliers: [10, 4, 1.5, 0.7, 0.3, 0.15, 0.05, 0.15, 0.3, 0.7, 1.5, 4, 10],
 };
 
-export const DEFAULT_SLOTS_TIERS: SlotsTier[] = [
-  { symbol: '🍒', multiplier: 2, probability: 0.05 },
-  { symbol: '🔔', multiplier: 5, probability: 0.02 },
-  { symbol: '💎', multiplier: 10, probability: 0.01 },
+/** 10 خطوط دفع لـ 4 أعمدة × 4 صفوف (index=row 0 top..3 bottom لكل عمود) */
+export const DEFAULT_SLOTS_PAYLINES: number[][] = [
+  [1, 1, 1, 1], // middle
+  [2, 2, 2, 2], // middle-low
+  [0, 0, 0, 0], // top
+  [3, 3, 3, 3], // bottom
+  [0, 1, 2, 3], // diagonal down
+  [3, 2, 1, 0], // diagonal up
+  [1, 0, 0, 1], // V top
+  [2, 3, 3, 2], // V bottom
+  [0, 1, 1, 0], // zigzag top
+  [3, 2, 2, 3], // zigzag bottom
 ];
 
-export const DEFAULT_SLOTS_LOSS_SYMBOLS = ['🍋', '🍀', '⭐', '🍇'];
+export const DEFAULT_SLOTS_TIERS: SlotsTier[] = [
+  { symbol: '🍒', multiplier: 1.5, probability: 0.04, count: 3, kind: 'line' },
+  { symbol: '🍒', multiplier: 4, probability: 0.008, count: 4, kind: 'line' },
+  { symbol: '🔔', multiplier: 3, probability: 0.015, count: 3, kind: 'line' },
+  { symbol: '🔔', multiplier: 8, probability: 0.004, count: 4, kind: 'line' },
+  { symbol: '⭐', multiplier: 5, probability: 0.008, count: 3, kind: 'line' },
+  { symbol: '⭐', multiplier: 15, probability: 0.0015, count: 4, kind: 'line' },
+  { symbol: '💎', multiplier: 10, probability: 0.003, count: 3, kind: 'line' },
+  { symbol: '💎', multiplier: 30, probability: 0.0006, count: 4, kind: 'line' },
+  { symbol: '🃏', multiplier: 5, probability: 0.003, count: 3, kind: 'scatter' },
+];
+// RTP normal = sum(p*m) = 0.06+0.032+0.045+0.032+0.04+0.0225+0.03+0.018+0.015 = 0.2945 => 29.45% RTP (هامش منصة 70.55%).
+
+export const DEFAULT_SLOTS_BONUS_BUY: SlotsBonusBuyConfig = {
+  enabled: true,
+  costMultiplier: 60,
+  tiers: [
+    { symbol: '🍒', multiplier: 8, probability: 0.16, count: 4, kind: 'bonus' },
+    { symbol: '🔔', multiplier: 20, probability: 0.08, count: 4, kind: 'bonus' },
+    { symbol: '⭐', multiplier: 45, probability: 0.035, count: 4, kind: 'bonus' },
+    { symbol: '💎', multiplier: 120, probability: 0.012, count: 4, kind: 'bonus' },
+    { symbol: '🃏', multiplier: 25, probability: 0.04, count: 3, kind: 'scatter' },
+    { symbol: '🃏', multiplier: 80, probability: 0.008, count: 4, kind: 'scatter' },
+  ],
+};
+// Bonus EV (مضاعفات على رهان الأساس): 1.28+1.6+1.575+1.44+1.0+0.64 = 7.535x bet.
+// كلفة الشراء 60x => RTP شراء البونص = 7.535/60 = 12.56% (هامش منصة كبير جدًا وآمن). يمكن ضبطه من الإعدادات.
+
+export const DEFAULT_SLOTS_LOSS_SYMBOLS = ['🍋', '🍇', '🍀', '🔷'];
 
 const UNAVAILABLE_LABELS: Record<string, string> = {
   disabled: 'متوقفة مؤقتاً',
@@ -199,32 +254,61 @@ export function toPlinkoTable(
   return { rows, multipliers };
 }
 
-/** جدول جوائز Slots ورموز الخسارة. */
-export function toSlotsConfig(settings: Record<string, unknown>): {
-  tiers: SlotsTier[];
-  lossSymbols: string[];
-} {
-  const rawTiers = settings.tiers;
+function parseSlotsTiers(raw: unknown, fallback: SlotsTier[]): SlotsTier[] {
+  if (!Array.isArray(raw)) return fallback;
   const tiers: SlotsTier[] = [];
-  if (Array.isArray(rawTiers)) {
-    for (const entry of rawTiers) {
-      const item = asRecord(entry);
-      const multiplier = asNumber(item.multiplier, Number.NaN);
-      const probability = asNumber(item.probability, Number.NaN);
-      if (typeof item.symbol !== 'string' || !Number.isFinite(multiplier)
-        || !Number.isFinite(probability) || probability <= 0) {
-        continue;
-      }
-      tiers.push({ symbol: item.symbol, multiplier, probability });
+  for (const entry of raw) {
+    const item = asRecord(entry);
+    const multiplier = asNumber(item.multiplier, Number.NaN);
+    const probability = asNumber(item.probability, Number.NaN);
+    const count = asNumber(item.count, 3);
+    const kindRaw = typeof item.kind === 'string' ? item.kind : 'line';
+    const kind: SlotsTier['kind'] = kindRaw === 'scatter' || kindRaw === 'bonus' ? kindRaw : 'line';
+    if (typeof item.symbol !== 'string' || !Number.isFinite(multiplier)
+      || !Number.isFinite(probability) || probability <= 0 || multiplier < 0) {
+      continue;
     }
+    tiers.push({
+      symbol: item.symbol,
+      multiplier,
+      probability,
+      count: count === 4 ? 4 : 3,
+      kind,
+    });
   }
+  return tiers.length > 0 ? tiers : fallback;
+}
+
+/** إعدادات Slots 4×4 (صفوف/أعمدة/خطوط/جوائز/شراء بونص). */
+export function toSlotsConfig(settings: Record<string, unknown>): SlotsConfig {
+  const rawTiers = settings.tiers;
+  const tiers = parseSlotsTiers(rawTiers, DEFAULT_SLOTS_TIERS);
+
   const lossRaw = settings.loss_symbols;
   const lossSymbols = Array.isArray(lossRaw)
     ? lossRaw.filter((symbol): symbol is string => typeof symbol === 'string')
     : [];
+
+  const paylinesRaw = settings.paylines;
+  const paylines = Array.isArray(paylinesRaw)
+    ? paylinesRaw
+        .filter((line): line is number[] => Array.isArray(line) && line.length === 4 && line.every((n) => Number.isInteger(n) && n >= 0 && n <= 3))
+    : [];
+
+  const bonusRaw = asRecord(settings.bonus_buy);
+  const bonusBuy: SlotsBonusBuyConfig = {
+    enabled: typeof bonusRaw.enabled === 'boolean' ? bonusRaw.enabled : DEFAULT_SLOTS_BONUS_BUY.enabled,
+    costMultiplier: Math.max(1, asNumber(bonusRaw.cost_multiplier ?? bonusRaw.costMultiplier, DEFAULT_SLOTS_BONUS_BUY.costMultiplier)),
+    tiers: parseSlotsTiers(bonusRaw.tiers, DEFAULT_SLOTS_BONUS_BUY.tiers),
+  };
+
   return {
-    tiers: tiers.length > 0 ? tiers : DEFAULT_SLOTS_TIERS,
+    reels: 4,
+    rows: 4,
+    paylines: paylines.length > 0 ? paylines : DEFAULT_SLOTS_PAYLINES,
+    tiers,
     lossSymbols: lossSymbols.length >= 3 ? lossSymbols : DEFAULT_SLOTS_LOSS_SYMBOLS,
+    bonusBuy,
   };
 }
 

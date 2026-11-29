@@ -71,6 +71,7 @@ export const colors = {
   goldLine: 'rgba(244, 189, 85, 0.26)',
   goldEdge: 'rgba(244, 189, 85, 0.55)',
   tealHaze: 'rgba(88, 214, 193, 0.12)',
+  tealLine: 'rgba(88, 214, 193, 0.26)',
   tealEdge: 'rgba(88, 214, 193, 0.55)',
   successLine: 'rgba(70, 212, 154, 0.26)',
 

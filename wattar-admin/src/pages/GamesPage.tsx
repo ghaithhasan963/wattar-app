@@ -705,15 +705,36 @@ function DeclaredOdds({
 
   if (gameType === 'slots') {
     const tiers = Array.isArray(odds.tiers) ? (odds.tiers as Record<string, unknown>[]) : [];
+    const bonus = (odds.bonus_buy ?? {}) as Record<string, unknown>;
+    const bonusTiers = Array.isArray(bonus.tiers) ? (bonus.tiers as Record<string, unknown>[]) : [];
+    const paylines = Array.isArray(odds.paylines) ? odds.paylines.length : 0;
     return (
-      <div className="space-y-1 text-xs text-gray-300">
-        {tiers.map((tier, index) => (
-          <p key={index}>
-            {String(tier.symbol)} × {formatNumber(Number(tier.multiplier))}
-            {' '}· احتمال {formatNumber(Number(tier.probability))}
-          </p>
-        ))}
+      <div className="space-y-2 text-xs text-gray-300">
+        {paylines > 0 ? <p>خطوط الدفع: {paylines} · شبكة 4×4</p> : null}
+        <div className="space-y-1">
+          {tiers.map((tier, index) => (
+            <p key={index}>
+              {String(tier.symbol)} × {formatNumber(Number(tier.multiplier))}
+              {tier.count ? ` · ${String(tier.count)} رموز` : ''}
+              {tier.kind === 'scatter' ? ' · Scatter' : ''}
+              {' '}· احتمال {formatNumber(Number(tier.probability))}
+            </p>
+          ))}
+        </div>
         <p>نسبة الإصابة {formatNumber(Number(odds.hit_rate))}</p>
+        {bonusTiers.length > 0 ? (
+          <div className="rounded-md border border-amber-500/20 bg-amber-500/5 p-2 space-y-1">
+            <p className="font-medium text-amber-200">شراء البونص {bonus.enabled === false ? '(معطّل)' : ''}</p>
+            <p>التكلفة: ×{formatNumber(Number(bonus.cost_multiplier ?? bonus.costMultiplier ?? 0))} من الرهان الأساسي · RTP نظري: {formatNumber(Number(bonus.theoretical_rtp))}%</p>
+            {bonusTiers.map((tier, index) => (
+              <p key={`b-${index}`}>
+                {String(tier.symbol)} × {formatNumber(Number(tier.multiplier))}
+                {tier.count ? ` · ${String(tier.count)} رموز` : ''}
+                {' '}· احتمال {formatNumber(Number(tier.probability))}
+              </p>
+            ))}
+          </div>
+        ) : null}
       </div>
     );
   }

@@ -1,23 +1,23 @@
 /**
- * Wattar App — Slots (M9.4)
- * جدول الجوائز ورموز الخسارة من إعدادات الخادم. الخادم يسحب الفئة وفق
- * الاحتمالات المعلنة ويعيد الرموز؛ العميل يعرض فقط ولا يقرر النتيجة.
+ * Wattar App — Slots 4x4 (M10.1)
+ * 4 أعمدة × 4 صفوف، خطوط دفع، شراء بونص اختياري.
+ * النتيجة من الخادم فقط؛ العميل يعرض ولا يقرر.
  */
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Easing,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Zap } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
 import { callFunction } from '@/lib/supabase';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, radius, space } from '@/lib/theme';
 import { usePreferencesStore } from '@/store/preferences';
 import { GameHeader } from '@/components/GameHeader';
 import { GameBetControl, parseValidGameBet } from '@/components/GameBetControl';
@@ -26,352 +26,287 @@ import { usePublicGames } from '@/hooks/usePublicGames';
 import { formatPercent, newIdempotencyKey, toSlotsConfig } from '@/lib/gameConfig';
 
 interface SlotsResponse {
-  reels: string[];
+  grid: string[][];
   is_win: boolean;
   multiplier: number;
   payout: number;
+  net: number;
   test_mode: boolean;
   promo_reward: boolean;
+  buy_bonus: boolean;
+  cost_multiplier: number;
+  actual_cost: number;
+  winning_paylines: Array<{ line: number; symbol: string; count: number; multiplier: number; kind: string }>;
 }
 
-const CELL_HEIGHT = 96;
-const STRIP_LENGTH = 14;
-const IDLE_REELS = ['🍋', '⭐', '🍇'];
-const REEL_DURATIONS = [820, 1080, 1340];
+const CELL = 64;
+const GAP = 6;
+const COLS = 4;
+const ROWS = 4;
+const STRIP_LEN = 12;
+const DEFAULT_GRID = [
+  ['🍋', '🍇', '🍀', '🔷'],
+  ['🍒', '🔔', '🍋', '🍇'],
+  ['⭐', '🍀', '💎', '🍋'],
+  ['🍇', '🔷', '🍒', '🍀'],
+];
 
 export default function SlotsGame() {
   const insets = useSafeAreaInsets();
   const { profile, loadProfile } = useAuthStore();
-  const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
+  const reduceMotion = usePreferencesStore((s) => s.reduceMotion);
   const { find } = usePublicGames();
   const game = find('slots');
-
   const config = useMemo(() => toSlotsConfig(game?.settings ?? {}), [game]);
   const pool = useMemo(() => {
-    const symbols = [...config.tiers.map((tier) => tier.symbol), ...config.lossSymbols];
-    return symbols.length > 0 ? symbols : IDLE_REELS;
+    const s = [...config.tiers.map((t) => t.symbol), ...config.lossSymbols, '🃏'];
+    return Array.from(new Set(s.length ? s : DEFAULT_GRID.flat()));
   }, [config]);
-  const allowedSymbols = useMemo(() => new Set(pool), [pool]);
 
   const [betAmount, setBetAmount] = useState('100');
-  const [reels, setReels] = useState<string[]>(IDLE_REELS);
+  const [grid, setGrid] = useState<string[][]>(DEFAULT_GRID);
   const [strips, setStrips] = useState<string[][]>([]);
   const [spinning, setSpinning] = useState(false);
-  const [testMode, setTestMode] = useState(false);
-  const [historyKey, setHistoryKey] = useState(0);
-  const [result, setResult] = useState<SlotsResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [testMode, setTestMode] = useState(false);
+  const [buyBonus, setBuyBonus] = useState(false);
+  const [result, setResult] = useState<SlotsResponse | null>(null);
+  const [historyKey, setHistoryKey] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const reelAnim = useRef([
-    new Animated.Value(0),
-    new Animated.Value(0),
-    new Animated.Value(0),
-  ]).current;
+  const reelAnim = useRef(Array.from({ length: COLS }, () => new Animated.Value(0))).current;
   const winPulse = useRef(new Animated.Value(0)).current;
-  const validBet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
 
-  const buildStrip = (finalSymbol: string): string[] => {
+  const baseBet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
+  const costMultiplier = buyBonus && config.bonusBuy.enabled ? config.bonusBuy.costMultiplier : 1;
+  const actualCost = baseBet ? baseBet * costMultiplier : 0;
+  const canAfford = baseBet !== null && actualCost <= (profile?.balance_gold ?? 0);
+
+  const buildStrip = (finalCol: string[]) => {
     const strip: string[] = [];
-    for (let index = 0; index < STRIP_LENGTH - 1; index += 1) {
-      strip.push(pool[(index + Math.floor(Math.random() * pool.length)) % pool.length]);
-    }
-    strip.push(finalSymbol);
+    for (let i = 0; i < STRIP_LEN - ROWS; i++) strip.push(pool[i % pool.length]);
+    strip.push(...finalCol);
     return strip;
   };
 
   const spin = async () => {
     const bet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
     if (bet === null || loading || spinning) return;
-    if (game && !game.available) {
-      setErrorMessage('هذه اللعبة غير متاحة لحسابك حالياً.');
+    const cost = buyBonus && config.bonusBuy.enabled ? bet * config.bonusBuy.costMultiplier : bet;
+    if (!testMode && cost > (profile?.balance_gold ?? 0)) {
+      setErrorMessage('رصيد Coin غير كافٍ لهذه الجولة.');
       return;
     }
+    if (game && !game.available) { setErrorMessage('هذه اللعبة غير متاحة لحسابك حالياً.'); return; }
     if (game && (bet < game.min_bet || bet > game.max_bet)) {
-      setErrorMessage(`الحد المسموح من ${game.min_bet} إلى ${game.max_bet} Coin.`);
-      return;
+      setErrorMessage(`الحد المسموح من ${game.min_bet} إلى ${game.max_bet} Coin.`); return;
     }
 
-    setLoading(true);
-    setResult(null);
-    setErrorMessage(null);
-    winPulse.setValue(0);
-    reelAnim.forEach((value) => value.setValue(0));
-
+    setLoading(true); setResult(null); setErrorMessage(null); winPulse.setValue(0);
+    reelAnim.forEach((v) => v.setValue(0));
     try {
-      const response = await callFunction<SlotsResponse>('game-slots', {
+      const res = await callFunction<SlotsResponse>('game-slots', {
         bet_amount: bet,
+        buy_bonus: buyBonus && config.bonusBuy.enabled,
         test_mode: testMode,
       }, newIdempotencyKey('game-slots'));
 
-      if (
-        !Array.isArray(response.reels)
-        || response.reels.length !== 3
-        || response.reels.some((symbol) => typeof symbol !== 'string' || !allowedSymbols.has(symbol))
-        || typeof response.is_win !== 'boolean'
-        || !Number.isFinite(response.multiplier)
-        || !Number.isFinite(response.payout)
-        || response.multiplier < 0
-        || response.payout < 0
-      ) {
-        throw new Error('لم تصل نتيجة البكرات بشكل صحيح.');
+      if (!Array.isArray(res.grid) || res.grid.length !== 4 || res.grid.some((c) => !Array.isArray(c) || c.length !== 4)) {
+        throw new Error('لم تصل نتيجة الشبكة بشكل صحيح.');
       }
 
       setLoading(false);
-
       if (reduceMotion) {
-        setStrips([]);
-        setReels(response.reels);
-        setResult(response);
-        setHistoryKey((key) => key + 1);
-        void loadProfile().catch((error: unknown) => {
-          console.warn('[Wattar] Failed to refresh Coin balance after slots:', error);
-        });
+        setStrips([]); setGrid(res.grid); setResult(res); setHistoryKey((k) => k + 1);
+        void loadProfile().catch(() => {});
         return;
       }
 
-      const nextStrips = response.reels.map((symbol) => buildStrip(symbol));
-      setStrips(nextStrips);
+      setStrips(res.grid.map(buildStrip));
       setSpinning(true);
-
       await new Promise<void>((resolve) => {
-        Animated.parallel(
-          reelAnim.map((value, index) => Animated.timing(value, {
-            toValue: 1,
-            duration: REEL_DURATIONS[index] ?? 1200,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          })),
-        ).start(() => resolve());
+        Animated.stagger(90, reelAnim.map((v, i) => Animated.timing(v, {
+          toValue: 1, duration: 900 + i * 180, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+        }))).start(() => resolve());
       });
-
-      reelAnim.forEach((value) => value.setValue(0));
-      setStrips([]);
-      setSpinning(false);
-      setReels(response.reels);
-      setResult(response);
-      setHistoryKey((key) => key + 1);
-      if (response.is_win) {
+      reelAnim.forEach((v) => v.setValue(0));
+      setStrips([]); setSpinning(false); setGrid(res.grid); setResult(res); setHistoryKey((k) => k + 1);
+      if (res.is_win) {
         Animated.sequence([
           Animated.timing(winPulse, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }),
           Animated.spring(winPulse, { toValue: 0, speed: 14, bounciness: 10, useNativeDriver: true }),
         ]).start();
       }
-      void loadProfile().catch((error: unknown) => {
-        console.warn('[Wattar] Failed to refresh Coin balance after slots:', error);
-      });
-    } catch (error: unknown) {
-      reelAnim.forEach((value) => value.setValue(0));
-      setStrips([]);
-      setSpinning(false);
-      setLoading(false);
-      setResult(null);
-      setErrorMessage(error instanceof Error ? error.message : 'تعذر إكمال الجولة.');
+      void loadProfile().catch(() => {});
+    } catch (e: unknown) {
+      reelAnim.forEach((v) => v.setValue(0));
+      setStrips([]); setSpinning(false); setLoading(false); setResult(null);
+      setErrorMessage(e instanceof Error ? e.message : 'تعذر إكمال الجولة.');
     }
   };
 
-  const winScale = winPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
-  const hitRate = config.tiers.reduce((sum, tier) => sum + tier.probability, 0);
+  const winScale = winPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] });
+  const hitRate = config.tiers.reduce((s, t) => s + t.probability, 0);
+  const winningCells = useMemo(() => {
+    const set = new Set<string>();
+    if (!result?.winning_paylines) return set;
+    for (const w of result.winning_paylines) {
+      if (w.kind === 'scatter') {
+        grid.forEach((col, c) => col.forEach((sym, r) => { if (sym === w.symbol) set.add(`${c}:${r}`); }));
+      } else if (w.line >= 0 && config.paylines[w.line]) {
+        const line = config.paylines[w.line];
+        for (let c = 0; c < w.count; c++) set.add(`${c}:${line[c]}`);
+      }
+    }
+    return set;
+  }, [result, grid, config.paylines]);
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
-      keyboardShouldPersistTaps="handled"
-    >
+    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled">
       <GameHeader
-        title={game?.display_name ?? 'Slots'}
-        subtitle={game?.description ?? 'طابق الرموز الثلاثة. الفئة تُسحب على الخادم وفق الاحتمالات المعلنة.'}
+        title={game?.display_name ?? 'Slots 4x4'}
+        subtitle={game?.description ?? '4 أعمدة × 4 صفوف — خطوط دفع وشراء بونص'}
         balance={profile?.balance_gold ?? 0}
       />
 
-      <GameTestModeRow
-        enabled={game?.test_mode_enabled === true}
-        value={testMode}
-        onChange={setTestMode}
-      />
-
-      <Animated.View style={[styles.machine, result?.is_win ? { transform: [{ scale: winScale }] } : null]}>
-        <View style={styles.machineLights}>
-          <View style={styles.light} />
-          <View style={styles.light} />
-          <View style={styles.light} />
-        </View>
-
-        <View style={styles.reelsFrame}>
-          {[0, 1, 2].map((index) => {
-            const isHit = Boolean(result?.is_win) && reels[index] === result?.reels[0];
-            return (
-              <View
-                key={index}
-                style={[styles.reel, isHit ? styles.reelWin : null]}
-              >
-                {spinning && strips[index] ? (
-                  <Animated.View
-                    style={{
-                      transform: [{
-                        translateY: reelAnim[index].interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [0, -(strips[index].length - 1) * CELL_HEIGHT],
-                        }),
-                      }],
-                    }}
-                  >
-                    {strips[index].map((symbol, cell) => (
-                      <View key={`${cell}-${symbol}`} style={styles.cell}>
-                        <Text style={styles.symbol}>{symbol}</Text>
-                      </View>
-                    ))}
-                  </Animated.View>
-                ) : (
-                  <View style={styles.cell}>
-                    <Text style={styles.symbol}>{reels[index]}</Text>
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </View>
-
-        <View style={styles.machineBase}>
-          <Text style={styles.payline}>WATTAR · RTP {formatPercent(game?.declared_rtp ?? 0)}</Text>
-        </View>
-      </Animated.View>
-
-      {result ? (
-        <View style={[styles.resultCard, result.is_win ? styles.winCard : styles.lossCard]}>
-          <Text style={styles.resultTitle}>
-            {result.is_win ? `رموز متطابقة · ×${result.multiplier}` : 'جولة جديدة، حظ أوفر!'}
-          </Text>
-          <Text style={styles.resultText}>
-            {result.is_win
-              ? `الجائزة ${result.payout.toLocaleString()} Coin`
-              : 'لم تطابق الرموز هذه المرة.'}
-            {result.test_mode ? ' · محاكاة بلا أرصدة حقيقية' : ''}
-            {result.promo_reward ? ' · مكافأة معلنة' : ''}
-          </Text>
-        </View>
-      ) : null}
-      {errorMessage ? <Text accessibilityRole="alert" style={styles.error}>{errorMessage}</Text> : null}
-
-      <View style={styles.controls}>
-        <Text style={styles.tableTitle}>جدول الجوائز المعلن</Text>
-        <View style={styles.tableRow}>
-          {config.tiers.map((tier) => (
-            <View key={tier.symbol} style={styles.tableCell}>
-              <Text style={styles.tableSymbol}>{tier.symbol}</Text>
-              <Text style={styles.tableMult}>×{tier.multiplier}</Text>
-              <Text style={styles.tableProb}>{formatPercent(tier.probability * 100)}</Text>
-            </View>
-          ))}
-        </View>
-        <Text style={styles.tableHint}>
-          نسبة الإصابة {formatPercent(hitRate * 100)} — رمزان مختلفان أو أكثر يعنيان خسارة الجولة.
-        </Text>
-
+      <View style={styles.card}>
+        <Text style={styles.label}>الرهان الأساسي (Coin)</Text>
         <GameBetControl
           value={betAmount}
+          onChange={setBetAmount}
+          disabled={spinning || loading}
           balance={profile?.balance_gold ?? 0}
-          disabled={loading || spinning}
-          onChange={(value) => {
-            setBetAmount(value);
-            setErrorMessage(null);
-          }}
         />
-        {game ? (
-          <Text style={styles.limitHint}>
-            الحد: {game.min_bet.toLocaleString()} – {game.max_bet.toLocaleString()} Coin
-          </Text>
-        ) : null}
 
-        <TouchableOpacity
-          style={[styles.spinButton, (loading || spinning || validBet === null) && styles.disabled]}
+        {config.bonusBuy.enabled && (
+          <Pressable style={[styles.bonusRow, buyBonus && styles.bonusRowActive]} onPress={() => setBuyBonus((v) => !v)} disabled={spinning || loading}>
+            <View style={styles.bonusLeft}>
+              <Zap size={16} color={buyBonus ? colors.gold : colors.textSecondary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.bonusTitle}>شراء البونص</Text>
+                <Text style={styles.bonusSub}>التكلفة {config.bonusBuy.costMultiplier}× الرهان الأساسي = {actualCost.toLocaleString()} Coin</Text>
+              </View>
+            </View>
+            <View style={[styles.toggle, buyBonus && styles.toggleOn]}><View style={[styles.toggleDot, buyBonus && styles.toggleDotOn]} /></View>
+          </Pressable>
+        )}
+
+        <Animated.View style={[styles.gridFrame, { transform: [{ scale: winScale }] }]}>
+          <View style={styles.grid}>
+            {Array.from({ length: COLS }).map((_, colIdx) => {
+              const strip = strips[colIdx];
+              const anim = reelAnim[colIdx];
+              const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [-(STRIP_LEN - ROWS) * (CELL + GAP), 0] });
+              return (
+                <View key={colIdx} style={styles.colViewport}>
+                  {strip ? (
+                    <Animated.View style={{ transform: [{ translateY }] }}>
+                      {strip.map((sym, i) => (
+                        <View key={`${colIdx}-${i}`} style={styles.cell}><Text style={styles.symbol}>{sym}</Text></View>
+                      ))}
+                    </Animated.View>
+                  ) : (
+                    <View>
+                      {grid[colIdx].map((sym, rowIdx) => {
+                        const hit = winningCells.has(`${colIdx}:${rowIdx}`);
+                        return (
+                          <View key={`${colIdx}-${rowIdx}`} style={[styles.cell, hit && styles.cellWin]}>
+                            <Text style={styles.symbol}>{sym}</Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        </Animated.View>
+
+        <Pressable
+          style={[styles.spinButton, (loading || spinning || !baseBet || !canAfford) && styles.spinDisabled]}
+          disabled={loading || spinning || !baseBet || !canAfford}
           onPress={spin}
-          disabled={loading || spinning || validBet === null}
-          accessibilityRole="button"
         >
-          {loading || spinning
-            ? <ActivityIndicator color={colors.background} />
-            : <Text style={styles.spinText}>جرّب حظك</Text>}
-        </TouchableOpacity>
-        <Text style={styles.disclaimer}>
-          الرهان يُخصم من رصيد Coin، والأرباح تعود إلى Coin. كل جولة تُسجَّل بشكل مستقل.
-        </Text>
+          <Text style={styles.spinText}>{loading || spinning ? '...' : buyBonus ? `شراء بونص (${actualCost.toLocaleString()})` : 'لفّ الآن'}</Text>
+        </Pressable>
+
+        {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
+        {result && (
+          <View style={[styles.resultBox, result.is_win ? styles.resultWin : styles.resultLose]}>
+            <Text style={styles.resultTitle}>{result.is_win ? `فوز ${result.multiplier}x` : 'لا فوز هذه الجولة'}</Text>
+            <Text style={styles.resultSub}>
+              {result.is_win ? `ربحت +${result.payout.toLocaleString()} Coin` : `خسرت -${result.actual_cost.toLocaleString()} Coin`}
+              {result.buy_bonus ? ' (بونص)' : ''}
+            </Text>
+            {result.winning_paylines?.length ? (
+              <Text style={styles.resultLines}>
+                {result.winning_paylines.map((w) => w.kind === 'scatter' ? `Scatter ${w.symbol} ×${w.count}` : `خط ${w.line + 1}: ${w.symbol} ×${w.count}`).join(' · ')}
+              </Text>
+            ) : null}
+          </View>
+        )}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.label}>الاحتمالات والجوائز (4×4)</Text>
+        <Text style={styles.meta}>معدل إصابة تقريبي: {formatPercent(hitRate * 100)} · خطوط الدفع: {config.paylines.length}</Text>
+        {config.tiers.map((t, i) => (
+          <View key={`${t.symbol}-${t.count}-${i}`} style={styles.tierRow}>
+            <Text style={styles.tierSymbol}>{t.symbol} {t.kind === 'scatter' ? 'Scatter' : `${t.count ?? 3}×`}</Text>
+            <Text style={styles.tierMeta}>{formatPercent(t.probability * 100)}</Text>
+            <Text style={styles.tierMult}>{t.multiplier}x</Text>
+          </View>
+        ))}
+        {config.bonusBuy.enabled && (
+          <View style={styles.bonusInfo}>
+            <Text style={styles.bonusInfoTitle}>شراء البونص</Text>
+            <Text style={styles.meta}>التكلفة {config.bonusBuy.costMultiplier}× الرهان الأساسي. RTP البونص محسوب على الخادم ولا يسبب خسارة للمنصة.</Text>
+          </View>
+        )}
       </View>
 
       <GameOddsCard game={game} />
+      <GameTestModeRow enabled={Boolean(game?.test_mode_enabled)} value={testMode} onChange={setTestMode} />
       <GameHistoryCard gameType="slots" refreshKey={historyKey} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.roomBackground },
-  content: { padding: 18, paddingTop: 62, paddingBottom: 36 },
-  machine: { padding: 16, borderRadius: 28, backgroundColor: colors.surfaceElevated, borderWidth: 1, borderColor: colors.borderStrong },
-  machineLights: { flexDirection: 'row', justifyContent: 'center', gap: 12, marginBottom: 14 },
-  light: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.gold },
-  reelsFrame: {
-    flexDirection: 'row',
-    gap: 8,
-    padding: 10,
-    borderRadius: 19,
-    backgroundColor: colors.backgroundDeep,
-    borderWidth: 2,
-    borderColor: colors.primary,
-  },
-  reel: {
-    flex: 1,
-    height: CELL_HEIGHT,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 13,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    overflow: 'hidden',
-  },
-  reelWin: { borderColor: colors.gold, backgroundColor: colors.primarySoft },
-  cell: { height: CELL_HEIGHT, alignItems: 'center', justifyContent: 'center' },
-  symbol: { fontSize: 43 },
-  machineBase: { alignItems: 'center', marginTop: 13 },
-  payline: { color: colors.roomMuted, fontSize: 9, fontFamily: fonts.black, letterSpacing: 1.4 },
-  resultCard: { alignItems: 'center', padding: 14, marginTop: 14, borderRadius: 15, borderWidth: 1 },
-  winCard: { backgroundColor: colors.successSoft, borderColor: colors.success },
-  lossCard: { backgroundColor: colors.surface, borderColor: colors.border },
-  resultTitle: { color: colors.text, fontSize: 14, fontFamily: fonts.black },
-  resultText: { color: colors.textSecondary, fontSize: 12, marginTop: 5, textAlign: 'center' },
-  error: { color: colors.danger, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 12 },
-  controls: {
-    padding: 16,
-    marginTop: 14,
-    borderRadius: 19,
-    backgroundColor: colors.roomSurface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  tableTitle: { color: colors.roomText, fontSize: 12, fontFamily: fonts.bold, textAlign: 'right', marginBottom: 9 },
-  tableRow: { flexDirection: 'row', gap: 6 },
-  tableCell: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: colors.roomElevated,
-  },
-  tableSymbol: { fontSize: 20 },
-  tableMult: { color: colors.gold, fontSize: 11, fontFamily: fonts.black, marginTop: 3 },
-  tableProb: { color: colors.roomMuted, fontSize: 9, marginTop: 2 },
-  tableHint: { color: colors.roomMuted, fontSize: 10, textAlign: 'right', marginTop: 8, lineHeight: 15 },
-  limitHint: { color: colors.roomMuted, fontSize: 10, textAlign: 'right', marginTop: 8 },
-  spinButton: {
-    height: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 14,
-    borderRadius: 14,
-    backgroundColor: colors.gold,
-  },
-  disabled: { opacity: 0.6 },
-  spinText: { color: colors.background, fontSize: 15, fontFamily: fonts.black },
-  disclaimer: { color: colors.textSecondary, fontSize: 10, lineHeight: 16, textAlign: 'center', marginTop: 11 },
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { padding: space.md, paddingBottom: 40, gap: space.md },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.md, gap: space.sm },
+  label: { color: colors.text, fontFamily: fonts.semibold, fontSize: 15, textAlign: 'right' },
+  meta: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 12, textAlign: 'right' },
+  bonusRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', padding: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceMuted },
+  bonusRowActive: { borderColor: colors.goldLine, backgroundColor: colors.goldSoft },
+  bonusLeft: { flexDirection: 'row-reverse', alignItems: 'center', gap: space.sm, flex: 1 },
+  bonusTitle: { color: colors.text, fontFamily: fonts.semibold, fontSize: 13, textAlign: 'right' },
+  bonusSub: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 11, textAlign: 'right' },
+  toggle: { width: 44, height: 26, borderRadius: 13, backgroundColor: colors.border, padding: 3 },
+  toggleOn: { backgroundColor: colors.gold },
+  toggleDot: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.text },
+  toggleDotOn: { alignSelf: 'flex-start' },
+  gridFrame: { alignItems: 'center', paddingVertical: space.sm },
+  grid: { flexDirection: 'row-reverse', gap: GAP, padding: space.sm, backgroundColor: colors.background, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong },
+  colViewport: { width: CELL, height: (CELL + GAP) * ROWS - GAP, overflow: 'hidden' },
+  cell: { width: CELL, height: CELL, marginBottom: GAP, borderRadius: radius.md, backgroundColor: colors.surfaceElevated, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
+  cellWin: { borderColor: colors.gold, backgroundColor: colors.goldSoft, shadowColor: colors.goldGlow, shadowOpacity: 0.8, shadowRadius: 8, elevation: 4 },
+  symbol: { fontSize: 30 },
+  spinButton: { backgroundColor: colors.primary, borderRadius: radius.md, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
+  spinDisabled: { opacity: 0.5 },
+  spinText: { color: colors.text, fontFamily: fonts.bold, fontSize: 16 },
+  errorText: { color: colors.danger, fontFamily: fonts.regular, fontSize: 13, textAlign: 'right' },
+  resultBox: { borderRadius: radius.md, padding: space.md, gap: 4 },
+  resultWin: { backgroundColor: colors.successSoft, borderWidth: 1, borderColor: colors.successLine },
+  resultLose: { backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border },
+  resultTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 16, textAlign: 'center' },
+  resultSub: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 13, textAlign: 'center' },
+  resultLines: { color: colors.gold, fontFamily: fonts.semibold, fontSize: 12, textAlign: 'center' },
+  tierRow: { flexDirection: 'row-reverse', alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border },
+  tierSymbol: { flex: 1, color: colors.text, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'right' },
+  tierMeta: { width: 70, color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 12, textAlign: 'center' },
+  tierMult: { width: 60, color: colors.gold, fontFamily: fonts.bold, fontSize: 14, textAlign: 'left' },
+  bonusInfo: { marginTop: space.xs, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.goldSoft, gap: 4 },
+  bonusInfoTitle: { color: colors.gold, fontFamily: fonts.semibold, fontSize: 13, textAlign: 'right' },
 });
