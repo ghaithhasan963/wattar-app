@@ -33,6 +33,7 @@ interface UserProfile {
   referral_code: string;
   preferred_language: string;
   gender: 'female' | 'male' | 'other' | null;
+  zodiac_sign: 'aries' | 'taurus' | 'gemini' | 'cancer' | 'leo' | 'virgo' | 'libra' | 'scorpio' | 'sagittarius' | 'capricorn' | 'aquarius' | 'pisces' | null;
   profile_visibility: 'public' | 'friends';
   onboarding_completed_at: string | null;
 }
@@ -64,6 +65,8 @@ interface AuthState {
     displayName: string;
     bio: string;
     avatarUrl: string | null;
+    gender?: 'female' | 'male' | 'other' | null;
+    zodiacSign?: 'aries' | 'taurus' | 'gemini' | 'cancer' | 'leo' | 'virgo' | 'libra' | 'scorpio' | 'sagittarius' | 'capricorn' | 'aquarius' | 'pisces' | null;
   }) => Promise<void>;
   updateBalance: (gold: number, diamond: number) => void;
 }
@@ -344,16 +347,37 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ profile: { ...profile, profile_visibility: visibility } });
   },
 
-  updateProfile: async ({ username, displayName, bio, avatarUrl }) => {
+  updateProfile: async ({ username, displayName, bio, avatarUrl, gender, zodiacSign }) => {
     const { profile } = get();
     if (!profile) throw new Error('يجب تسجيل الدخول قبل تعديل الملف الشخصي');
 
-    const { data, error } = await supabase.rpc('update_my_profile', {
+    const nextGender = gender ?? profile.gender ?? null;
+    const nextZodiac = zodiacSign === undefined ? (profile.zodiac_sign ?? null) : zodiacSign;
+    const basePayload = {
       p_username: username,
       p_display_name: displayName,
       p_bio: bio,
       p_avatar_url: avatarUrl,
+    };
+    let { data, error } = await supabase.rpc('update_my_profile', {
+      ...basePayload,
+      p_gender: nextGender,
+      p_zodiac_sign: nextZodiac,
     });
+
+    // توافق خلفي إذا لم يُطبَّق ترحيل zodiac/gender بعد.
+    if (error && /function|argument|schema cache|p_gender|p_zodiac_sign/i.test(error.message || '')) {
+      const fallback = await supabase.rpc('update_my_profile', basePayload);
+      data = fallback.data;
+      error = fallback.error;
+      if (!error) {
+        const fallbackProfile = Array.isArray(data) ? data[0] : data;
+        if (fallbackProfile) {
+          set({ profile: { ...(fallbackProfile as UserProfile), gender: nextGender, zodiac_sign: nextZodiac } });
+        }
+        return;
+      }
+    }
 
     if (error) throw error;
     const updatedProfile = Array.isArray(data) ? data[0] : data;

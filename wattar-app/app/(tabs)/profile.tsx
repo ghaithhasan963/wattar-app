@@ -56,6 +56,12 @@ interface LevelRewardPreview {
   } | null;
 }
 
+const ZODIAC_LABELS: Record<string, string> = {
+  aries: 'الحمل', taurus: 'الثور', gemini: 'الجوزاء', cancer: 'السرطان',
+  leo: 'الأسد', virgo: 'العذراء', libra: 'الميزان', scorpio: 'العقرب',
+  sagittarius: 'القوس', capricorn: 'الجدي', aquarius: 'الدلو', pisces: 'الحوت',
+};
+
 export default function ProfileScreen() {
   const router = useRouter();
   const { profile, signOut, updateProfileVisibility } = useAuthStore();
@@ -278,6 +284,12 @@ export default function ProfileScreen() {
                   </AppText>
                 </View>
               ) : null}
+              {profile?.zodiac_sign ? (
+                <View style={styles.chip}>
+                  <Sparkles size={11} color={colors.gold} />
+                  <AppText variant="micro" color={colors.text}>{ZODIAC_LABELS[profile.zodiac_sign] ?? profile.zodiac_sign}</AppText>
+                </View>
+              ) : null}
               <Pressable style={[styles.chip, styles.chipInteractive]} onPress={toggleProfileVisibility} disabled={privacyBusy}>
                 <LockKeyhole size={11} color={colors.gold} />
                 <AppText variant="micro" color={colors.text}>{privacyBusy ? 'جارٍ الحفظ…' : isPrivate ? 'أصدقاء' : 'عام'}</AppText>
@@ -292,17 +304,14 @@ export default function ProfileScreen() {
               <AppText variant="h2" align="center">{(progress?.follower_count ?? 0).toLocaleString()}</AppText>
               <AppText variant="micro" color={colors.textSecondary} align="center">متابعون</AppText>
             </Pressable>
-            <View style={styles.statDivider} />
             <Pressable style={styles.statCard} onPress={() => router.push('/(tabs)/friends')} accessibilityRole="button">
               <AppText variant="h2" align="center">{(progress?.following_count ?? 0).toLocaleString()}</AppText>
               <AppText variant="micro" color={colors.textSecondary} align="center">أتابع</AppText>
             </Pressable>
-            <View style={styles.statDivider} />
             <View style={styles.statCard}>
               <AppText variant="h2" color={colors.gold} align="center">{giftsSent.toLocaleString()}</AppText>
               <AppText variant="micro" color={colors.textSecondary} align="center">هدايا أرسلت</AppText>
             </View>
-            <View style={styles.statDivider} />
             <View style={styles.statCard}>
               <AppText variant="h2" color={colors.teal} align="center">{giftsReceived.toLocaleString()}</AppText>
               <AppText variant="micro" color={colors.textSecondary} align="center">هدايا وصلت</AppText>
@@ -374,15 +383,14 @@ export default function ProfileScreen() {
             <View style={styles.balanceRow}>
               <View style={styles.balanceItem}>
                 <View style={styles.coinsIcon}><Coins size={18} color={colors.gold} /></View>
-                <View>
+                <View style={styles.balanceTextWrap}>
                   <AppText variant="label" color={colors.text}>{Number(profile?.balance_gold ?? 0).toLocaleString()}</AppText>
                   <AppText variant="micro" color={colors.textSecondary}>Coin للاستخدام داخل التطبيق</AppText>
                 </View>
               </View>
-              <View style={styles.balanceDivider} />
               <View style={styles.balanceItem}>
                 <View style={styles.gemsIcon}><Gem size={18} color={colors.teal} /></View>
-                <View>
+                <View style={styles.balanceTextWrap}>
                   <AppText variant="label" color={colors.text}>{Number(profile?.balance_diamond ?? 0).toLocaleString()}</AppText>
                   <AppText variant="micro" color={colors.textSecondary}>Diamond قابل للتحويل أو السحب</AppText>
                 </View>
@@ -526,8 +534,8 @@ const styles = StyleSheet.create({
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.xs, marginTop: space.md },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: space.sm, paddingVertical: 5, borderRadius: 20, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border },
   chipInteractive: { backgroundColor: colors.goldSoft, borderColor: colors.goldLine },
-  statsRow: { flexDirection: 'row', alignItems: 'center', marginTop: space.md, paddingVertical: space.md },
-  statCard: { flex: 1, alignItems: 'center', gap: 2 },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.md, paddingVertical: space.sm, paddingHorizontal: space.xs },
+  statCard: { width: '50%', alignItems: 'center', gap: 2, paddingVertical: space.sm },
   statDivider: { width: 1, height: 28, backgroundColor: colors.border },
   levelCard: { marginTop: space.md },
   levelTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
@@ -547,15 +555,16 @@ const styles = StyleSheet.create({
   walletCard: { marginTop: space.md },
   walletHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   walletLink: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  balanceRow: { flexDirection: 'row', alignItems: 'center', marginTop: space.md },
-  balanceItem: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  balanceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.md },
+  balanceItem: { flexGrow: 1, flexBasis: 140, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  balanceTextWrap: { flex: 1 },
   coinsIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.goldSoft },
   gemsIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tealSoft },
   balanceDivider: { width: 1, height: 32, backgroundColor: colors.border, marginHorizontal: space.sm },
   walletActions: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
   walletAction: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, minHeight: 40, borderRadius: 12, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border },
   quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
-  quickCard: { width: '48.5%', flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  quickCard: { flexGrow: 1, flexBasis: '46%', minWidth: 150, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   quickIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   quickLabel: { flex: 1 },
   referralCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md, padding: space.md, borderRadius: 18, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.goldLine },

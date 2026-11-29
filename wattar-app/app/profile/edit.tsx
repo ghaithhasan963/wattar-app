@@ -14,6 +14,27 @@ import { AppText, Avatar } from '@/components/ui';
 import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,30}$/;
+const GENDER_OPTIONS = [
+  { value: 'female', label: 'أنثى' },
+  { value: 'male', label: 'ذكر' },
+  { value: 'other', label: 'آخر' },
+] as const;
+const ZODIAC_OPTIONS = [
+  { value: 'aries', label: 'الحمل' },
+  { value: 'taurus', label: 'الثور' },
+  { value: 'gemini', label: 'الجوزاء' },
+  { value: 'cancer', label: 'السرطان' },
+  { value: 'leo', label: 'الأسد' },
+  { value: 'virgo', label: 'العذراء' },
+  { value: 'libra', label: 'الميزان' },
+  { value: 'scorpio', label: 'العقرب' },
+  { value: 'sagittarius', label: 'القوس' },
+  { value: 'capricorn', label: 'الجدي' },
+  { value: 'aquarius', label: 'الدلو' },
+  { value: 'pisces', label: 'الحوت' },
+] as const;
+type Gender = typeof GENDER_OPTIONS[number]['value'];
+type ZodiacSign = typeof ZODIAC_OPTIONS[number]['value'];
 
 export default function EditProfileScreen() {
   const router = useRouter();
@@ -23,6 +44,8 @@ export default function EditProfileScreen() {
   const [bio, setBio] = useState(profile?.bio ?? '');
   const [avatarUri, setAvatarUri] = useState<string | null>(profile?.avatar_url ?? null);
   const [localAvatarUri, setLocalAvatarUri] = useState<string | null>(null);
+  const [gender, setGender] = useState<Gender | null>((profile?.gender as Gender | null) ?? null);
+  const [zodiacSign, setZodiacSign] = useState<ZodiacSign | null>((profile?.zodiac_sign as ZodiacSign | null) ?? null);
   const [saving, setSaving] = useState(false);
 
   // Entrance animation
@@ -41,6 +64,8 @@ export default function EditProfileScreen() {
     setDisplayName(profile?.display_name ?? '');
     setBio(profile?.bio ?? '');
     setAvatarUri(profile?.avatar_url ?? null);
+    setGender((profile?.gender as Gender | null) ?? null);
+    setZodiacSign((profile?.zodiac_sign as ZodiacSign | null) ?? null);
   }, [profile]);
 
   const pickAvatar = async () => {
@@ -93,6 +118,8 @@ export default function EditProfileScreen() {
         displayName: normalizedDisplayName,
         bio: normalizedBio,
         avatarUrl: nextAvatarUrl,
+        gender,
+        zodiacSign,
       });
       router.back();
     } catch (error: unknown) {
@@ -201,6 +228,49 @@ export default function EditProfileScreen() {
               </AppText>
             </View>
 
+            <View style={styles.field}>
+              <AppText variant="label">الجنس</AppText>
+              <View style={styles.optionRow}>
+                {GENDER_OPTIONS.map((option) => {
+                  const selected = gender === option.value;
+                  return (
+                    <TouchableOpacity
+                      key={option.value}
+                      style={[styles.optionChip, selected && styles.optionChipSelected]}
+                      onPress={() => setGender(option.value)}
+                      disabled={saving}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                    >
+                      <AppText variant="caption" color={selected ? colors.text : colors.textSecondary}>{option.label}</AppText>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={styles.field}>
+              <AppText variant="label">البرج (اختياري)</AppText>
+              <View style={styles.optionRowWrap}>
+                {ZODIAC_OPTIONS.map((option) => {
+                  const selected = zodiacSign === option.value;
+                  return (
+                    <TouchableOpacity
+                      key={option.value}
+                      style={[styles.optionChip, styles.zodiacChip, selected && styles.optionChipSelected]}
+                      onPress={() => setZodiacSign(selected ? null : option.value)}
+                      disabled={saving}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                    >
+                      <AppText variant="micro" color={selected ? colors.text : colors.textSecondary}>{option.label}</AppText>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              <AppText variant="caption" color={colors.textSecondary} style={styles.helper}>اضغط مرة أخرى لإزالة الاختيار.</AppText>
+            </View>
+
           </View>
         </Card>
 
@@ -263,5 +333,19 @@ const styles = StyleSheet.create({
   bioInput: { minHeight: 120, paddingTop: space.sm },
   helper: { marginTop: -space.xs },
   counter: { textAlign: 'left', marginTop: -space.xs },
+  optionRow: { flexDirection: 'row-reverse', gap: space.sm },
+  optionRowWrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: space.sm },
+  optionChip: {
+    minHeight: 42,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  zodiacChip: { minWidth: 72, paddingHorizontal: space.sm },
+  optionChipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   saveButton: { marginTop: space.lg },
 });
