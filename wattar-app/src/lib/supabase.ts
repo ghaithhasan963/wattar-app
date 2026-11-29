@@ -55,6 +55,9 @@ export const supabase: SupabaseClient = createClient(
       flowType: 'pkce',
       persistSession: true,
       autoRefreshToken: true,
+      // شاشة callback تتبادل الكود صراحةً؛ الكشف التلقائي على الويب
+      // يستهلك الـverifier قبل وصول الشاشة فيفشل التبادل الثاني.
+      detectSessionInUrl: false,
       storage: authStorage,
       storageKey: 'wattar-auth',
     },
