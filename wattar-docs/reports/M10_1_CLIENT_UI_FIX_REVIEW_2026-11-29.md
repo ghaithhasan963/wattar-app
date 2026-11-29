@@ -7,6 +7,7 @@
 | الالتزام | `c316f31` — `M10.1: responsive client UI and neutral copy cleanup` |
 | `npm test` داخل `wattar-app` | 112/112 ناجحة (9 ملفات اختبار) بعد استعادة `node_modules` عبر `npm ci`؛ اختبارات `gridColumns.test.ts` تثبت 1 عمود عند 320dp وعمودين عند 360/390dp للشبكات المتجاوبة |
 | `npx tsc --noEmit` داخل `wattar-app` | نظيف بعد `npm ci` |
+| لوحة الأدمن `wattar-admin` | `npm run typecheck` نظيف و`npm test` 22/22 (4 ملفات) |
 | `git diff --check` قبل الالتزام | نظيف |
 | تحقق جهاز / E2E | **لم يُنفّذ — BLOCKED** |
 | قياس 60FPS | **لم يُنفّذ — BLOCKED** |
