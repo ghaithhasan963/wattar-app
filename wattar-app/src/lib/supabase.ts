@@ -2,6 +2,7 @@
  * Wattar App — عميل Supabase المشترك
  * @version 1.0.0
  */
+import { Platform } from 'react-native';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -17,6 +18,35 @@ import {
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://YOUR_PROJECT.supabase.co';
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? 'placeholder';
 
+// على الويب لا يعمل AsyncStorage أثناء SSR (لا `window`)؛ نستخدم localStorage في المتصفح
+// وذاكرة مؤقتة أثناء توليد المسارات، بينما يبقى AsyncStorage هو المخزن على الجوال.
+const memoryAuthStore = new Map<string, string>();
+
+const webAuthStorage = {
+  getItem: async (key: string): Promise<string | null> => {
+    if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+      return window.localStorage.getItem(key);
+    }
+    return memoryAuthStore.get(key) ?? null;
+  },
+  setItem: async (key: string, value: string): Promise<void> => {
+    if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+      window.localStorage.setItem(key, value);
+      return;
+    }
+    memoryAuthStore.set(key, value);
+  },
+  removeItem: async (key: string): Promise<void> => {
+    if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+      window.localStorage.removeItem(key);
+      return;
+    }
+    memoryAuthStore.delete(key);
+  },
+};
+
+const authStorage = Platform.OS === 'web' ? webAuthStorage : AsyncStorage;
+
 export const supabase: SupabaseClient = createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY,
@@ -25,7 +55,7 @@ export const supabase: SupabaseClient = createClient(
       flowType: 'pkce',
       persistSession: true,
       autoRefreshToken: true,
-      storage: AsyncStorage,
+      storage: authStorage,
       storageKey: 'wattar-auth',
     },
     realtime: {
