@@ -236,7 +236,13 @@ export default function WalletScreen() {
           </Card>
         ) : null}
 
-        {!access ? (
+        {loading && !access ? (
+          <Card padded style={styles.loadingCard}>
+            <Skeleton width="55%" height={22} borderRadius={radius.xs} />
+            <Skeleton width="100%" height={46} borderRadius={radius.md} style={styles.skeletonBlock} />
+            <Skeleton width="80%" height={46} borderRadius={radius.md} style={styles.skeletonBlock} />
+          </Card>
+        ) : !access ? (
           <Card padded style={styles.gateCard}>
             <View style={styles.gateContent}>
               <View style={styles.gateIcon}>
@@ -1192,6 +1198,8 @@ const styles = StyleSheet.create({
   errorCard: { marginTop: space.md, marginBottom: space.md },
   errorContent: { alignItems: 'center', gap: space.md },
   retryButton: { marginTop: space.xs },
+  loadingCard: { marginTop: space.md, marginBottom: space.md, gap: space.sm },
+  skeletonBlock: { marginTop: space.xs },
   gateCard: { marginTop: space.md, marginBottom: space.md },
   gateContent: { alignItems: 'center', gap: space.md },
   gateIcon: {
