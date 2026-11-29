@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -184,7 +184,12 @@ export default function RandomVoiceScreen() {
         <View style={{ width: 42 }} />
       </View>
 
-      <View style={styles.content}>
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.contentInner}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <Card padded={false} radiusSize="xl" style={styles.heroCard}>
           <LinearGradient colors={gradients.cardGlow} style={StyleSheet.absoluteFill} />
           <View style={styles.heroInner}>
@@ -232,7 +237,7 @@ export default function RandomVoiceScreen() {
         <AppText variant="micro" color={colors.textMuted} style={{ textAlign: 'center', marginTop: 16, paddingHorizontal: 24, lineHeight: 18 }}>
           بالمطابقة أنت توافق على احترام قواعد المجتمع. يمكنك المغادرة أو الإبلاغ في أي وقت داخل الغرفة.
         </AppText>
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -243,7 +248,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: space.lg, paddingBottom: 12,
   },
-  content: { flex: 1, paddingHorizontal: space.lg, paddingTop: 24 },
+  content: { flex: 1, paddingHorizontal: space.lg },
+  contentInner: { flexGrow: 1, paddingTop: 24, paddingBottom: 24 },
   heroCard: { overflow: 'hidden', borderColor: colors.borderStrong },
   heroInner: { padding: 24, alignItems: 'center' },
   iconRing: {
