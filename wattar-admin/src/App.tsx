@@ -37,6 +37,7 @@ import { NotificationsPage } from '@/pages/NotificationsPage';
 import { SupportPage } from '@/pages/SupportPage';
 import { AlertsPage } from '@/pages/AlertsPage';
 import { StaffPage } from '@/pages/StaffPage';
+import { GenderVerificationPage } from '@/pages/GenderVerificationPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -153,6 +154,14 @@ export default function App() {
             element={
               <ProtectedRoute permission="users.view">
                 <UsersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/gender-verification"
+            element={
+              <ProtectedRoute permission="users.view">
+                <GenderVerificationPage />
               </ProtectedRoute>
             }
           />
