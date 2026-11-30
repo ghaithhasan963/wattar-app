@@ -5,15 +5,20 @@
  */
 import React, { useRef, useState } from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet, Alert, ScrollView, Animated, Easing,
+  View, Pressable, StyleSheet, Alert, ScrollView, Animated, Easing,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
+import { Dice5, Minus, Plus, TrendingUp, TrendingDown } from 'lucide-react-native';
 import { callFunction } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { Dice5, Minus, Plus, TrendingUp, TrendingDown } from 'lucide-react-native';
-import { StatusBar } from 'expo-status-bar';
-import { colors, fonts } from '@/lib/theme';
 import { usePreferencesStore } from '@/store/preferences';
+import { colors, gradients, radius, space } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { AppText, Button, Card, Reveal, ResponsiveGrid } from '@/components/ui';
+import {
+  GameStage, GameResultBanner, GameMetric, GameActionButton,
+} from '@/components/GameStage';
 import { GameHeader } from '@/components/GameHeader';
 import { GameBetControl, parseValidGameBet } from '@/components/GameBetControl';
 import { GameHistoryCard, GameOddsCard, GameTestModeRow } from '@/components/GamePanels';
@@ -30,7 +35,6 @@ interface DiceResponse {
 }
 
 export default function DiceGame() {
-  const insets = useSafeAreaInsets();
   const { profile, loadProfile } = useAuthStore();
   const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
   const { find } = usePublicGames();
@@ -148,244 +152,245 @@ export default function DiceGame() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled">
-      <StatusBar style="light" />
-      <GameHeader
-        title={game?.display_name ?? 'نرد'}
-        subtitle={game?.description ?? 'توقع أعلى أو أدنى من حدّك، ثم شاهد النتيجة.'}
-        balance={profile?.balance_gold ?? 0}
-      />
+    <Screen>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <StatusBar style="light" />
 
-      <GameTestModeRow
-        enabled={game?.test_mode_enabled === true}
-        value={testMode}
-        onChange={setTestMode}
-      />
+        <Reveal index={0}>
+          <GameHeader
+            title={game?.display_name ?? 'نرد'}
+            subtitle={game?.description ?? 'توقع أعلى أو أدنى من حدّك، ثم شاهد النتيجة.'}
+            balance={profile?.balance_gold ?? 0}
+            accent={colors.teal}
+            badge="1–100"
+          />
+        </Reveal>
 
-      <View style={styles.diceContainer}>
-        {rolling ? (
-          <Animated.View style={{
-            transform: [
-              { translateY: dieBounce.interpolate({ inputRange: [0, 1], outputRange: [0, -38] }) },
-              { scale: dieBounce.interpolate({ inputRange: [0, 1], outputRange: [1, 0.86] }) },
-              { rotate: dieRotation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) },
-            ],
-          }}>
-            <Dice5 size={122} color={colors.roomPrimary} />
-          </Animated.View>
-        ) : result ? (
-          <Animated.View
-            style={[
-              styles.diceResult,
-              result.won ? styles.diceWin : styles.diceLose,
-              { transform: [{ scale: resultScale }] },
-            ]}
+        <Reveal index={1}>
+          <GameTestModeRow
+            enabled={game?.test_mode_enabled === true}
+            value={testMode}
+            onChange={setTestMode}
+          />
+        </Reveal>
+
+        <Reveal index={2}>
+          <GameStage
+            title="جولة النرد"
+            caption="الرقم يظهر بعد الرمي."
+            badge="نرد"
+            accent={colors.teal}
           >
-            <Text style={styles.diceNumber}>{result.roll}</Text>
-          </Animated.View>
-        ) : (
-          <View style={styles.dicePlaceholder}>
-            <Dice5 size={122} color={colors.roomElevated} />
-          </View>
-        )}
-      </View>
+            <View style={styles.diceArea}>
+              {rolling ? (
+                <Animated.View style={{
+                  transform: [
+                    { translateY: dieBounce.interpolate({ inputRange: [0, 1], outputRange: [0, -38] }) },
+                    { scale: dieBounce.interpolate({ inputRange: [0, 1], outputRange: [1, 0.86] }) },
+                    { rotate: dieRotation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) },
+                  ],
+                }}>
+                  <View style={[styles.dieFace, { borderColor: colors.borderStrong }]}>
+                    <LinearGradient colors={gradients.primarySoft} style={StyleSheet.absoluteFill} pointerEvents="none" />
+                    <Dice5 size={64} color={colors.teal} />
+                  </View>
+                </Animated.View>
+              ) : result ? (
+                <Animated.View style={{ transform: [{ scale: resultScale }] }}>
+                  <View style={[
+                    styles.dieFace,
+                    {
+                      borderColor: result.won ? colors.tealLine : colors.dangerLine,
+                      backgroundColor: result.won ? colors.tealSoft : colors.dangerSoft,
+                    },
+                  ]}>
+                    <LinearGradient
+                      colors={result.won ? gradients.teal : gradients.danger}
+                      style={StyleSheet.absoluteFill}
+                      pointerEvents="none"
+                    />
+                    <AppText variant="display" align="center" color={colors.text}>{result.roll}</AppText>
+                  </View>
+                </Animated.View>
+              ) : (
+                <View style={styles.dieFace}>
+                  <LinearGradient colors={gradients.card} style={StyleSheet.absoluteFill} pointerEvents="none" />
+                  <Dice5 size={64} color={colors.textMuted} />
+                </View>
+              )}
+            </View>
 
-      {result && (
-        <View style={[styles.resultBanner, result.won ? styles.winBanner : styles.loseBanner]}>
-          <Text style={styles.resultText}>
-            {result.won
-              ? `🎉 الرقم ${result.roll} — ربحت ${result.payout.toLocaleString()} Coin (×${result.mult})`
-              : `الرقم ${result.roll} — خسرت`}
-          </Text>
-        </View>
-      )}
+            <View style={styles.metricsRow}>
+              <GameMetric label="احتمال الفوز" value={formatPercent(quote.pWin * 100)} accent={colors.teal} />
+              <GameMetric label="المضاعف" value={`×${quote.multiplier.toFixed(2)}`} accent={colors.gold} />
+              <GameMetric label="RTP" value={formatPercent(rtp)} accent={colors.text} />
+            </View>
 
-      <View style={styles.targetCard}>
-        <View style={styles.targetHeading}>
-          <Text style={styles.targetLabel}>حدّ التوقع</Text>
-          <Text style={styles.targetRange}>من 2 إلى 98</Text>
-        </View>
-        <View style={styles.targetStepper}>
-          <TouchableOpacity
-            style={styles.stepButton}
-            onPress={() => changeTarget(-1)}
-            disabled={Number(target) <= 2 || loading}
-            accessibilityRole="button"
-            accessibilityLabel="خفض حد التوقع"
-          >
-            <Minus size={18} color={colors.roomText} />
-          </TouchableOpacity>
-          <View style={styles.targetValueCard}>
-            <Text style={styles.targetValue}>{Number(target)}</Text>
-            <Text style={styles.targetValueCaption}>من 100</Text>
-          </View>
-          <TouchableOpacity
-            style={styles.stepButton}
-            onPress={() => changeTarget(1)}
-            disabled={Number(target) >= 98 || loading}
-            accessibilityRole="button"
-            accessibilityLabel="رفع حد التوقع"
-          >
-            <Plus size={18} color={colors.roomText} />
-          </TouchableOpacity>
-        </View>
-        <Text style={styles.targetSummary}>
-          {direction === 'under'
-            ? `تربح إذا كانت النتيجة من 1 إلى ${Number(target) - 1}`
-            : `تربح إذا كانت النتيجة من ${Number(target) + 1} إلى 100`}
-        </Text>
-        <View style={styles.targetPresets}>
-          {[25, 50, 75].map((preset) => (
-            <TouchableOpacity
-              key={preset}
-              style={[styles.targetPreset, Number(target) === preset && styles.targetPresetActive]}
-              onPress={() => setTarget(String(preset))}
-              disabled={loading}
-              accessibilityRole="button"
-              accessibilityState={{ selected: Number(target) === preset, disabled: loading }}
-            >
-              <Text style={[styles.targetPresetText, Number(target) === preset && styles.targetPresetTextActive]}>
-                {preset}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
+            {result ? (
+              <GameResultBanner
+                won={result.won}
+                title={result.won ? `ربحت ${result.payout.toLocaleString()} Coin` : 'لم تربح هذه الجولة'}
+                detail={`الرقم ${result.roll}${result.won ? ` · مضاعف ×${result.mult}` : ''}`}
+              />
+            ) : null}
+          </GameStage>
+        </Reveal>
 
-      <View style={styles.controlsCard}>
-        <View style={styles.directionRow}>
-          <TouchableOpacity
-            style={[styles.dirBtn, direction === 'under' && styles.dirBtnActive]}
-            onPress={() => setDirection('under')}
-          >
-            <TrendingDown size={18} color={direction === 'under' ? colors.text : colors.textMuted} />
-            <Text style={[styles.dirText, direction === 'under' && styles.dirTextActive]}>تحت {Number(target) - 1}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.dirBtn, direction === 'over' && styles.dirBtnActive]}
-            onPress={() => setDirection('over')}
-          >
-            <TrendingUp size={18} color={direction === 'over' ? colors.text : colors.textMuted} />
-            <Text style={[styles.dirText, direction === 'over' && styles.dirTextActive]}>فوق {Number(target)}</Text>
-          </TouchableOpacity>
-        </View>
+        <Reveal index={3}>
+          <Card padded radiusSize="lg" style={styles.sectionCard}>
+            <View style={styles.sectionHeading}>
+              <AppText variant="title" color={colors.text}>حدّ التوقع</AppText>
+              <AppText variant="micro" color={colors.textSecondary}>من 2 إلى 98</AppText>
+            </View>
 
-        <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>احتمال الفوز</Text>
-            <Text style={styles.statValue}>{formatPercent(quote.pWin * 100)}</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>المضاعف المعلن</Text>
-            <Text style={styles.statValue}>{quote.multiplier.toFixed(2)}x</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>RTP</Text>
-            <Text style={styles.statValue}>{formatPercent(rtp)}</Text>
-          </View>
-        </View>
+            <View style={styles.stepperRow}>
+              <Pressable
+                style={[styles.stepButton, { opacity: Number(target) <= 2 || loading ? 0.4 : 1 }]}
+                onPress={() => changeTarget(-1)}
+                disabled={Number(target) <= 2 || loading}
+                accessibilityRole="button"
+                accessibilityLabel="خفض حد التوقع"
+              >
+                <Minus size={18} color={colors.text} />
+              </Pressable>
+              <View style={styles.targetValue}>
+                <AppText variant="h1" align="center" color={colors.gold}>{Number(target)}</AppText>
+                <AppText variant="micro" align="center" color={colors.textSecondary}>من 100</AppText>
+              </View>
+              <Pressable
+                style={[styles.stepButton, { opacity: Number(target) >= 98 || loading ? 0.4 : 1 }]}
+                onPress={() => changeTarget(1)}
+                disabled={Number(target) >= 98 || loading}
+                accessibilityRole="button"
+                accessibilityLabel="رفع حد التوقع"
+              >
+                <Plus size={18} color={colors.text} />
+              </Pressable>
+            </View>
 
-        <GameBetControl
-          value={betAmount}
-          balance={profile?.balance_gold ?? 0}
-          disabled={loading || rolling}
-          onChange={setBetAmount}
-        />
-        {game ? (
-          <Text style={styles.limitHint}>
-            الحد: {game.min_bet.toLocaleString()} – {game.max_bet.toLocaleString()} Coin
-          </Text>
-        ) : null}
+            <AppText variant="caption" color={colors.textSecondary} align="center">
+              {direction === 'under'
+                ? `تربح إذا كانت النتيجة من 1 إلى ${Number(target) - 1}`
+                : `تربح إذا كانت النتيجة من ${Number(target) + 1} إلى 100`}
+            </AppText>
 
-        <TouchableOpacity
-          style={[styles.playButton, (rolling || loading || validBet === null) && styles.playButtonDisabled]}
-          onPress={play}
-          disabled={rolling || loading || validBet === null}
-        >
-          <Text style={styles.playButtonText}>
-            {rolling ? '🎲 يدور...' : loading ? 'جاري...' : 'ارمِ النرد'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+            <ResponsiveGrid minColumnWidth={76} maxColumns={3} horizontalPadding={space.lg * 4}>
+              {[25, 50, 75].map((preset) => (
+                <Button
+                  key={preset}
+                  label={String(preset)}
+                  size="sm"
+                  fullWidth
+                  variant={Number(target) === preset ? 'teal' : 'ghost'}
+                  onPress={() => setTarget(String(preset))}
+                  disabled={loading}
+                />
+              ))}
+            </ResponsiveGrid>
+          </Card>
+        </Reveal>
 
-      <GameOddsCard game={game} />
-      <GameHistoryCard gameType="dice" refreshKey={historyKey} />
-    </ScrollView>
+        <Reveal index={4}>
+          <Card padded radiusSize="lg" style={styles.sectionCard}>
+            <ResponsiveGrid minColumnWidth={76} maxColumns={2} horizontalPadding={space.lg * 4}>
+              <Button
+                label={`تحت ${Number(target) - 1}`}
+                size="sm"
+                fullWidth
+                variant={direction === 'under' ? 'teal' : 'ghost'}
+                onPress={() => setDirection('under')}
+                icon={<TrendingDown size={16} color={direction === 'under' ? colors.inkTeal : colors.textSecondary} />}
+              />
+              <Button
+                label={`فوق ${Number(target)}`}
+                size="sm"
+                fullWidth
+                variant={direction === 'over' ? 'teal' : 'ghost'}
+                onPress={() => setDirection('over')}
+                icon={<TrendingUp size={16} color={direction === 'over' ? colors.inkTeal : colors.textSecondary} />}
+              />
+            </ResponsiveGrid>
+
+            <GameBetControl
+              value={betAmount}
+              balance={profile?.balance_gold ?? 0}
+              disabled={loading || rolling}
+              onChange={setBetAmount}
+            />
+            {game ? (
+              <AppText variant="micro" color={colors.textSecondary} align="right">
+                الحد: {game.min_bet.toLocaleString()} – {game.max_bet.toLocaleString()} Coin
+              </AppText>
+            ) : null}
+
+            <GameActionButton
+              label={rolling ? 'يدور...' : loading ? 'جاري...' : 'ارمِ النرد'}
+              variant="teal"
+              onPress={play}
+              disabled={rolling || loading || validBet === null}
+            />
+          </Card>
+        </Reveal>
+
+        <Reveal index={5}>
+          <GameOddsCard game={game} />
+        </Reveal>
+        <Reveal index={6}>
+          <GameHistoryCard gameType="dice" refreshKey={historyKey} />
+        </Reveal>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.roomBackground },
-  content: { padding: 16, paddingTop: 58, paddingBottom: 32 },
-  diceContainer: { alignItems: 'center', marginVertical: 16, minHeight: 132, justifyContent: 'center' },
-  dicePlaceholder: { padding: 20 },
-  diceResult: {
-    width: 122,
-    height: 122,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 3,
+  scroll: { flex: 1 },
+  content: {
+    paddingHorizontal: space.lg,
+    paddingBottom: space.xxxl,
+    gap: space.md,
   },
-  diceWin: { backgroundColor: colors.tealGlow, borderColor: colors.roomTeal },
-  diceLose: { backgroundColor: colors.dangerGlow, borderColor: colors.danger },
-  diceNumber: { fontSize: 56, fontFamily: fonts.black, color: colors.roomText },
-  resultBanner: { padding: 12, borderRadius: 10, alignItems: 'center', marginBottom: 12 },
-  winBanner: { backgroundColor: colors.tealHaze, borderWidth: 1, borderColor: colors.roomTeal },
-  loseBanner: { backgroundColor: colors.dangerGlow, borderWidth: 1, borderColor: colors.danger },
-  resultText: { color: colors.roomText, fontSize: 14, fontFamily: fonts.bold },
-  targetCard: { backgroundColor: colors.roomSurface, borderRadius: 14, padding: 16, marginBottom: 12 },
-  targetHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  targetLabel: { color: colors.roomText, fontSize: 13, fontFamily: fonts.bold },
-  targetRange: { color: colors.roomMuted, fontSize: 10, fontFamily: fonts.semibold },
-  targetStepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginTop: 13 },
-  stepButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+  diceArea: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.roomElevated,
+    minHeight: space.lg * 8,
+  },
+  dieFace: {
+    width: 96,
+    height: 96,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  targetValueCard: { minWidth: 92, alignItems: 'center', paddingVertical: 6 },
-  targetValue: { color: colors.gold, fontSize: 32, fontFamily: fonts.black },
-  targetValueCaption: { color: colors.roomMuted, fontSize: 10, fontFamily: fonts.semibold },
-  targetSummary: { color: colors.roomText, fontSize: 11, fontFamily: fonts.semibold, textAlign: 'center', marginTop: 12 },
-  targetPresets: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  targetPreset: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 9, backgroundColor: colors.roomElevated },
-  targetPresetActive: { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary },
-  targetPresetText: { color: colors.roomMuted, fontSize: 11, fontFamily: fonts.bold },
-  targetPresetTextActive: { color: colors.roomText },
-  controlsCard: { backgroundColor: colors.roomSurface, borderRadius: 16, padding: 16 },
-  directionRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  dirBtn: {
-    flex: 1,
+  metricsRow: { flexDirection: 'row', gap: space.sm },
+  sectionCard: { gap: space.md },
+  sectionHeading: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: colors.roomElevated,
+    justifyContent: 'space-between',
+    gap: space.sm,
   },
-  dirBtnActive: { backgroundColor: colors.roomPrimary },
-  dirText: { color: colors.roomMuted, fontSize: 14, fontFamily: fonts.semibold },
-  dirTextActive: { color: colors.roomText },
-  statsRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  statBox: { flex: 1, backgroundColor: colors.roomElevated, borderRadius: 8, padding: 9, alignItems: 'center' },
-  statLabel: { color: colors.roomMuted, fontSize: 10 },
-  statValue: { color: colors.gold, fontSize: 14, fontFamily: fonts.black, marginTop: 4 },
-  limitHint: { color: colors.roomMuted, fontSize: 10, textAlign: 'right', marginTop: 8 },
-  playButton: {
-    backgroundColor: colors.roomTeal,
-    height: 50,
-    borderRadius: 12,
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
+  stepButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 14,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
   },
-  playButtonDisabled: { opacity: 0.5 },
-  playButtonText: { color: colors.background, fontSize: 16, fontFamily: fonts.black },
+  targetValue: { flex: 1, minWidth: 0, alignItems: 'center', gap: space.xs },
 });

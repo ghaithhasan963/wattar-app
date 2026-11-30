@@ -5,18 +5,23 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet, Animated, Easing, Alert, ScrollView,
+  View, TextInput, StyleSheet, Animated, Easing, Alert, ScrollView,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
+import { Plane } from 'lucide-react-native';
 import { callFunction } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { Plane } from 'lucide-react-native';
-import { StatusBar } from 'expo-status-bar';
-import { colors, fonts } from '@/lib/theme';
 import { usePreferencesStore } from '@/store/preferences';
+import { colors, fonts, gradients, motion, radius, shadow, space } from '@/lib/theme';
 import { GameHeader } from '@/components/GameHeader';
 import { GameBetControl, parseValidGameBet } from '@/components/GameBetControl';
 import { GameHistoryCard, GameOddsCard, GameTestModeRow } from '@/components/GamePanels';
+import {
+  GameActionButton, GameMetric, GameResultBanner, GameStage,
+} from '@/components/GameStage';
+import { AppText, Button, Card, Reveal, ResponsiveGrid } from '@/components/ui';
+import { Screen } from '@/components/ui/Screen';
 import { usePublicGames } from '@/hooks/usePublicGames';
 import { aviatorWinProbability, formatPercent, newIdempotencyKey } from '@/lib/gameConfig';
 
@@ -30,7 +35,6 @@ interface AviatorResponse {
 }
 
 export default function AviatorGame() {
-  const insets = useSafeAreaInsets();
   const { profile, loadProfile } = useAuthStore();
   const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
   const { find } = usePublicGames();
@@ -47,6 +51,7 @@ export default function AviatorGame() {
   const [loading, setLoading] = useState(false);
   const multAnim = useRef(new Animated.Value(1)).current;
   const flightAnim = useRef(new Animated.Value(0)).current;
+  const resultFade = useRef(new Animated.Value(0)).current;
   const lastRendered = useRef(1);
   const validBet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
   const targetValue = Number(cashoutMult);
@@ -66,6 +71,16 @@ export default function AviatorGame() {
       multAnim.stopAnimation();
     };
   }, [multAnim]);
+
+  useEffect(() => {
+    resultFade.setValue(0);
+    if (!result) return;
+    Animated.timing(resultFade, {
+      toValue: 1,
+      duration: reduceMotion ? 0 : motion.base,
+      useNativeDriver: true,
+    }).start();
+  }, [result, resultFade, reduceMotion]);
 
   const play = async () => {
     const bet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
@@ -153,178 +168,221 @@ export default function AviatorGame() {
   const crashed = result !== null && !result.won;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled">
+    <Screen>
       <StatusBar style="light" />
-      <GameHeader
-        title={game?.display_name ?? 'طيارة المضاعفات'}
-        subtitle={game?.description ?? 'حدّد مضاعف السحب قبل الإقلاع. الطيارة تطير حتى نقطة انهيار يحددها الخادم.'}
-        balance={profile?.balance_gold ?? 0}
-      />
-
-      <GameTestModeRow
-        enabled={game?.test_mode_enabled === true}
-        value={testMode}
-        onChange={setTestMode}
-      />
-
-      <View style={styles.gameArea}>
-        <View style={styles.flightGrid} pointerEvents="none">
-          {[0, 1, 2, 3].map((line) => <View key={`h-${line}`} style={[styles.gridLine, { top: 28 + line * 40 }]} />)}
-          {[0, 1, 2, 3, 4].map((line) => <View key={`v-${line}`} style={[styles.gridVertical, { left: 30 + line * 62 }]} />)}
-        </View>
-        {(isFlying || result) && (
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.plane,
-              { transform: [{ translateX: planeX }, { translateY: planeY }, { rotate: planeRotation }] },
-            ]}
-          >
-            <Plane size={30} color={crashed ? colors.danger : colors.gold} />
-          </Animated.View>
-        )}
-        <View style={styles.multDisplay}>
-          {isFlying || result ? (
-            <Text style={[styles.multiplier, crashed && styles.multiplierCrash]}>
-              {multiplier.toFixed(2)}x
-            </Text>
-          ) : (
-            <Text style={styles.placeholder}>ضع رهانك وابدأ الرحلة</Text>
-          )}
-          {result && (
-            <Text style={[styles.resultText, result.won ? styles.winText : styles.loseText]}>
-              {result.won
-                ? `ربحت ${result.payout.toLocaleString()} Coin!`
-                : `انهارت عند ${result.crash.toFixed(2)}x`}
-            </Text>
-          )}
-        </View>
-      </View>
-
-      <View style={styles.controlsCard}>
-        <GameBetControl
-          value={betAmount}
-          balance={profile?.balance_gold ?? 0}
-          disabled={loading || isFlying}
-          onChange={setBetAmount}
-        />
-        {game ? (
-          <Text style={styles.limitHint}>
-            الحد: {game.min_bet.toLocaleString()} – {game.max_bet.toLocaleString()} Coin
-          </Text>
-        ) : null}
-
-        <View style={styles.inputGroup}>
-          <View style={styles.inputHeading}>
-            <Text style={styles.inputLabel}>السحب التلقائي عند (x)</Text>
-            <Text style={styles.probability}>
-              احتمال الوصول {formatPercent(targetProbability * 100)}
-            </Text>
-          </View>
-          <TextInput
-            style={styles.input}
-            value={cashoutMult}
-            onChangeText={setCashoutMult}
-            keyboardType="decimal-pad"
-            placeholder="2.0"
-            placeholderTextColor={colors.textMuted}
-            editable={!loading && !isFlying}
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <Reveal index={0}>
+          <GameHeader
+            title={game?.display_name ?? 'طيارة المضاعفات'}
+            subtitle={game?.description ?? 'حدّد مضاعف السحب قبل الإقلاع. الطيارة تطير حتى نقطة انهيار يحددها الخادم.'}
+            balance={profile?.balance_gold ?? 0}
+            accent={colors.gold}
+            badge={`أقصى سحب ${maxMultiplier}x`}
           />
-          <View style={styles.targetPresets}>
-            {['1.5', '2', '3', '5'].map((preset) => (
-              <TouchableOpacity
-                key={preset}
-                style={[styles.targetPreset, cashoutMult === preset && styles.targetPresetActive]}
-                onPress={() => setCashoutMult(preset)}
+        </Reveal>
+
+        <Reveal index={1}>
+          <GameTestModeRow
+            enabled={game?.test_mode_enabled === true}
+            value={testMode}
+            onChange={setTestMode}
+          />
+        </Reveal>
+
+        <Reveal index={2}>
+          <GameStage
+            title="مسار الرحلة"
+            caption="المضاعف حتى لحظة السحب أو الانهيار."
+            badge={isFlying ? 'جارية' : result ? (result.won ? 'سحب' : 'انهيار') : 'جاهزة'}
+            accent={crashed ? colors.danger : colors.teal}
+          >
+            <View style={styles.sky}>
+              <LinearGradient colors={gradients.stageGlow} style={StyleSheet.absoluteFill} pointerEvents="none" />
+              <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                {[0, 1, 2].map((line) => (
+                  <View key={`h-${line}`} style={[styles.gridLine, { top: 48 + line * 44 }]} />
+                ))}
+                {[1, 2, 3].map((line) => (
+                  <View key={`v-${line}`} style={[styles.gridVertical, { left: `${line * 25}%` }]} />
+                ))}
+              </View>
+              {(isFlying || result) && (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.plane,
+                    { transform: [{ translateX: planeX }, { translateY: planeY }, { rotate: planeRotation }] },
+                  ]}
+                >
+                  <Plane size={30} color={crashed ? colors.danger : colors.teal} />
+                </Animated.View>
+              )}
+              <View style={styles.readout}>
+                <AppText variant="micro" color={colors.textSecondary} align="center">المضاعف الحالي</AppText>
+                {isFlying || result ? (
+                  <AppText
+                    variant="display"
+                    color={crashed ? colors.danger : colors.teal}
+                    align="center"
+                    style={styles.multiplier}
+                  >
+                    {multiplier.toFixed(2)}x
+                  </AppText>
+                ) : (
+                  <AppText variant="label" color={colors.textSecondary} align="center" style={styles.readoutCaption}>
+                    ضع رهانك وابدأ الرحلة
+                  </AppText>
+                )}
+              </View>
+            </View>
+
+            <View style={styles.metricsRow}>
+              <GameMetric label="هدف السحب" value={`${cashoutMult}x`} accent={colors.teal} />
+              <GameMetric label="احتمال الوصول" value={formatPercent(targetProbability * 100)} accent={colors.gold} />
+            </View>
+
+            {result ? (
+              <Animated.View style={{ opacity: resultFade }}>
+                <GameResultBanner
+                  won={result.won}
+                  title={result.won ? `سحب عند ${multiplier.toFixed(2)}x` : 'انهيار الرحلة'}
+                  detail={result.won
+                    ? `العائد ${result.payout.toLocaleString()} Coin`
+                    : `نقطة الانهيار ${result.crash.toFixed(2)}x`}
+                />
+              </Animated.View>
+            ) : null}
+          </GameStage>
+        </Reveal>
+
+        <Reveal index={3}>
+          <Card padded>
+            <View style={styles.controls}>
+              <AppText variant="h2" color={colors.text}>إعداد الجولة</AppText>
+
+              <GameBetControl
+                value={betAmount}
+                balance={profile?.balance_gold ?? 0}
                 disabled={loading || isFlying}
-                accessibilityRole="button"
-                accessibilityState={{ selected: cashoutMult === preset, disabled: loading || isFlying }}
+                onChange={setBetAmount}
+              />
+              {game ? (
+                <AppText variant="caption" color={colors.textSecondary} align="right">
+                  الحد: {game.min_bet.toLocaleString()} – {game.max_bet.toLocaleString()} Coin
+                </AppText>
+              ) : null}
+
+              <View style={styles.inputHeading}>
+                <AppText variant="label" color={colors.text}>السحب التلقائي عند (x)</AppText>
+                <AppText variant="micro" color={colors.teal}>
+                  احتمال الوصول {formatPercent(targetProbability * 100)}
+                </AppText>
+              </View>
+              <TextInput
+                style={styles.input}
+                value={cashoutMult}
+                onChangeText={setCashoutMult}
+                keyboardType="decimal-pad"
+                placeholder="2.0"
+                placeholderTextColor={colors.textMuted}
+                editable={!loading && !isFlying}
+                accessibilityLabel="مضاعف السحب التلقائي"
+              />
+              <ResponsiveGrid
+                minColumnWidth={100}
+                maxColumns={2}
+                gap={space.sm}
+                horizontalPadding={space.lg * 4}
               >
-                <Text style={[styles.targetPresetText, cashoutMult === preset && styles.targetPresetTextActive]}>
-                  {preset}x
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          <Text style={styles.targetHint}>
-            RTP المعلن {formatPercent(rtp)}
-          </Text>
-        </View>
+                {['1.5', '2', '3', '5'].map((preset) => (
+                  <Button
+                    key={preset}
+                    label={`${preset}x`}
+                    size="sm"
+                    variant={cashoutMult === preset ? 'teal' : 'ghost'}
+                    fullWidth
+                    onPress={() => setCashoutMult(preset)}
+                    disabled={loading || isFlying}
+                    haptic="none"
+                  />
+                ))}
+              </ResponsiveGrid>
+              <AppText variant="caption" color={colors.textSecondary} align="right">
+                RTP المعلن {formatPercent(rtp)}
+              </AppText>
 
-        <TouchableOpacity
-          style={[styles.playButton, (loading || validBet === null) && styles.playButtonDisabled]}
-          onPress={play}
-          disabled={loading || isFlying || validBet === null}
-        >
-          <Plane size={20} color={colors.inkDark} />
-          <Text style={styles.playButtonText}>
-            {loading ? 'جاري...' : isFlying ? 'تطير...' : 'إقلاع 🚀'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+              <GameActionButton
+                label={loading ? 'جاري...' : isFlying ? 'تطير...' : 'إقلاع'}
+                onPress={play}
+                variant="teal"
+                icon={<Plane size={18} color={colors.inkTeal} />}
+                loading={loading}
+                disabled={loading || isFlying || validBet === null}
+              />
+            </View>
+          </Card>
+        </Reveal>
 
-      <GameOddsCard game={game} />
-      <GameHistoryCard gameType="aviator" refreshKey={historyKey} />
-    </ScrollView>
+        <Reveal index={4}>
+          <GameOddsCard game={game} />
+        </Reveal>
+        <Reveal index={5}>
+          <GameHistoryCard gameType="aviator" refreshKey={historyKey} />
+        </Reveal>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.roomBackground },
-  content: { padding: 16, paddingTop: 58, paddingBottom: 32 },
-  gameArea: {
-    backgroundColor: colors.roomBackground,
-    borderRadius: 24,
-    padding: 24,
-    alignItems: 'center',
-    minHeight: 280,
-    justifyContent: 'center',
+  scroll: { flex: 1 },
+  content: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    paddingBottom: space.xxxl,
+    gap: space.md,
+  },
+  sky: {
+    minHeight: 236,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: colors.borderSoft,
+    backgroundColor: colors.backgroundDeep,
     overflow: 'hidden',
-    marginTop: 12,
-  },
-  flightGrid: { ...StyleSheet.absoluteFill, opacity: 0.6 },
-  gridLine: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.borderSoft },
-  gridVertical: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: colors.borderSoft },
-  plane: { position: 'absolute', left: '50%', bottom: 60, zIndex: 2 },
-  multDisplay: { alignItems: 'center', zIndex: 3, minHeight: 88, justifyContent: 'center' },
-  multiplier: { color: colors.roomTeal, fontSize: 60, fontFamily: fonts.black, textShadowColor: colors.tealEdge, textShadowRadius: 18 },
-  multiplierCrash: { color: colors.danger },
-  placeholder: { color: colors.roomMuted, fontSize: 16 },
-  resultText: { fontSize: 14, marginTop: 8, fontFamily: fonts.semibold },
-  winText: { color: colors.roomTeal },
-  loseText: { color: colors.danger },
-  controlsCard: { backgroundColor: colors.roomSurface, borderRadius: 16, padding: 16, marginTop: 16 },
-  limitHint: { color: colors.roomMuted, fontSize: 10, textAlign: 'right', marginTop: 8 },
-  inputGroup: { marginTop: 14 },
-  inputHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 },
-  inputLabel: { color: colors.roomMuted, fontSize: 12 },
-  probability: { color: colors.teal, fontSize: 10, fontFamily: fonts.bold },
-  targetHint: { color: colors.roomMuted, fontSize: 10, lineHeight: 15, marginTop: 7, textAlign: 'right' },
-  targetPresets: { flexDirection: 'row', gap: 7, marginTop: 9 },
-  targetPreset: { flex: 1, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: colors.roomElevated },
-  targetPresetActive: { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary },
-  targetPresetText: { color: colors.roomMuted, fontSize: 11, fontFamily: fonts.bold },
-  targetPresetTextActive: { color: colors.roomText },
-  input: {
-    backgroundColor: colors.roomElevated,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: colors.roomText,
-    fontSize: 16,
-  },
-  playButton: {
-    backgroundColor: colors.roomPrimary,
-    height: 50,
-    borderRadius: 12,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginTop: 14,
+    ...shadow.card,
   },
-  playButtonDisabled: { opacity: 0.5 },
-  playButtonText: { color: colors.inkDark, fontSize: 16, fontFamily: fonts.black },
+  gridLine: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.glassLine },
+  gridVertical: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: colors.glassLine },
+  plane: { position: 'absolute', left: '50%', bottom: 58, marginLeft: -15, zIndex: 2 },
+  readout: { alignItems: 'center', gap: space.xs, zIndex: 3 },
+  readoutCaption: { maxWidth: 240 },
+  multiplier: { fontSize: 52, lineHeight: 60, textShadowColor: colors.tealEdge, textShadowRadius: 18 },
+  metricsRow: { flexDirection: 'row', gap: space.sm },
+  controls: { gap: space.md },
+  inputHeading: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.xs,
+  },
+  input: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.backgroundDeep,
+    color: colors.text,
+    fontFamily: fonts.black,
+    fontSize: 20,
+    textAlign: 'center',
+    paddingHorizontal: space.md,
+  },
 });

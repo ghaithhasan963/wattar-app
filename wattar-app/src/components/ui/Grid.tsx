@@ -15,6 +15,8 @@ export interface ResponsiveGridProps {
   gap?: number;
   maxColumns?: number;
   horizontalPadding?: number;
+  /** عرض الحاوية الفعلي عندما تكون الشبكة داخل بطاقة ذات حشوة خاصة. */
+  containerWidth?: number;
   style?: StyleProp<ViewStyle>;
   rowStyle?: StyleProp<ViewStyle>;
   itemStyle?: StyleProp<ViewStyle>;
@@ -27,12 +29,14 @@ export function ResponsiveGrid({
   gap = space.sm,
   maxColumns = 3,
   horizontalPadding = space.lg,
+  containerWidth,
   style,
   rowStyle,
   itemStyle,
   accessibilityLabel,
 }: ResponsiveGridProps) {
-  const { width } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
+  const width = containerWidth ?? windowWidth;
   const columns = getGridColumns(width, { minColumnWidth, gap, maxColumns, horizontalPadding });
   const itemWidth = getGridItemWidth(width, columns, { gap, horizontalPadding });
   const items = React.Children.toArray(children);

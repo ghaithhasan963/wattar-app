@@ -1,30 +1,22 @@
 /**
- * Wattar App — Slots 4x4 (M10.1)
- * 4 أعمدة × 4 صفوف، خطوط دفع، شراء بونص اختياري.
+ * Wattar — Slots 4x4
  * النتيجة من الخادم فقط؛ العميل يعرض ولا يقرر.
  */
 import React, { useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Zap } from 'lucide-react-native';
-import { useAuthStore } from '@/store/auth';
-import { callFunction } from '@/lib/supabase';
-import { colors, fonts, radius, space } from '@/lib/theme';
-import { usePreferencesStore } from '@/store/preferences';
-import { GameHeader } from '@/components/GameHeader';
+import { AppText, Button, Card, Reveal, Screen } from '@/components/ui';
 import { GameBetControl, parseValidGameBet } from '@/components/GameBetControl';
+import { GameHeader } from '@/components/GameHeader';
 import { GameHistoryCard, GameOddsCard, GameTestModeRow } from '@/components/GamePanels';
+import { GameResultBanner, GameStage } from '@/components/GameStage';
 import { usePublicGames } from '@/hooks/usePublicGames';
+import { callFunction } from '@/lib/supabase';
+import { useAuthStore } from '@/store/auth';
 import { formatPercent, newIdempotencyKey, toSlotsConfig } from '@/lib/gameConfig';
+import { colors, fonts, radius, shadow, space } from '@/lib/theme';
+import { usePreferencesStore } from '@/store/preferences';
 
 interface SlotsResponse {
   grid: string[][];
@@ -54,9 +46,7 @@ const DEFAULT_GRID = [
 export default function SlotsGame() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
-  const cell = Math.min(64, Math.max(48, Math.floor((windowWidth - 82) / COLS)));
-  const cellStyle = { width: cell, height: cell };
-  const viewportStyle = { width: cell, height: (cell + GAP) * ROWS - GAP };
+  const cell = Math.min(66, Math.max(46, Math.floor((windowWidth - 96) / COLS)));
   const { profile, loadProfile } = useAuthStore();
   const reduceMotion = usePreferencesStore((s) => s.reduceMotion);
   const { find } = usePublicGames();
@@ -96,14 +86,9 @@ export default function SlotsGame() {
     const bet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
     if (bet === null || loading || spinning) return;
     const cost = buyBonus && config.bonusBuy.enabled ? bet * config.bonusBuy.costMultiplier : bet;
-    if (!testMode && cost > (profile?.balance_gold ?? 0)) {
-      setErrorMessage('رصيد Coin غير كافٍ لهذه الجولة.');
-      return;
-    }
+    if (!testMode && cost > (profile?.balance_gold ?? 0)) { setErrorMessage('رصيد Coin غير كافٍ لهذه الجولة.'); return; }
     if (game && !game.available) { setErrorMessage('هذه اللعبة غير متاحة لحسابك حالياً.'); return; }
-    if (game && (bet < game.min_bet || bet > game.max_bet)) {
-      setErrorMessage(`الحد المسموح من ${game.min_bet} إلى ${game.max_bet} Coin.`); return;
-    }
+    if (game && (bet < game.min_bet || bet > game.max_bet)) { setErrorMessage(`الحد المسموح من ${game.min_bet.toLocaleString()} إلى ${game.max_bet.toLocaleString()} Coin.`); return; }
 
     setLoading(true); setResult(null); setErrorMessage(null); winPulse.setValue(0);
     reelAnim.forEach((v) => v.setValue(0));
@@ -121,8 +106,7 @@ export default function SlotsGame() {
       setLoading(false);
       if (reduceMotion) {
         setStrips([]); setGrid(res.grid); setResult(res); setHistoryKey((k) => k + 1);
-        void loadProfile().catch(() => {});
-        return;
+        void loadProfile().catch(() => {}); return;
       }
 
       setStrips(res.grid.map(buildStrip));
@@ -165,152 +149,143 @@ export default function SlotsGame() {
   }, [result, grid, config.paylines]);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled">
-      <GameHeader
-        title={game?.display_name ?? 'Slots 4x4'}
-        subtitle={game?.description ?? '4 أعمدة × 4 صفوف — خطوط دفع وشراء بونص'}
-        balance={profile?.balance_gold ?? 0}
-      />
+    <Screen style={styles.screen}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <Reveal index={0}>
+          <GameHeader
+            title={game?.display_name ?? 'Slots 4x4'}
+            subtitle={game?.description ?? '4 أعمدة × 4 صفوف — خطوط دفع وشراء بونص'}
+            balance={profile?.balance_gold ?? 0}
+            accent={colors.gold}
+            badge={`RTP ${formatPercent(game?.declared_rtp ?? 0)}`}
+          />
+        </Reveal>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>الرهان الأساسي (Coin)</Text>
-        <GameBetControl
-          value={betAmount}
-          onChange={setBetAmount}
-          disabled={spinning || loading}
-          balance={profile?.balance_gold ?? 0}
-        />
+        <GameTestModeRow enabled={game?.test_mode_enabled === true} value={testMode} onChange={setTestMode} />
 
-        {config.bonusBuy.enabled && (
-          <Pressable style={[styles.bonusRow, buyBonus && styles.bonusRowActive]} onPress={() => setBuyBonus((v) => !v)} disabled={spinning || loading}>
-            <View style={styles.bonusLeft}>
-              <Zap size={16} color={buyBonus ? colors.gold : colors.textSecondary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.bonusTitle}>شراء البونص</Text>
-                <Text style={styles.bonusSub}>التكلفة {config.bonusBuy.costMultiplier}× الرهان الأساسي = {actualCost.toLocaleString()} Coin</Text>
-              </View>
-            </View>
-            <View style={[styles.toggle, buyBonus && styles.toggleOn]}><View style={[styles.toggleDot, buyBonus && styles.toggleDotOn]} /></View>
-          </Pressable>
-        )}
-
-        <Animated.View style={[styles.gridFrame, { transform: [{ scale: winScale }] }]}>
-          <View style={styles.grid}>
-            {Array.from({ length: COLS }).map((_, colIdx) => {
-              const strip = strips[colIdx];
-              const anim = reelAnim[colIdx];
-              const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [-(STRIP_LEN - ROWS) * (cell + GAP), 0] });
-              return (
-                <View key={colIdx} style={[styles.colViewport, viewportStyle]}>
-                  {strip ? (
-                    <Animated.View style={{ transform: [{ translateY }] }}>
-                      {strip.map((sym, i) => (
-                        <View key={`${colIdx}-${i}`} style={[styles.cell, cellStyle]}><Text style={[styles.symbol, { fontSize: Math.round(cell * 0.47) }]}>{sym}</Text></View>
-                      ))}
-                    </Animated.View>
-                  ) : (
-                    <View>
-                      {grid[colIdx].map((sym, rowIdx) => {
-                        const hit = winningCells.has(`${colIdx}:${rowIdx}`);
-                        return (
-                          <View key={`${colIdx}-${rowIdx}`} style={[styles.cell, cellStyle, hit && styles.cellWin]}>
-                            <Text style={[styles.symbol, { fontSize: Math.round(cell * 0.47) }]}>{sym}</Text>
-                          </View>
-                        );
-                      })}
+        <Reveal index={1}>
+          <GameStage title="الشبكة" caption="الرموز وخطوط الفوز تُعرض كما تعود من الخادم." accent={colors.gold}>
+            <Animated.View style={[styles.gridFrame, { transform: [{ scale: winScale }] }]}>
+              <View style={styles.grid}>
+                {Array.from({ length: COLS }).map((_, colIdx) => {
+                  const strip = strips[colIdx];
+                  const anim = reelAnim[colIdx];
+                  const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [-(STRIP_LEN - ROWS) * (cell + GAP), 0] });
+                  return (
+                    <View key={colIdx} style={{ width: cell, height: (cell + GAP) * ROWS - GAP, overflow: 'hidden' }}>
+                      {strip ? (
+                        <Animated.View style={{ transform: [{ translateY }] }}>
+                          {strip.map((sym, i) => (
+                            <View key={`${colIdx}-${i}`} style={[styles.cell, { width: cell, height: cell }]}><AppText variant="h2" align="center" style={{ fontSize: Math.round(cell * 0.46), lineHeight: Math.round(cell * 0.56) }}>{sym}</AppText></View>
+                          ))}
+                        </Animated.View>
+                      ) : (
+                        <View>
+                          {grid[colIdx].map((sym, rowIdx) => {
+                            const hit = winningCells.has(`${colIdx}:${rowIdx}`);
+                            return (
+                              <View key={`${colIdx}-${rowIdx}`} style={[styles.cell, { width: cell, height: cell }, hit && styles.cellWin]}>
+                                <AppText variant="h2" align="center" style={{ fontSize: Math.round(cell * 0.46), lineHeight: Math.round(cell * 0.56) }}>{sym}</AppText>
+                              </View>
+                            );
+                          })}
+                        </View>
+                      )}
                     </View>
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        </Animated.View>
+                  );
+                })}
+              </View>
+            </Animated.View>
 
-        <Pressable
-          style={[styles.spinButton, (loading || spinning || !baseBet || !canAfford) && styles.spinDisabled]}
-          disabled={loading || spinning || !baseBet || !canAfford}
-          onPress={spin}
-        >
-          <Text style={styles.spinText}>{loading || spinning ? '...' : buyBonus ? `شراء بونص (${actualCost.toLocaleString()})` : 'لفّ الآن'}</Text>
-        </Pressable>
-
-        {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
-        {result && (
-          <View style={[styles.resultBox, result.is_win ? styles.resultWin : styles.resultLose]}>
-            <Text style={styles.resultTitle}>{result.is_win ? `فوز ${result.multiplier}x` : 'لا فوز هذه الجولة'}</Text>
-            <Text style={styles.resultSub}>
-              {result.is_win ? `ربحت +${result.payout.toLocaleString()} Coin` : `خسرت -${result.actual_cost.toLocaleString()} Coin`}
-              {result.buy_bonus ? ' (بونص)' : ''}
-            </Text>
-            {result.winning_paylines?.length ? (
-              <Text style={styles.resultLines}>
-                {result.winning_paylines.map((w) => w.kind === 'scatter' ? `Scatter ${w.symbol} ×${w.count}` : `خط ${w.line + 1}: ${w.symbol} ×${w.count}`).join(' · ')}
-              </Text>
+            {result ? (
+              <GameResultBanner
+                won={result.is_win}
+                title={result.is_win ? `فوز ${result.multiplier}x` : 'لا فوز هذه الجولة'}
+                detail={[
+                  result.is_win ? `ربحت +${result.payout.toLocaleString()} Coin` : `خسرت -${result.actual_cost.toLocaleString()} Coin`,
+                  result.buy_bonus ? 'شراء بونص' : null,
+                  result.winning_paylines?.length
+                    ? result.winning_paylines.map((w) => w.kind === 'scatter' ? `Scatter ${w.symbol}×${w.count}` : `خط ${w.line + 1}: ${w.symbol}×${w.count}`).join(' · ')
+                    : null,
+                ].filter(Boolean).join(' · ')}
+              />
             ) : null}
-          </View>
-        )}
-      </View>
+          </GameStage>
+        </Reveal>
 
-      <View style={styles.card}>
-        <Text style={styles.label}>الاحتمالات والجوائز (4×4)</Text>
-        <Text style={styles.meta}>معدل إصابة تقريبي: {formatPercent(hitRate * 100)} · خطوط الدفع: {config.paylines.length}</Text>
-        {config.tiers.map((t, i) => (
-          <View key={`${t.symbol}-${t.count}-${i}`} style={styles.tierRow}>
-            <Text style={styles.tierSymbol}>{t.symbol} {t.kind === 'scatter' ? 'Scatter' : `${t.count ?? 3}×`}</Text>
-            <Text style={styles.tierMeta}>{formatPercent(t.probability * 100)}</Text>
-            <Text style={styles.tierMult}>{t.multiplier}x</Text>
-          </View>
-        ))}
-        {config.bonusBuy.enabled && (
-          <View style={styles.bonusInfo}>
-            <Text style={styles.bonusInfoTitle}>شراء البونص</Text>
-            <Text style={styles.meta}>التكلفة {config.bonusBuy.costMultiplier}× الرهان الأساسي. الاحتمالات والجوائز ظاهرة قبل الشراء.</Text>
-          </View>
-        )}
-      </View>
+        <Reveal index={2}>
+          <Card padded style={styles.controlCard}>
+            <AppText variant="label" color={colors.text}>الرهان الأساسي</AppText>
+            <GameBetControl value={betAmount} onChange={setBetAmount} disabled={spinning || loading} balance={profile?.balance_gold ?? 0} />
 
-      <GameOddsCard game={game} />
-      <GameTestModeRow enabled={Boolean(game?.test_mode_enabled)} value={testMode} onChange={setTestMode} />
-      <GameHistoryCard gameType="slots" refreshKey={historyKey} />
-    </ScrollView>
+            {config.bonusBuy.enabled ? (
+              <Pressable style={[styles.bonusRow, buyBonus && styles.bonusRowActive]} onPress={() => setBuyBonus((v) => !v)} disabled={spinning || loading}>
+                <View style={styles.bonusLeft}>
+                  <Zap size={16} color={buyBonus ? colors.gold : colors.textSecondary} />
+                  <View style={{ flex: 1 }}>
+                    <AppText variant="label" color={colors.text}>شراء البونص</AppText>
+                    <AppText variant="caption" color={colors.textSecondary}>التكلفة {config.bonusBuy.costMultiplier}× الرهان الأساسي = {actualCost.toLocaleString()} Coin</AppText>
+                  </View>
+                </View>
+                <View style={[styles.toggle, buyBonus && styles.toggleOn]}><View style={[styles.toggleDot, buyBonus && styles.toggleDotOn]} /></View>
+              </Pressable>
+            ) : null}
+
+            {game ? <AppText variant="caption" color={colors.textMuted}>الحد: {game.min_bet.toLocaleString()} – {game.max_bet.toLocaleString()} Coin</AppText> : null}
+            {errorMessage ? <AppText variant="caption" color={colors.danger}>{errorMessage}</AppText> : null}
+            <Button
+              label={loading || spinning ? 'جارٍ اللف...' : buyBonus ? `شراء بونص (${actualCost.toLocaleString()})` : 'لفّ الآن'}
+              onPress={spin}
+              disabled={loading || spinning || !baseBet || !canAfford}
+              loading={loading || spinning}
+              variant={buyBonus ? 'gold' : 'primary'}
+              size="lg"
+              fullWidth
+            />
+          </Card>
+        </Reveal>
+
+        <Reveal index={3}>
+          <Card padded>
+            <View style={styles.oddsHeader}>
+              <View style={{ flex: 1 }}>
+                <AppText variant="micro" color={colors.teal}>الاحتمالات والجوائز</AppText>
+                <AppText variant="title" color={colors.text}>Slots 4×4</AppText>
+              </View>
+              <AppText variant="micro" color={colors.textSecondary}>إصابة {formatPercent(hitRate * 100)}</AppText>
+            </View>
+            {config.tiers.map((t, i) => (
+              <View key={`${t.symbol}-${t.count}-${i}`} style={styles.tierRow}>
+                <AppText variant="caption" color={colors.text} style={{ flex: 1 }}>{t.symbol} {t.kind === 'scatter' ? 'Scatter' : `${t.count ?? 3}×`}</AppText>
+                <AppText variant="micro" color={colors.textSecondary}>{formatPercent(t.probability * 100)}</AppText>
+                <AppText variant="label" color={colors.gold}>{t.multiplier}x</AppText>
+              </View>
+            ))}
+          </Card>
+        </Reveal>
+
+        <Reveal index={4}><GameOddsCard game={game} /></Reveal>
+        <Reveal index={5}><GameHistoryCard gameType="slots" refreshKey={historyKey} /></Reveal>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: space.md, paddingBottom: 40, gap: space.md },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.md, gap: space.sm },
-  label: { color: colors.text, fontFamily: fonts.semibold, fontSize: 15, textAlign: 'right' },
-  meta: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 12, textAlign: 'right' },
-  bonusRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', padding: space.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceMuted },
+  screen: { flex: 1 },
+  content: { paddingHorizontal: space.lg, paddingBottom: space.xxxl, gap: space.md },
+  gridFrame: { alignItems: 'center', paddingVertical: space.xs },
+  grid: { flexDirection: 'row-reverse', gap: GAP, padding: space.sm, backgroundColor: colors.backgroundDeep, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, ...shadow.card },
+  cell: { marginBottom: GAP, borderRadius: radius.md, backgroundColor: colors.surfaceElevated, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
+  cellWin: { borderColor: colors.gold, backgroundColor: colors.goldSoft },
+  controlCard: { gap: space.md },
+  bonusRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceMuted, gap: space.sm },
   bonusRowActive: { borderColor: colors.goldLine, backgroundColor: colors.goldSoft },
   bonusLeft: { flexDirection: 'row-reverse', alignItems: 'center', gap: space.sm, flex: 1 },
-  bonusTitle: { color: colors.text, fontFamily: fonts.semibold, fontSize: 13, textAlign: 'right' },
-  bonusSub: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 11, textAlign: 'right' },
   toggle: { width: 44, height: 26, borderRadius: 13, backgroundColor: colors.border, padding: 3 },
   toggleOn: { backgroundColor: colors.gold },
   toggleDot: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.text },
   toggleDotOn: { alignSelf: 'flex-start' },
-  gridFrame: { alignItems: 'center', paddingVertical: space.sm },
-  grid: { flexDirection: 'row-reverse', gap: GAP, padding: space.sm, backgroundColor: colors.background, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong },
-  colViewport: { overflow: 'hidden' },
-  cell: { marginBottom: GAP, borderRadius: radius.md, backgroundColor: colors.surfaceElevated, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
-  cellWin: { borderColor: colors.gold, backgroundColor: colors.goldSoft, shadowColor: colors.goldGlow, shadowOpacity: 0.8, shadowRadius: 8, elevation: 4 },
-  symbol: { fontSize: 30 },
-  spinButton: { backgroundColor: colors.primary, borderRadius: radius.md, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
-  spinDisabled: { opacity: 0.5 },
-  spinText: { color: colors.text, fontFamily: fonts.bold, fontSize: 16 },
-  errorText: { color: colors.danger, fontFamily: fonts.regular, fontSize: 13, textAlign: 'right' },
-  resultBox: { borderRadius: radius.md, padding: space.md, gap: 4 },
-  resultWin: { backgroundColor: colors.successSoft, borderWidth: 1, borderColor: colors.successLine },
-  resultLose: { backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border },
-  resultTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 16, textAlign: 'center' },
-  resultSub: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 13, textAlign: 'center' },
-  resultLines: { color: colors.gold, fontFamily: fonts.semibold, fontSize: 12, textAlign: 'center' },
-  tierRow: { flexDirection: 'row-reverse', alignItems: 'center', paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.border },
-  tierSymbol: { flex: 1, color: colors.text, fontFamily: fonts.semibold, fontSize: 14, textAlign: 'right' },
-  tierMeta: { width: 70, color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 12, textAlign: 'center' },
-  tierMult: { width: 60, color: colors.gold, fontFamily: fonts.bold, fontSize: 14, textAlign: 'left' },
-  bonusInfo: { marginTop: space.xs, padding: space.sm, borderRadius: radius.md, backgroundColor: colors.goldSoft, gap: 4 },
-  bonusInfoTitle: { color: colors.gold, fontFamily: fonts.semibold, fontSize: 13, textAlign: 'right' },
+  oddsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.sm },
+  tierRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: space.sm, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
 });

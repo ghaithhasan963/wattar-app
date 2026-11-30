@@ -1,81 +1,119 @@
-import { ArrowRight } from 'lucide-react-native';
+/**
+ * Wattar — ترويسة موحّدة لشاشات الألعاب.
+ * تبقى العرض فقط؛ الرصيد يأتي من متجر الجلسة ولا يُعدّل هنا.
+ */
+import React from 'react';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ArrowRight, Gamepad2 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CurrencyIcon } from '@/components/CurrencyIcon';
-import { colors, fonts } from '@/lib/theme';
+import { AppText } from '@/components/ui/AppText';
+import { colors, gradients, radius, shadow, space } from '@/lib/theme';
 
 interface GameHeaderProps {
   title: string;
   subtitle: string;
   balance: number;
+  accent?: string;
+  badge?: string;
+  style?: StyleProp<ViewStyle>;
 }
 
-export function GameHeader({ title, subtitle, balance }: GameHeaderProps) {
+export function GameHeader({
+  title,
+  subtitle,
+  balance,
+  accent = colors.gold,
+  badge,
+  style,
+}: GameHeaderProps) {
   const router = useRouter();
   const coinBalance = Number.isFinite(balance) ? Math.max(0, Math.trunc(balance)) : 0;
 
   return (
-    <View style={styles.container}>
-      <View style={styles.row}>
-        <TouchableOpacity
+    <View style={[styles.container, style]}>
+      <LinearGradient colors={gradients.hero} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <View style={styles.topRow}>
+        <Pressable
           style={styles.backButton}
           onPress={() => router.back()}
           accessibilityRole="button"
           accessibilityLabel="العودة إلى الألعاب"
         >
           <ArrowRight size={19} color={colors.text} />
-        </TouchableOpacity>
+        </Pressable>
         <View style={styles.titleCopy}>
-          <Text style={styles.eyebrow}>WATTAR · ألعاب COIN</Text>
-          <Text style={styles.title}>{title}</Text>
+          <View style={styles.eyebrowRow}>
+            <Gamepad2 size={12} color={accent} />
+            <AppText variant="micro" color={accent}>WATTAR · ألعاب COIN</AppText>
+          </View>
+          <AppText variant="h2" color={colors.text} numberOfLines={1}>{title}</AppText>
         </View>
         <View style={styles.balanceCard} accessibilityLabel={`رصيد Coin ${coinBalance.toLocaleString('ar')}`}>
-          <CurrencyIcon currency="coin" size={34} />
+          <CurrencyIcon currency="coin" size={32} />
           <View style={styles.balanceCopy}>
-            <Text style={styles.balanceLabel}>Coin</Text>
-            <Text style={styles.balance}>{coinBalance.toLocaleString('ar')}</Text>
+            <AppText variant="micro" color={colors.textSecondary}>Coin</AppText>
+            <AppText variant="label" color={colors.gold}>{coinBalance.toLocaleString('ar')}</AppText>
           </View>
         </View>
       </View>
-      <Text style={styles.subtitle}>{subtitle}</Text>
+      <View style={styles.bottomRow}>
+        <AppText variant="caption" color={colors.textSecondary} style={styles.subtitle}>{subtitle}</AppText>
+        {badge ? (
+          <View style={[styles.badge, { borderColor: accent }]}>
+            <AppText variant="micro" color={accent}>{badge}</AppText>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    marginBottom: 16,
-    padding: 14,
-    borderRadius: 20,
-    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderSoft,
+    padding: space.lg,
+    gap: space.md,
+    overflow: 'hidden',
+    ...shadow.card,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   backButton: {
     width: 40,
     height: 40,
-    borderRadius: 14,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surfaceGlass,
+    borderWidth: 1,
+    borderColor: colors.glassLine,
   },
-  titleCopy: { flex: 1, minWidth: 0 },
-  eyebrow: { color: colors.teal, fontSize: 9, fontFamily: fonts.bold, letterSpacing: 0.7 },
-  title: { color: colors.text, fontSize: 19, fontFamily: fonts.black, marginTop: 3 },
+  titleCopy: { flex: 1, minWidth: 0, gap: 2 },
+  eyebrowRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, alignSelf: 'flex-start' },
   balanceCard: {
-    flexDirection: 'row',
+    flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 13,
-    backgroundColor: colors.background,
+    gap: space.xs,
+    paddingHorizontal: space.sm,
+    paddingVertical: 5,
+    borderRadius: radius.md,
+    backgroundColor: colors.backgroundDeep,
     borderWidth: 1,
     borderColor: colors.border,
+    flexShrink: 0,
   },
-  balanceCopy: { alignItems: 'flex-end' },
-  balanceLabel: { color: colors.textSecondary, fontSize: 9, fontFamily: fonts.semibold },
-  balance: { color: colors.gold, fontSize: 13, fontFamily: fonts.black, marginTop: 1 },
-  subtitle: { color: colors.textSecondary, fontSize: 11, lineHeight: 17, marginTop: 11, textAlign: 'right' },
+  balanceCopy: { alignItems: 'flex-end', gap: 1 },
+  bottomRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  subtitle: { flex: 1, lineHeight: 18 },
+  badge: {
+    paddingHorizontal: space.sm,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    backgroundColor: colors.surfaceGlass,
+    flexShrink: 0,
+  },
 });

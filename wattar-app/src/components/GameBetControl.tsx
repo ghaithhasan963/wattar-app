@@ -1,5 +1,11 @@
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { colors, fonts } from '@/lib/theme';
+/**
+ * Wattar — تحكم الرهان الموحّد لكل الألعاب.
+ * القيم المعروضة للاختيار فقط؛ التحقق النهائي من الحدود والرصيد يتم في الخادم.
+ */
+import React from 'react';
+import { StyleSheet, TextInput, Pressable, View } from 'react-native';
+import { AppText } from '@/components/ui/AppText';
+import { colors, radius, space } from '@/lib/theme';
 
 const QUICK_BETS = [25, 50, 100, 250];
 
@@ -25,23 +31,23 @@ export function GameBetControl({ value, balance, disabled = false, onChange }: G
   return (
     <View style={styles.container}>
       <View style={styles.heading}>
-        <Text style={styles.label}>مبلغ الجولة</Text>
-        <Text style={styles.balance}>المتاح {available.toLocaleString('ar')} Coin</Text>
+        <AppText variant="label" color={colors.text}>مبلغ الجولة</AppText>
+        <AppText variant="micro" color={colors.textSecondary}>المتاح {available.toLocaleString('ar')} Coin</AppText>
       </View>
-      <View style={styles.inputRow}>
+      <View style={[styles.inputRow, invalid && styles.inputRowInvalid]}>
         <TextInput
-          style={[styles.input, invalid && styles.inputInvalid]}
+          style={styles.input}
           value={value}
           onChangeText={(nextValue) => onChange(nextValue.replace(/[^\d]/g, ''))}
           keyboardType="number-pad"
           placeholder="اكتب المبلغ"
-          placeholderTextColor={colors.textSecondary}
+          placeholderTextColor={colors.textMuted}
           editable={!disabled}
           accessibilityLabel="عدد عملات اللعب للجولة"
           accessibilityHint="أدخل مبلغًا صحيحًا لا يتجاوز رصيدك المتاح"
         />
         <View style={styles.unit}>
-          <Text style={styles.unitText}>COIN</Text>
+          <AppText variant="micro" color={colors.teal}>COIN</AppText>
         </View>
       </View>
       <View style={styles.quickBets}>
@@ -49,7 +55,7 @@ export function GameBetControl({ value, balance, disabled = false, onChange }: G
           const selected = amount === preset;
           const unavailable = disabled || preset > available;
           return (
-            <TouchableOpacity
+            <Pressable
               key={preset}
               style={[styles.quickBet, selected && styles.quickBetSelected, unavailable && styles.quickBetDisabled]}
               onPress={() => onChange(String(preset))}
@@ -57,58 +63,53 @@ export function GameBetControl({ value, balance, disabled = false, onChange }: G
               accessibilityRole="button"
               accessibilityState={{ selected, disabled: unavailable }}
             >
-              <Text style={[styles.quickBetText, selected && styles.quickBetTextSelected]}>
+              <AppText variant="micro" color={selected ? colors.text : colors.textSecondary}>
                 {preset.toLocaleString('ar')}
-              </Text>
-            </TouchableOpacity>
+              </AppText>
+            </Pressable>
           );
         })}
       </View>
-      <Text style={[styles.hint, invalid && styles.hintInvalid]}>
+      <AppText variant="caption" color={invalid ? colors.danger : colors.textSecondary} style={styles.hint}>
         {invalid
           ? Number.isSafeInteger(amount) && amount > available
             ? 'المبلغ أكبر من رصيد Coin المتاح.'
             : 'أدخل عددًا صحيحًا من Coin يبدأ من 1.'
           : 'الرهان يُخصم من Coin ويُعاد احتساب الرصيد بعد الجولة.'}
-      </Text>
+      </AppText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { marginTop: 12 },
-  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  label: { color: colors.text, fontSize: 13, fontFamily: fonts.bold },
-  balance: { color: colors.textSecondary, fontSize: 10, fontFamily: fonts.semibold },
+  container: { gap: space.sm },
+  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 52,
-    borderRadius: 14,
-    backgroundColor: colors.background,
+    minHeight: 50,
+    borderRadius: radius.md,
+    backgroundColor: colors.backgroundDeep,
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
   },
-  input: { flex: 1, minWidth: 0, height: 50, paddingHorizontal: 14, color: colors.text, fontSize: 17, fontFamily: fonts.bold, textAlign: 'center' },
-  inputInvalid: { color: colors.danger },
-  unit: { alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: 12, borderLeftWidth: 1, borderLeftColor: colors.border },
-  unitText: { color: colors.teal, fontSize: 9, fontFamily: fonts.black, letterSpacing: 0.6 },
-  quickBets: { flexDirection: 'row', gap: 7, marginTop: 9 },
+  inputRowInvalid: { borderColor: colors.dangerLine },
+  input: { flex: 1, minWidth: 0, height: 48, paddingHorizontal: space.md, color: colors.text, textAlign: 'center' },
+  unit: { alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: space.md, borderLeftWidth: 1, borderLeftColor: colors.border },
+  quickBets: { flexDirection: 'row', gap: space.sm },
   quickBet: {
     flex: 1,
+    minWidth: 0,
     minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 10,
+    borderRadius: radius.sm,
     backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
     borderColor: colors.border,
   },
   quickBetSelected: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   quickBetDisabled: { opacity: 0.35 },
-  quickBetText: { color: colors.textSecondary, fontSize: 11, fontFamily: fonts.bold },
-  quickBetTextSelected: { color: colors.text },
-  hint: { color: colors.textSecondary, fontSize: 10, lineHeight: 15, marginTop: 8, textAlign: 'right' },
-  hintInvalid: { color: colors.danger },
+  hint: { lineHeight: 16 },
 });

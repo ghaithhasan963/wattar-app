@@ -1,12 +1,16 @@
 /**
- * Wattar — لوحات الألعاب المشتركة (M9.4)
- * عرض الاحتمالات المعلنة، الشارة الترويجية، مفتاح وضع المحاكاة،
- * وسجل الجولات الشخصية مع إحصاءات اللعبة.
+ * Wattar — لوحات الألعاب المشتركة (M9.4 / M10.1)
+ * الاحتمالات المعلنة، وضع المحاكاة، وسجل الجولات. كل الأرقام تأتي من الخادم.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
+import { RefreshCw } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
-import { colors, fonts } from '@/lib/theme';
+import { colors, space } from '@/lib/theme';
+import { AppText } from '@/components/ui/AppText';
+import { Card } from '@/components/ui/Card';
+import { Skeleton } from '@/components/ui/Feedback';
+import { GameMetric } from '@/components/GameStage';
 import { formatPercent, GameType, PublicGame } from '@/lib/gameConfig';
 
 interface GameStat {
@@ -28,36 +32,39 @@ interface RoundRow {
   created_at: string;
 }
 
+const riskLabels: Record<string, string> = { low: 'منخفض', medium: 'متوسط', high: 'عالي' };
+
 export function GameOddsCard({ game }: { game: PublicGame | null }) {
   if (!game) return null;
   const odds = game.declared_odds ?? {};
 
   return (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle}>الاحتمالات المعلنة</Text>
+    <Card padded style={{ marginTop: space.md }}>
+      <View style={styles.header}>
+        <View style={styles.headerCopy}>
+          <AppText variant="micro" color={colors.teal}>الشفافية</AppText>
+          <AppText variant="title" color={colors.text}>الاحتمالات المعلنة</AppText>
+        </View>
         <View style={styles.rtpBadge}>
-          <Text style={styles.rtpLabel}>RTP</Text>
-          <Text style={styles.rtpValue}>{formatPercent(game.declared_rtp)}</Text>
+          <AppText variant="micro" color={colors.teal}>RTP</AppText>
+          <AppText variant="label" color={colors.teal}>{formatPercent(game.declared_rtp)}</AppText>
         </View>
       </View>
 
       {game.promo ? (
         <View style={styles.promo}>
-          <Text style={styles.promoText}>
+          <AppText variant="label" color={colors.gold}>
             {game.promo.label ?? 'عرض ترويجي'} · ×{game.promo.multiplier}
-          </Text>
-          <Text style={styles.promoHint}>مكافأة إضافية لهذه الفترة.</Text>
+          </AppText>
+          <AppText variant="caption" color={colors.textSecondary}>مكافأة إضافية لهذه الفترة.</AppText>
         </View>
       ) : null}
 
       <OddsBody gameType={game.game_type} odds={odds} />
 
-      {game.rules ? <Text style={styles.rules}>{game.rules}</Text> : null}
-      <Text style={styles.note}>
-        كل جولة موثّقة في سجل حسابك.
-      </Text>
-    </View>
+      {game.rules ? <AppText variant="caption" color={colors.textSecondary}>{game.rules}</AppText> : null}
+      <AppText variant="caption" color={colors.textMuted}>كل جولة موثّقة في سجل حسابك.</AppText>
+    </Card>
   );
 }
 
@@ -71,11 +78,9 @@ function OddsBody({ gameType, odds }: { gameType: GameType; odds: Record<string,
         {segments.map((segment) => (
           <View key={String(segment.index)} style={styles.row}>
             <View style={[styles.dot, { backgroundColor: String(segment.color ?? colors.primary) }]} />
-            <Text style={styles.rowLabel}>{String(segment.label ?? '')}</Text>
-            <Text style={styles.rowValue}>
-              احتمال {formatPercent(Number(segment.probability) * 100)}
-            </Text>
-            <Text style={styles.rowValue}>عائد {formatPercent(Number(segment.segment_rtp))}</Text>
+            <AppText variant="caption" color={colors.text} style={styles.rowLabel}>{String(segment.label ?? '')}</AppText>
+            <AppText variant="micro" color={colors.textSecondary}>احتمال {formatPercent(Number(segment.probability) * 100)}</AppText>
+            <AppText variant="micro" color={colors.textSecondary}>عائد {formatPercent(Number(segment.segment_rtp))}</AppText>
           </View>
         ))}
       </View>
@@ -84,14 +89,13 @@ function OddsBody({ gameType, odds }: { gameType: GameType; odds: Record<string,
 
   if (gameType === 'plinko') {
     const risks = (odds.risks ?? {}) as Record<string, { rtp?: number }>;
-    const labels: Record<string, string> = { low: 'منخفض', medium: 'متوسط', high: 'عالي' };
     return (
       <View style={styles.rows}>
         {Object.entries(risks).map(([risk, value]) => (
           <View key={risk} style={styles.row}>
-            <Text style={styles.rowLabel}>{labels[risk] ?? risk}</Text>
-            <Text style={styles.rowValue}>RTP {formatPercent(Number(value.rtp))}</Text>
-            <Text style={styles.rowValue}>توزيع ثنائي 12 صفاً</Text>
+            <AppText variant="caption" color={colors.text} style={styles.rowLabel}>{riskLabels[risk] ?? risk}</AppText>
+            <AppText variant="micro" color={colors.textSecondary}>RTP {formatPercent(Number(value.rtp))}</AppText>
+            <AppText variant="micro" color={colors.textSecondary}>توزيع ثنائي 12 صفاً</AppText>
           </View>
         ))}
       </View>
@@ -104,16 +108,12 @@ function OddsBody({ gameType, odds }: { gameType: GameType; odds: Record<string,
       <View style={styles.rows}>
         {tiers.map((tier, index) => (
           <View key={index} style={styles.row}>
-            <Text style={styles.rowLabel}>{String(tier.symbol ?? '')}</Text>
-            <Text style={styles.rowValue}>×{Number(tier.multiplier)}</Text>
-            <Text style={styles.rowValue}>
-              احتمال {formatPercent(Number(tier.probability) * 100)}
-            </Text>
+            <AppText variant="caption" color={colors.text} style={styles.rowLabel}>{String(tier.symbol ?? '')}</AppText>
+            <AppText variant="micro" color={colors.gold}>×{Number(tier.multiplier)}</AppText>
+            <AppText variant="micro" color={colors.textSecondary}>احتمال {formatPercent(Number(tier.probability) * 100)}</AppText>
           </View>
         ))}
-        <Text style={styles.rowHint}>
-          نسبة الإصابة {formatPercent(Number(odds.hit_rate ?? 0) * 100)}
-        </Text>
+        <AppText variant="caption" color={colors.textSecondary}>نسبة الإصابة {formatPercent(Number(odds.hit_rate ?? 0) * 100)}</AppText>
       </View>
     );
   }
@@ -121,15 +121,15 @@ function OddsBody({ gameType, odds }: { gameType: GameType; odds: Record<string,
   if (gameType === 'dice') {
     return (
       <View style={styles.rows}>
-        <Text style={styles.rowHint}>النتيجة رقمية من 1 إلى 100.</Text>
-        <Text style={styles.rowHint}>احتمال الفوز يظهر قبل كل جولة.</Text>
+        <AppText variant="caption" color={colors.textSecondary}>النتيجة رقمية من 1 إلى 100.</AppText>
+        <AppText variant="caption" color={colors.textSecondary}>احتمال الفوز يظهر قبل كل جولة.</AppText>
       </View>
     );
   }
 
   return (
     <View style={styles.rows}>
-      <Text style={styles.rowHint}>كلما ارتفع هدف السحب قلّ احتمال الوصول.</Text>
+      <AppText variant="caption" color={colors.textSecondary}>كلما ارتفع هدف السحب قلّ احتمال الوصول.</AppText>
     </View>
   );
 }
@@ -137,9 +137,11 @@ function OddsBody({ gameType, odds }: { gameType: GameType; odds: Record<string,
 export function GamePromoBanner({ game }: { game: PublicGame | null }) {
   if (!game?.promo) return null;
   return (
-    <View style={styles.promoOnly}>
-      <Text style={styles.promoText}>{game.promo.label ?? 'عرض ترويجي'} · ×{game.promo.multiplier}</Text>
-    </View>
+    <Card padded style={styles.promoOnly}>
+      <AppText variant="label" color={colors.gold}>
+        {game.promo.label ?? 'عرض ترويجي'} · ×{game.promo.multiplier}
+      </AppText>
+    </Card>
   );
 }
 
@@ -154,18 +156,19 @@ export function GameTestModeRow({
 }) {
   if (!enabled) return null;
   return (
-    <View style={styles.testRow}>
+    <Card padded style={styles.testRow}>
       <View style={styles.testCopy}>
-        <Text style={styles.testTitle}>وضع المحاكاة</Text>
-        <Text style={styles.testHint}>جولات بلا خصم أو إضافة لأي رصيد حقيقي.</Text>
+        <AppText variant="label" color={colors.text}>وضع المحاكاة</AppText>
+        <AppText variant="caption" color={colors.textSecondary}>جولات بلا خصم أو إضافة لأي رصيد حقيقي.</AppText>
       </View>
       <Switch
         value={value}
         onValueChange={onChange}
         trackColor={{ false: colors.surfaceMuted, true: colors.primarySoft }}
         thumbColor={value ? colors.teal : colors.textSecondary}
+        accessibilityLabel="وضع المحاكاة"
       />
-    </View>
+    </Card>
   );
 }
 
@@ -188,19 +191,15 @@ export function GameHistoryCard({
         supabase.rpc('get_my_game_rounds', { p_game_type: gameType, p_limit: 5 }),
       ]);
       if (!statsResult.error) {
-        const payload = (statsResult.data ?? {}) as {
-          by_game?: Array<Record<string, unknown>>;
-        };
+        const payload = (statsResult.data ?? {}) as { by_game?: Array<Record<string, unknown>> };
         const row = (payload.by_game ?? []).find((item) => item.game_type === gameType);
-        setStats(row
-          ? {
-              rounds: Number(row.rounds ?? 0),
-              wagered: Number(row.wagered ?? 0),
-              returned: Number(row.returned ?? 0),
-              net: Number(row.net ?? 0),
-              wins: Number(row.wins ?? 0),
-            }
-          : null);
+        setStats(row ? {
+          rounds: Number(row.rounds ?? 0),
+          wagered: Number(row.wagered ?? 0),
+          returned: Number(row.returned ?? 0),
+          net: Number(row.net ?? 0),
+          wins: Number(row.wins ?? 0),
+        } : null);
       }
       if (!roundsResult.error && Array.isArray(roundsResult.data)) {
         setRounds(roundsResult.data as RoundRow[]);
@@ -217,113 +216,70 @@ export function GameHistoryCard({
   }, [load, refreshKey]);
 
   return (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle}>سجلّي في هذه اللعبة</Text>
-        <TouchableOpacity onPress={() => void load()} accessibilityRole="button" accessibilityLabel="تحديث السجل">
-          <Text style={styles.refresh}>تحديث</Text>
-        </TouchableOpacity>
+    <Card padded style={styles.historyCard}>
+      <View style={styles.header}>
+        <View style={styles.headerCopy}>
+          <AppText variant="micro" color={colors.gold}>سجل الجولات</AppText>
+          <AppText variant="title" color={colors.text}>سجلّي في هذه اللعبة</AppText>
+        </View>
+        <Pressable onPress={() => void load()} accessibilityRole="button" accessibilityLabel="تحديث السجل">
+          <RefreshCw size={15} color={colors.teal} />
+        </Pressable>
       </View>
 
       {loading ? (
-        <ActivityIndicator color={colors.teal} />
+        <View style={styles.rows}>
+          <Skeleton height={44} />
+          <Skeleton height={28} />
+          <Skeleton height={28} />
+        </View>
       ) : (
-        <>
+        <View style={styles.rows}>
           <View style={styles.metrics}>
-            <Metric label="جولات" value={stats?.rounds ?? 0} />
-            <Metric label="مراهنات" value={stats?.wagered ?? 0} />
-            <Metric label="صافي" value={stats?.net ?? 0} signed />
-            <Metric label="مكاسب" value={stats?.wins ?? 0} />
+            <GameMetric label="جولات" value={(stats?.rounds ?? 0).toLocaleString()} />
+            <GameMetric label="مراهنات" value={(stats?.wagered ?? 0).toLocaleString()} />
+            <GameMetric
+              label="صافي"
+              value={`${stats?.net && stats.net > 0 ? '+' : ''}${(stats?.net ?? 0).toLocaleString()}`}
+              accent={(stats?.net ?? 0) >= 0 ? colors.success : colors.danger}
+            />
+            <GameMetric label="مكاسب" value={(stats?.wins ?? 0).toLocaleString()} />
           </View>
 
           {rounds.length === 0 ? (
-            <Text style={styles.rowHint}>لم تلعب هذه اللعبة بعد.</Text>
-          ) : (
-            rounds.map((round) => (
-              <View key={round.bet_id} style={styles.roundRow}>
-                <Text style={[styles.roundResult, { color: round.is_win ? colors.success : colors.danger }]}>
-                  {round.is_win ? `+${round.payout}` : `-${round.bet_amount}`}
-                </Text>
-                <Text style={styles.roundMeta}>
-                  ×{Number(round.multiplier).toFixed(2)}
-                  {round.is_test ? ' · محاكاة' : ''}
-                  {' · '}
-                  {new Date(round.created_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}
-                </Text>
-              </View>
-            ))
-          )}
-        </>
+            <AppText variant="caption" color={colors.textSecondary}>لم تلعب هذه اللعبة بعد.</AppText>
+          ) : rounds.map((round) => (
+            <View key={round.bet_id} style={styles.roundRow}>
+              <AppText variant="label" color={round.is_win ? colors.success : colors.danger}>
+                {round.is_win ? `+${round.payout.toLocaleString()}` : `-${round.bet_amount.toLocaleString()}`}
+              </AppText>
+              <AppText variant="micro" color={colors.textSecondary}>
+                ×{Number(round.multiplier).toFixed(2)}
+                {round.is_test ? ' · محاكاة' : ''}
+                {' · '}
+                {new Date(round.created_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}
+              </AppText>
+            </View>
+          ))}
+        </View>
       )}
-    </View>
+    </Card>
   );
 }
 
-function Metric({ label, value, signed = false }: { label: string; value: number; signed?: boolean }) {
-  const color = signed ? (value >= 0 ? colors.success : colors.danger) : colors.text;
-  return (
-    <View style={styles.metric}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={[styles.metricValue, { color }]}>
-        {signed && value > 0 ? '+' : ''}{Number(value).toLocaleString()}
-      </Text>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    marginTop: 14,
-    gap: 10,
-  },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cardTitle: { color: colors.text, fontSize: 14, fontFamily: fonts.bold },
-  refresh: { color: colors.teal, fontSize: 11, fontFamily: fonts.bold },
-  rtpBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 9, paddingVertical: 4, borderRadius: 9, backgroundColor: colors.tealSoft,
-  },
-  rtpLabel: { color: colors.teal, fontSize: 9, fontFamily: fonts.black },
-  rtpValue: { color: colors.teal, fontSize: 12, fontFamily: fonts.black },
-  promo: {
-    borderRadius: 12, borderWidth: 1, borderColor: colors.gold,
-    backgroundColor: colors.goldSoft, padding: 10, gap: 3,
-  },
-  promoOnly: {
-    borderRadius: 12, borderWidth: 1, borderColor: colors.gold,
-    backgroundColor: colors.goldSoft, padding: 10, marginBottom: 12,
-  },
-  promoText: { color: colors.gold, fontSize: 12, fontFamily: fonts.bold, textAlign: 'right' },
-  promoHint: { color: colors.textSecondary, fontSize: 10, textAlign: 'right' },
-  rows: { gap: 7 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+const styles = {
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerCopy: { flex: 1, gap: 2 },
+  rtpBadge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.tealSoft },
+  promo: { gap: 3, padding: space.md, borderRadius: 14, borderWidth: 1, borderColor: colors.goldLine, backgroundColor: colors.goldSoft },
+  promoOnly: { marginTop: space.md },
+  rows: { gap: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  rowLabel: { flex: 1, color: colors.text, fontSize: 11, fontFamily: fonts.semibold, textAlign: 'right' },
-  rowValue: { color: colors.textSecondary, fontSize: 10, textAlign: 'right' },
-  rowHint: { color: colors.textSecondary, fontSize: 10, lineHeight: 16, textAlign: 'right' },
-  rules: { color: colors.textSecondary, fontSize: 10, lineHeight: 16, textAlign: 'right' },
-  note: { color: colors.textSecondary, fontSize: 9, lineHeight: 14, textAlign: 'right' },
-  testRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1,
-    borderColor: colors.border, padding: 12, marginTop: 12,
-  },
+  rowLabel: { flex: 1 },
+  testRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md },
   testCopy: { flex: 1, gap: 2 },
-  testTitle: { color: colors.text, fontSize: 12, fontFamily: fonts.bold, textAlign: 'right' },
-  testHint: { color: colors.textSecondary, fontSize: 10, textAlign: 'right' },
-  metrics: { flexDirection: 'row', gap: 8 },
-  metric: { flex: 1, backgroundColor: colors.background, borderRadius: 10, paddingVertical: 8, alignItems: 'center' },
-  metricLabel: { color: colors.textSecondary, fontSize: 9, fontFamily: fonts.semibold },
-  metricValue: { fontSize: 12, fontFamily: fonts.black, marginTop: 2 },
-  roundRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 7,
-  },
-  roundResult: { fontSize: 12, fontFamily: fonts.black },
-  roundMeta: { color: colors.textSecondary, fontSize: 10 },
-});
+  historyCard: { marginTop: space.md },
+  metrics: { flexDirection: 'row', gap: space.sm },
+  roundRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.borderSoft, paddingTop: space.sm },
+} as const;

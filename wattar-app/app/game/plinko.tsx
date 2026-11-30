@@ -6,14 +6,18 @@
  */
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet, Alert, Animated, Easing, ScrollView,
+  View, StyleSheet, Alert, Animated, Easing, ScrollView,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { callFunction } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
-import { StatusBar } from 'expo-status-bar';
-import { colors, fonts } from '@/lib/theme';
+import { colors, radius, space } from '@/lib/theme';
+import { Screen } from '@/components/ui/Screen';
+import { AppText, Button, Card, Reveal, ResponsiveGrid } from '@/components/ui';
+import {
+  GameStage, GameResultBanner, GameActionButton,
+} from '@/components/GameStage';
 import { GameHeader } from '@/components/GameHeader';
 import { GameBetControl, parseValidGameBet } from '@/components/GameBetControl';
 import { GameHistoryCard, GameOddsCard, GameTestModeRow } from '@/components/GamePanels';
@@ -61,7 +65,6 @@ function formatSlot(mult: number): string {
 }
 
 export default function PlinkoGame() {
-  const insets = useSafeAreaInsets();
   const { profile, loadProfile } = useAuthStore();
   const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
   const { find } = usePublicGames();
@@ -85,7 +88,7 @@ export default function PlinkoGame() {
   const multipliers = table.multipliers;
   const rows = table.rows;
   const slotCount = multipliers.length;
-  const width = Math.max(boardWidth, 260);
+  const width = Math.max(boardWidth, 200);
   const slotWidth = width / Math.max(1, slotCount);
 
   const play = async () => {
@@ -181,153 +184,184 @@ export default function PlinkoGame() {
   });
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled">
-      <StatusBar style="light" />
-      <GameHeader
-        title={game?.display_name ?? 'بلانغو'}
-        subtitle={game?.description ?? 'اختر مستوى المخاطرة وأسقط الكرة.'}
-        balance={profile?.balance_gold ?? 0}
-      />
+    <Screen>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <StatusBar style="light" />
 
-      <GameTestModeRow
-        enabled={game?.test_mode_enabled === true}
-        value={testMode}
-        onChange={setTestMode}
-      />
+        <Reveal index={0}>
+          <GameHeader
+            title={game?.display_name ?? 'بلانغو'}
+            subtitle={game?.description ?? 'اختر مستوى المخاطرة وأسقط الكرة.'}
+            balance={profile?.balance_gold ?? 0}
+            accent={colors.gold}
+            badge={`${slotCount} خانة`}
+          />
+        </Reveal>
 
-      <View style={styles.boardContainer}>
-        <View
-          style={styles.pegsBoard}
-          onLayout={(event) => setBoardWidth(event.nativeEvent.layout.width)}
-        >
-          {Array.from({ length: rows }).map((_, row) => {
-            const gap = width / (row + 3);
-            return (
+        <Reveal index={1}>
+          <GameTestModeRow
+            enabled={game?.test_mode_enabled === true}
+            value={testMode}
+            onChange={setTestMode}
+          />
+        </Reveal>
+
+        <Reveal index={2}>
+          <GameStage
+            title="مسار الكرة"
+            caption="اختر مستوى المخاطرة وشاهد أين تستقر."
+            badge={`${rows} صف`}
+            accent={colors.gold}
+          >
+            <View style={styles.boardContainer}>
               <View
-                key={row}
-                style={[
-                  styles.pegRow,
-                  { top: 10 + row * 19, gap: Math.max(5, Math.min(22, gap)) },
-                ]}
+                style={styles.pegsBoard}
+                onLayout={(event) => setBoardWidth(event.nativeEvent.layout.width)}
               >
-                {Array.from({ length: row + 2 }).map((__, index) => (
-                  <View key={index} style={styles.peg} />
-                ))}
+                {Array.from({ length: rows }).map((_, row) => {
+                  const gap = width / (row + 3);
+                  return (
+                    <View
+                      key={row}
+                      style={[
+                        styles.pegRow,
+                        { top: 10 + row * 19, gap: Math.max(5, Math.min(22, gap)) },
+                      ]}
+                    >
+                      {Array.from({ length: row + 2 }).map((__, index) => (
+                        <View key={index} style={styles.peg} />
+                      ))}
+                    </View>
+                  );
+                })}
+
+                {dropping && (
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.ball,
+                      {
+                        left: width / 2 - 7,
+                        transform: [{ translateX: ballX }, { translateY: ballTranslateY }],
+                      },
+                    ]}
+                  />
+                )}
               </View>
-            );
-          })}
 
-          {dropping && (
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.ball,
-                {
-                  left: width / 2 - 7,
-                  transform: [{ translateX: ballX }, { translateY: ballTranslateY }],
-                },
-              ]}
-            />
-          )}
-        </View>
-
-        <View style={styles.slotsRow}>
-          {multipliers.map((mult, index) => {
-            const color = getColor(mult);
-            const isHit = result?.slot === index;
-            return (
-              <View
-                key={`${index}-${mult}`}
-                style={[
-                  styles.slot,
-                  {
-                    backgroundColor: `${color}30`,
-                    borderColor: color,
-                    borderWidth: isHit ? 2 : 1,
-                  },
-                ]}
-              >
-                <Text style={[styles.slotText, { color }]} numberOfLines={1}>
-                  {formatSlot(mult)}
-                </Text>
+              <View style={styles.slotsRow}>
+                {multipliers.map((mult, index) => {
+                  const color = getColor(mult);
+                  const isHit = result?.slot === index;
+                  return (
+                    <View
+                      key={`${index}-${mult}`}
+                      style={[
+                        styles.slot,
+                        {
+                          backgroundColor: isHit ? colors.primarySoft : colors.surfaceGlass,
+                          borderColor: color,
+                          borderWidth: isHit ? 2 : 1,
+                        },
+                      ]}
+                    >
+                      <AppText
+                        variant="micro"
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        style={[styles.slotText, { color }]}
+                      >
+                        {formatSlot(mult)}
+                      </AppText>
+                    </View>
+                  );
+                })}
               </View>
-            );
-          })}
-        </View>
-      </View>
+            </View>
 
-      {result && (
-        <View style={[styles.resultBanner, result.payout > 0 ? styles.winBanner : styles.loseBanner]}>
-          <Text style={styles.resultText}>
-            {result.payout > 0
-              ? `🎉 وقعت في ${formatSlot(result.mult)}x — ربحت ${result.payout.toLocaleString()} Coin`
-              : `وقعت في ${formatSlot(result.mult)}x — خسرت`}
-          </Text>
-        </View>
-      )}
+            {result ? (
+              <GameResultBanner
+                won={result.payout > 0}
+                title={result.payout > 0 ? `ربحت ${result.payout.toLocaleString()} Coin` : 'لم تربح هذه الجولة'}
+                detail={`المضاعف ×${formatSlot(result.mult)} · الخانة ${result.slot + 1}`}
+              />
+            ) : null}
+          </GameStage>
+        </Reveal>
 
-      <View style={styles.controlsCard}>
-        <Text style={styles.label}>مستوى المخاطرة</Text>
-        <View style={styles.riskRow}>
-          {(['low', 'medium', 'high'] as const).map((level) => (
-            <TouchableOpacity
-              key={level}
-              style={[styles.riskBtn, risk === level && styles.riskBtnActive]}
-              onPress={() => setRisk(level)}
+        <Reveal index={3}>
+          <Card padded radiusSize="lg" style={styles.sectionCard}>
+            <AppText variant="title" color={colors.text}>مستوى المخاطرة</AppText>
+
+            <ResponsiveGrid minColumnWidth={76} maxColumns={3} horizontalPadding={space.lg * 4}>
+              {(['low', 'medium', 'high'] as const).map((level) => (
+                <Button
+                  key={level}
+                  label={RISK_LABELS[level]}
+                  size="sm"
+                  fullWidth
+                  variant={risk === level ? 'gold' : 'ghost'}
+                  onPress={() => setRisk(level)}
+                  disabled={dropping || loading}
+                />
+              ))}
+            </ResponsiveGrid>
+
+            <AppText variant="caption" color={colors.textSecondary} align="right">
+              RTP المعلن {formatPercent(game?.declared_rtp ?? 0)} · {slotCount} خانة.
+            </AppText>
+
+            <GameBetControl
+              value={betAmount}
+              balance={profile?.balance_gold ?? 0}
               disabled={dropping || loading}
-              accessibilityRole="button"
-              accessibilityState={{ selected: risk === level, disabled: dropping || loading }}
-            >
-              <Text style={[styles.riskText, risk === level && styles.riskTextActive]}>
-                {RISK_LABELS[level]}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <Text style={styles.riskHint}>
-          RTP المعلن {formatPercent(game?.declared_rtp ?? 0)} — {slotCount} خانة.
-        </Text>
+              onChange={setBetAmount}
+            />
+            {game ? (
+              <AppText variant="micro" color={colors.textSecondary} align="right">
+                الحد: {game.min_bet.toLocaleString()} – {game.max_bet.toLocaleString()} Coin
+              </AppText>
+            ) : null}
 
-        <GameBetControl
-          value={betAmount}
-          balance={profile?.balance_gold ?? 0}
-          disabled={dropping || loading}
-          onChange={setBetAmount}
-        />
-        {game ? (
-          <Text style={styles.limitHint}>
-            الحد: {game.min_bet.toLocaleString()} – {game.max_bet.toLocaleString()} Coin
-          </Text>
-        ) : null}
+            <GameActionButton
+              label={dropping ? 'تسقط...' : loading ? 'جاري...' : 'أسقط الكرة'}
+              variant="gold"
+              onPress={play}
+              disabled={dropping || loading || validBet === null}
+            />
+          </Card>
+        </Reveal>
 
-        <TouchableOpacity
-          style={[styles.playButton, (dropping || loading || validBet === null) && styles.playButtonDisabled]}
-          onPress={play}
-          disabled={dropping || loading || validBet === null}
-        >
-          <Text style={styles.playButtonText}>
-            {dropping ? 'تسقط...' : loading ? 'جاري...' : '🔻 أسقط الكرة'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <GameOddsCard game={game} />
-      <GameHistoryCard gameType="plinko" refreshKey={historyKey} />
-    </ScrollView>
+        <Reveal index={4}>
+          <GameOddsCard game={game} />
+        </Reveal>
+        <Reveal index={5}>
+          <GameHistoryCard gameType="plinko" refreshKey={historyKey} />
+        </Reveal>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.roomBackground },
-  content: { padding: 16, paddingTop: 58, paddingBottom: 32 },
+  scroll: { flex: 1 },
+  content: {
+    paddingHorizontal: space.lg,
+    paddingBottom: space.xxxl,
+    gap: space.md,
+  },
   boardContainer: {
-    backgroundColor: colors.roomSurface,
-    borderRadius: 24,
-    padding: 16,
+    width: '100%',
     alignItems: 'center',
-    marginVertical: 14,
+    padding: space.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.backgroundDeep,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: colors.borderSoft,
     overflow: 'hidden',
   },
   pegsBoard: {
@@ -345,67 +379,41 @@ const styles = StyleSheet.create({
   peg: {
     width: 5,
     height: 5,
-    borderRadius: 3,
+    borderRadius: radius.xs / 2,
     backgroundColor: colors.primaryLight,
-    shadowColor: colors.primary,
+    shadowColor: colors.primaryGlow,
     shadowOpacity: 0.6,
-    shadowRadius: 4,
+    shadowRadius: space.sm / 2,
     elevation: 3,
   },
   ball: {
     position: 'absolute',
-    top: 2,
+    top: space.xs / 2,
     width: 14,
     height: 14,
-    borderRadius: 7,
+    borderRadius: radius.sm / 2,
     backgroundColor: colors.gold,
     borderWidth: 2,
-    borderColor: colors.text,
-    shadowColor: colors.gold,
+    borderColor: colors.backgroundDeep,
+    shadowColor: colors.goldGlow,
     shadowOpacity: 0.9,
-    shadowRadius: 8,
+    shadowRadius: space.md,
     elevation: 7,
   },
   slotsRow: {
     flexDirection: 'row',
-    gap: 2,
-    marginTop: 8,
+    gap: space.xs / 2,
+    marginTop: space.sm,
     width: '100%',
   },
   slot: {
     flex: 1,
-    paddingVertical: 7,
-    borderRadius: 5,
-    alignItems: 'center',
-  },
-  slotText: { fontSize: 7.5, fontFamily: fonts.black },
-  resultBanner: { padding: 12, borderRadius: 10, alignItems: 'center', marginBottom: 12 },
-  winBanner: { backgroundColor: colors.tealHaze, borderWidth: 1, borderColor: colors.roomTeal },
-  loseBanner: { backgroundColor: colors.dangerGlow, borderWidth: 1, borderColor: colors.danger },
-  resultText: { color: colors.roomText, fontSize: 14, fontFamily: fonts.bold },
-  controlsCard: { backgroundColor: colors.roomSurface, borderRadius: 16, padding: 16 },
-  label: { color: colors.roomMuted, fontSize: 13, marginBottom: 8 },
-  riskRow: { flexDirection: 'row', gap: 8 },
-  riskBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: colors.roomElevated,
-    alignItems: 'center',
-  },
-  riskBtnActive: { backgroundColor: colors.roomPrimary },
-  riskText: { color: colors.roomMuted, fontSize: 13, fontFamily: fonts.semibold },
-  riskTextActive: { color: colors.roomText },
-  riskHint: { color: colors.roomMuted, fontSize: 10, textAlign: 'right', marginTop: 8, lineHeight: 15 },
-  limitHint: { color: colors.roomMuted, fontSize: 10, textAlign: 'right', marginTop: 8 },
-  playButton: {
-    backgroundColor: colors.gold,
-    height: 50,
-    borderRadius: 12,
+    minWidth: 0,
+    paddingVertical: space.xs / 2,
+    borderRadius: radius.xs / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 14,
   },
-  playButtonDisabled: { opacity: 0.5 },
-  playButtonText: { color: colors.inkGold, fontSize: 16, fontFamily: fonts.bold },
+  slotText: { fontSize: 9, textAlign: 'center' },
+  sectionCard: { gap: space.md },
 });
