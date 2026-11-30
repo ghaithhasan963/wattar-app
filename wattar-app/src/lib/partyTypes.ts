@@ -35,6 +35,8 @@ export interface PartyMatch {
   winner_id: string | null;
   payout_total: number;
   rtp_applied: number | null;
+  /** سبب الإنهاء كما سجّله الخادم (forfeit / abandoned / cancelled / timeout…). */
+  finish_reason: string | null;
   created_at: string;
   started_at: string | null;
   ended_at: string | null;
@@ -112,6 +114,7 @@ export function parsePartyMatch(raw: unknown): PartyMatch | null {
     winner_id: typeof item.winner_id === 'string' ? item.winner_id : null,
     payout_total: asNumber(item.payout_total, 0),
     rtp_applied: item.rtp_applied === null || item.rtp_applied === undefined ? null : asNumber(item.rtp_applied, 0),
+    finish_reason: typeof item.finish_reason === 'string' ? item.finish_reason : null,
     created_at: asString(item.created_at),
     started_at: typeof item.started_at === 'string' ? item.started_at : null,
     ended_at: typeof item.ended_at === 'string' ? item.ended_at : null,

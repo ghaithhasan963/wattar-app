@@ -27,7 +27,10 @@ export default function MatchRoute() {
           title="رابط مباراة غير صالح"
           caption="افتح المباراة من قائمة الألعاب أو من رمز المشاركة."
           actionLabel="العودة"
-          onAction={() => router.back()}
+          onAction={() => {
+            if (router.canGoBack()) router.back();
+            else router.replace('/(tabs)/games' as never);
+          }}
         />
       </Screen>
     );

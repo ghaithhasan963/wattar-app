@@ -557,6 +557,7 @@ as $$
     'winner_id', m.winner_id,
     'payout_total', m.payout_total,
     'rtp_applied', m.rtp_applied,
+    'finish_reason', m.metadata ->> 'finish_reason',
     'created_at', m.created_at,
     'started_at', m.started_at,
     'ended_at', m.ended_at,
@@ -1223,7 +1224,7 @@ begin
     end if;
   end if;
 
-  if coalesce(p_reason, '') = 'forfeit' then
+  if coalesce(p_reason, '') in ('forfeit', 'abandoned') then
     update public.game_match_players
     set status = 'forfeited', left_at = now()
     where match_id = p_match_id and user_id = p_user_id and status = 'joined';
@@ -1415,6 +1416,11 @@ begin
       select 1 from public.game_match_players p
       where p.match_id = m.id and p.user_id = v_user
     )
+    -- لا تُعرض مباراة مكتملة المقاعد: الانضمام إليها سيرفضه الخادم.
+    and (
+      select count(*) from public.game_match_players p
+      where p.match_id = m.id and p.status = 'joined'
+    ) < m.max_players
   limit 20;
 
   return coalesce(v_result, '[]'::jsonb);
@@ -1460,5 +1466,104 @@ $$;
 
 revoke all on function public.admin_party_game_stats(integer) from public, anon;
 grant execute on function public.admin_party_game_stats(integer) to authenticated, service_role;
+
+-- ============================================================================
+-- 16) تنظيف المباريات المهجورة (يمنع تجميد رهانات الدخول إلى الأبد)
+--   • waiting  أقدم من p_waiting_minutes  → إلغاء مع استرداد كامل لكل منضم.
+--   • playing  بلا مهلة/حركة منذ p_playing_minutes → إلغاء مع استرداد كامل.
+--   الاسترداد بمفتاح ثابت party:<match>:refund:<user> فلا يتكرر أبداً.
+-- ============================================================================
+create or replace function public.expire_party_matches(
+  p_waiting_minutes integer default 30,
+  p_playing_minutes integer default 120
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_wait integer := greatest(5, least(coalesce(p_waiting_minutes, 30), 1440));
+  v_play integer := greatest(10, least(coalesce(p_playing_minutes, 120), 10080));
+  v_match public.game_matches%rowtype;
+  v_player record;
+  v_expired integer := 0;
+  v_refunded bigint := 0;
+begin
+  if auth.role() is distinct from 'service_role'
+     and session_user not in ('postgres', 'supabase_admin') then
+    raise exception 'غير مصرح بتنظيف المباريات';
+  end if;
+
+  for v_match in
+    select m.*
+    from public.game_matches m
+    where (
+        m.status = 'waiting'
+        and m.created_at < now() - make_interval(mins => v_wait)
+      ) or (
+        m.status = 'playing'
+        and coalesce(m.turn_deadline, m.started_at, m.created_at) < now() - make_interval(mins => v_play)
+      )
+    order by m.created_at
+    limit 200
+    for update skip locked
+  loop
+    if not v_match.is_test and v_match.entry_fee > 0 then
+      for v_player in
+        select p.user_id from public.game_match_players p
+        where p.match_id = v_match.id and p.status = 'joined'
+      loop
+        perform public.record_wallet_transaction(
+          v_player.user_id,
+          'win'::public.wallet_tx_type,
+          v_match.entry_fee,
+          'gold',
+          null,
+          'party:' || v_match.id::text || ':refund:' || v_player.user_id::text,
+          'game_match',
+          v_match.id,
+          jsonb_build_object('game_type', v_match.game_type, 'match_code', v_match.match_code, 'kind', 'expire'),
+          'game-party',
+          'party_match_expire',
+          null,
+          'system',
+          null,
+          null,
+          'normal',
+          null
+        );
+        v_refunded := v_refunded + v_match.entry_fee;
+      end loop;
+    end if;
+
+    update public.game_matches set
+      status = 'expired',
+      ended_at = now(),
+      turn_deadline = null,
+      turn_user_id = null
+    where id = v_match.id;
+
+    v_expired := v_expired + 1;
+  end loop;
+
+  return jsonb_build_object('expired', v_expired, 'refunded', v_refunded);
+end;
+$$;
+
+revoke all on function public.expire_party_matches(integer, integer) from public, anon, authenticated;
+grant execute on function public.expire_party_matches(integer, integer) to service_role;
+
+-- جدولة كل 10 دقائق إن كان pg_cron متاحاً (الوظيفة آمنة للإعادة).
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    if exists (select 1 from cron.job where jobname = 'wattar-party-expire') then
+      perform cron.unschedule('wattar-party-expire');
+    end if;
+    perform cron.schedule('wattar-party-expire', '*/10 * * * *', 'select public.expire_party_matches();');
+  end if;
+end;
+$$;
 
 commit;

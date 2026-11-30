@@ -48,7 +48,7 @@ export function PartyMatchView({ matchId }: { matchId: string }) {
   const { match, legalMoves, loading, error, refresh, applyResponse } = usePartyMatch(matchId);
   const [busy, setBusy] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const timeoutGuard = useRef<string | null>(null);
+  const timeoutGuard = useRef<{ key: string; at: number } | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -70,8 +70,11 @@ export function PartyMatchView({ matchId }: { matchId: string }) {
   useEffect(() => {
     if (!match || match.status !== 'playing' || remaining === null || remaining > 0) return;
     const guardKey = `${match.match_id}:${match.state_version}`;
-    if (timeoutGuard.current === guardKey) return;
-    timeoutGuard.current = guardKey;
+    const last = timeoutGuard.current;
+    // محاولة واحدة كل 5 ثوانٍ لنفس الإصدار: تكفي لسباق الساعة مع الخادم
+    // ولا تترك المباراة معلّقة إن رُفض الطلب قبل انتهاء المهلة بقليل.
+    if (last && last.key === guardKey && Date.now() - last.at < 5000) return;
+    timeoutGuard.current = { key: guardKey, at: Date.now() };
 
     void (async () => {
       try {
@@ -82,10 +85,20 @@ export function PartyMatchView({ matchId }: { matchId: string }) {
         applyResponse(response);
         if (response.match.status === 'completed') await loadProfile();
       } catch {
+        timeoutGuard.current = null;
         void refresh();
       }
     })();
   }, [applyResponse, loadProfile, match, refresh, remaining]);
+
+  // الإلغاء/انتهاء الصلاحية قد يحدث خارج اللعب (تنظيف خادمي): نحدّث الرصيد مرة واحدة.
+  const settledRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!match || (match.status !== 'expired' && match.status !== 'cancelled')) return;
+    if (settledRef.current === match.match_id) return;
+    settledRef.current = match.match_id;
+    void loadProfile();
+  }, [loadProfile, match]);
 
   const run = useCallback(async (key: string, action: () => Promise<void>) => {
     if (busy) return;
@@ -141,7 +154,9 @@ export function PartyMatchView({ matchId }: { matchId: string }) {
   const leaveMatch = () => run('leave', async () => {
     await partyRequest('leave', { match_id: matchId });
     await loadProfile();
-    router.back();
+    // قد تُفتح المباراة من إشعار أو رابط مباشر بلا سجل تنقّل.
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/games' as never);
   });
 
   const forfeit = () => {
@@ -239,7 +254,7 @@ export function PartyMatchView({ matchId }: { matchId: string }) {
               />
             ) : null}
 
-            {match.status === 'completed' || match.status === 'cancelled' ? (
+            {match.status === 'completed' || match.status === 'cancelled' || match.status === 'expired' ? (
               <FinishedStage match={match} userId={user?.id ?? null} />
             ) : null}
 
@@ -394,7 +409,7 @@ function PlayingStage({
   const ttt = toTicTacToeState(match.state);
   const turnPlayer = match.players.find((player) => player.user_id === match.turn_user_id);
   const turnLabel = turnPlayer
-    ? turnPlayer.user_id === match.turn_user_id && mySeat !== null && turnPlayer.seat === mySeat
+    ? mySeat !== null && turnPlayer.seat === mySeat
       ? 'دورك الآن'
       : `دور ${turnPlayer.display_name ?? 'الخصم'}`
     : 'جارٍ التحديث…';
@@ -488,20 +503,29 @@ function PlayingStage({
 function FinishedStage({ match, userId }: { match: PartyMatch; userId: string | null }) {
   const winner = match.players.find((player) => player.user_id === match.winner_id);
   const iWon = Boolean(match.winner_id && match.winner_id === userId);
-  const draw = !match.winner_id && match.status === 'completed';
+  const forfeited = match.players.find((player) => player.status === 'forfeited') ?? null;
+  const abandoned = match.status === 'completed' && !match.winner_id && forfeited !== null;
+  const draw = !match.winner_id && match.status === 'completed' && !abandoned;
   const myPayout = match.players.find((player) => player.user_id === userId)?.payout ?? 0;
+  const expired = match.status === 'expired';
 
   return (
     <Reveal>
       <GameResultBanner
         won={iWon}
-        title={draw ? 'تعادل' : iWon ? 'فزت!' : 'انتهت المباراة'}
+        title={expired ? 'أُلغيت المباراة' : abandoned ? 'انتهت المباراة' : draw ? 'تعادل' : iWon ? 'فزت!' : 'انتهت المباراة'}
         detail={
-          draw
-            ? 'أُعيد رهان الدخول للطرفين.'
-            : winner
-              ? `${winner.display_name ?? 'لاعب'} فاز${myPayout > 0 ? ` — عاد إليك ${myPayout.toLocaleString('ar')} Coin` : ''}`
-              : match.status === 'cancelled' ? 'أُلغيت المباراة.' : 'انتهت الجولة.'
+          expired
+            ? 'أُلغيت المباراة لعدم اكتمال اللاعبين، وأُعيد رهان الدخول إلى كل مشارك.'
+            : abandoned
+              ? myPayout > 0
+                ? `${forfeited?.display_name ?? 'لاعب'} انسحب — أُعيد إليك رهان الدخول.`
+                : `${forfeited?.display_name ?? 'لاعب'} انسحب وخسر رهانه، وأُعيد رهان الدخول لبقية اللاعبين.`
+              : draw
+                ? 'أُعيد رهان الدخول للطرفين.'
+                : winner
+                  ? `${winner.display_name ?? 'لاعب'} فاز${myPayout > 0 ? ` — عاد إليك ${myPayout.toLocaleString('ar')} Coin` : ''}`
+                  : match.status === 'cancelled' ? 'أُلغيت المباراة.' : 'انتهت الجولة.'
         }
       />
       <Card padded style={styles.card}>
@@ -580,7 +604,7 @@ function TicTacToeGrid({
 }) {
   const firstSeat = seats[0] ?? 0;
   return (
-    <ResponsiveGrid minColumnWidth={90} gap={8} maxColumns={3}>
+    <ResponsiveGrid minColumnWidth={90} gap={8} maxColumns={3} horizontalPadding={0}>
       {Array.from({ length: 9 }).map((_, index) => {
         const owner = board[index] ?? null;
         const isWin = winningLine?.includes(index) ?? false;

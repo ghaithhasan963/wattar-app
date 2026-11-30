@@ -28,6 +28,10 @@ DECLARE
   v_key_m text := 'diag24m-' || replace(gen_random_uuid()::text, '-', '');
   v_key_t text := 'diag24t-' || replace(gen_random_uuid()::text, '-', '');
   v_key_p text := 'diag24p-' || replace(gen_random_uuid()::text, '-', '');
+  v_key_x text := 'diag24x-' || replace(gen_random_uuid()::text, '-', '');
+  v_key_y text := 'diag24y-' || replace(gen_random_uuid()::text, '-', '');
+  v_key_z text := 'diag24z-' || replace(gen_random_uuid()::text, '-', '');
+  v_key_f text := 'diag24f-' || replace(gen_random_uuid()::text, '-', '');
 BEGIN
   PERFORM set_config('request.jwt.claims', jsonb_build_object('role', 'service_role')::text, true);
 
@@ -260,6 +264,43 @@ BEGIN
   );
   INSERT INTO _results VALUES ('T17', 'المباراة العامة تظهر في القائمة',
     'count=' || jsonb_array_length(v_after), v_ok);
+
+  -- ---------------------------------------------------------
+  -- T18: المباريات المهجورة تُلغى ويُسترد رهانها (تدريبي: بلا رصيد)
+  -- ---------------------------------------------------------
+  v_match := public.create_party_match(
+    v_user_a, 'ludo'::public.game_type, 100::bigint, true, 2::smallint, true, v_key_x
+  );
+  UPDATE public.game_matches
+  SET created_at = now() - interval '2 hours'
+  WHERE id = (v_match ->> 'match_id')::uuid;
+  v_after := public.expire_party_matches(30, 120);
+  SELECT status INTO v_actual FROM public.game_matches
+  WHERE id = (v_match ->> 'match_id')::uuid;
+  v_ok := v_actual = 'expired' AND (v_after ->> 'expired')::integer >= 1;
+  INSERT INTO _results VALUES ('T18', 'تنظيف مباراة مهجورة → expired',
+    'status=' || coalesce(v_actual, 'null') || ' expired=' || (v_after ->> 'expired'), v_ok);
+
+  -- ---------------------------------------------------------
+  -- T19: سبب الإنهاء abandoned يُعلّم المنسحب forfeited
+  --   (مباراة تدريبية: لا حركة أموال؛ يفحص عقد finish_party_match فقط)
+  -- ---------------------------------------------------------
+  v_match := public.create_party_match(
+    v_user_a, 'ludo'::public.game_type, 100::bigint, true, 3::smallint, true, v_key_y
+  );
+  v_match_id := (v_match ->> 'match_id')::uuid;
+  PERFORM public.join_party_match(v_user_b, v_match ->> 'match_code', v_key_z);
+  v_after := public.finish_party_match(
+    v_user_b, v_match_id, v_match -> 'state', null, '[]'::jsonb, 'abandoned', v_key_f
+  );
+  SELECT count(*) INTO v_count
+  FROM public.game_match_players
+  WHERE match_id = v_match_id AND status = 'forfeited';
+  v_ok := (v_after ->> 'status') = 'completed'
+      AND (v_after ->> 'finish_reason') = 'abandoned'
+      AND v_count = 1;
+  INSERT INTO _results VALUES ('T19', 'abandoned يُعلّم المنسحب forfeited',
+    'status=' || (v_after ->> 'status') || ' forfeited=' || v_count, v_ok);
 
   PERFORM set_config('request.jwt.claims', '', true);
 END $do$;

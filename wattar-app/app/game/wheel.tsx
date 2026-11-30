@@ -4,7 +4,6 @@
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Circle, Path, Svg, Text as SvgText } from 'react-native-svg';
 import { AppText, Button, Card, Reveal, Screen } from '@/components/ui';
 import { ResponsiveGrid } from '@/components/ui/Grid';
@@ -29,7 +28,6 @@ interface WheelResponse {
 }
 
 export default function WheelGame() {
-  const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const wheelSize = Math.min(300, Math.max(228, windowWidth - 64));
   const wheelCenter = wheelSize / 2;
@@ -120,7 +118,7 @@ export default function WheelGame() {
 
   return (
     <Screen style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Reveal index={0}>
           <GameHeader
             title={game?.display_name ?? 'عجلة الحظ'}

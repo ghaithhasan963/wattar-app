@@ -345,9 +345,7 @@ async function handleMove(
   const winnerShare = Number(settings.winner_share ?? 0.95);
   const finished = next.phase === 'finished';
 
-  const winnerUserId = finished
-    ? (next.engine === 'ludo' ? userOfSeat(match, next.winner ?? -1) : userOfSeat(match, next.winner ?? -1))
-    : null;
+  const winnerUserId = finished ? userOfSeat(match, next.winner ?? -1) : null;
   const isDraw = finished && next.engine === 'tictactoe' && next.draw === true;
   const payouts = finished ? buildPayouts(match, winnerUserId, isDraw, winnerShare) : [];
 
@@ -399,11 +397,15 @@ async function handleForfeit(
   if (others.length === 1) {
     winnerId = others[0].user_id;
   } else if (others.length > 1) {
-    // لودو 3/4 لاعبين: يُستبعد المنسحب ويستمر الآخرون — لا دفع عند الانسحاب.
+    // لودو 3/4 لاعبين: المنسحب يخسر رهانه، والبقية يُسترد لهم رهان الدخول
+    // بدل ترك رهاناتهم معلّقة في مباراة لن تكتمل.
     winnerId = null;
   }
 
-  const payouts = winnerId ? buildPayouts(match, winnerId, false, winnerShare) : [];
+  const refundOthers = winnerId
+    ? []
+    : others.map((player) => ({ user_id: player.user_id, amount: Number(match.entry_fee) }));
+  const payouts = winnerId ? buildPayouts(match, winnerId, false, winnerShare) : refundOthers;
 
   const { data, error } = await supabase.rpc('finish_party_match', {
     p_user_id: ctx.user_id,

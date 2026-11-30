@@ -72,6 +72,7 @@ describe('عقد مباراة جماعية', () => {
 
   it('يمنع حالة غير معروفة ويستبدلها بالانتظار', () => {
     expect(parsePartyMatch({ ...baseMatch, status: 'weird' })?.status).toBe('waiting');
+    expect(parsePartyMatch({ ...baseMatch, status: 'expired' })?.status).toBe('expired');
   });
 
   it('يستخرج مقعد المستخدم', () => {
@@ -79,6 +80,12 @@ describe('عقد مباراة جماعية', () => {
     expect(seatForUser(match, 'user-b')).toBe(2);
     expect(seatForUser(match, 'user-x')).toBeNull();
     expect(seatForUser(null, 'user-a')).toBeNull();
+
+    const withLeaver = parsePartyMatch({
+      ...baseMatch,
+      players: [{ ...baseMatch.players[1], status: 'left' }],
+    });
+    expect(seatForUser(withLeaver, 'user-b')).toBeNull();
   });
 });
 

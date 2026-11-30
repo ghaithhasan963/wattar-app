@@ -4,7 +4,6 @@
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Zap } from 'lucide-react-native';
 import { AppText, Button, Card, Reveal, Screen } from '@/components/ui';
 import { GameBetControl, parseValidGameBet } from '@/components/GameBetControl';
@@ -44,7 +43,6 @@ const DEFAULT_GRID = [
 ];
 
 export default function SlotsGame() {
-  const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const cell = Math.min(66, Math.max(46, Math.floor((windowWidth - 96) / COLS)));
   const { profile, loadProfile } = useAuthStore();
@@ -150,7 +148,7 @@ export default function SlotsGame() {
 
   return (
     <Screen style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Reveal index={0}>
           <GameHeader
             title={game?.display_name ?? 'Slots 4x4'}
