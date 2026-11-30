@@ -50,6 +50,7 @@ FUNCTIONS=(
   "game-aviator"
   "game-plinko"
   "game-slots"
+  "game-party"
   "admin-create-agent"
   "admin-create-support"
   "admin-create-host"

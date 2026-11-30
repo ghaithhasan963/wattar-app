@@ -121,6 +121,14 @@ BEGIN
   END IF;
   INSERT INTO _results VALUES ('T07', 'مستخدمان نشطان بالغان', 'ok', true);
 
+  -- دوال القراءة (get_my_party_match / list_open_party_matches) تعتمد auth.uid():
+  -- نضع sub للمستخدم أ مع بقاء الدور service_role كما في JWT الخادم.
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('role', 'service_role', 'sub', v_user_a)::text,
+    true
+  );
+
   -- ---------------------------------------------------------
   -- T08: إنشاء مباراة إكس-أو تدريبية (بلا خصم رصيد)
   -- ---------------------------------------------------------
@@ -243,7 +251,13 @@ BEGIN
 
   -- ---------------------------------------------------------
   -- T16: list_open_party_matches لا يعرض المباريات الخاصة
+  --   نفحص من منظور مستخدم غير مشارك (ب) حتى يكون الفحص حقيقياً.
   -- ---------------------------------------------------------
+  PERFORM set_config(
+    'request.jwt.claims',
+    jsonb_build_object('role', 'service_role', 'sub', v_user_b)::text,
+    true
+  );
   v_after := public.list_open_party_matches('tictactoe'::public.game_type);
   v_ok := NOT EXISTS (
     SELECT 1 FROM jsonb_array_elements(v_after) m
@@ -252,7 +266,7 @@ BEGIN
   INSERT INTO _results VALUES ('T16', 'المباراة الخاصة غير معروضة', 'hidden', v_ok);
 
   -- ---------------------------------------------------------
-  -- T17: مباراة عامة تظهر في القائمة (لودو تدريبي)
+  -- T17: مباراة عامة تظهر في القائمة لمستخدم غير مشارك (لودو تدريبي)
   -- ---------------------------------------------------------
   v_match := public.create_party_match(
     v_user_a, 'ludo'::public.game_type, 100::bigint, true, 3::smallint, false, v_key_p
