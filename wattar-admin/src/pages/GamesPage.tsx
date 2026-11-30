@@ -12,7 +12,9 @@ import {
   Activity,
   BarChart3,
   Coins,
+  Dices,
   Gamepad2,
+  Grid3x3,
   Loader2,
   RefreshCw,
   Save,
@@ -122,6 +124,8 @@ const gameIcons: Record<string, typeof Gamepad2> = {
   aviator: Activity,
   plinko: BarChart3,
   slots: Coins,
+  ludo: Dices,
+  tictactoe: Grid3x3,
 };
 
 function checkReason(reason: string): string | null {
@@ -735,6 +739,17 @@ function DeclaredOdds({
             ))}
           </div>
         ) : null}
+      </div>
+    );
+  }
+
+  if (gameType === 'ludo' || gameType === 'tictactoe') {
+    return (
+      <div className="space-y-1 text-xs text-gray-300">
+        <p>لاعبون: 2 إلى {formatNumber(Number(odds.players_max ?? (gameType === 'ludo' ? 4 : 2)))}</p>
+        <p>حصة الفائز: {formatNumber(Number(odds.winner_share ?? 0.95) * 100)}% من مجموع الرهانات</p>
+        <p>مدة الدور: {formatNumber(Number(odds.turn_seconds ?? 45))} ثانية</p>
+        {gameType === 'tictactoe' ? <p>التعادل يُعيد رهان الدخول للطرفين.</p> : null}
       </div>
     );
   }

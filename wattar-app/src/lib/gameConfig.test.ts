@@ -8,12 +8,16 @@ import {
   DEFAULT_SLOTS_TIERS,
   DEFAULT_WHEEL_SEGMENTS,
   diceQuote,
+  GAME_TYPES,
   gameUnavailableLabel,
   isIdempotencyKeyValid,
+  isPartyGameType,
   newIdempotencyKey,
   parsePublicGames,
+  partyPotPayout,
   plinkoRtp,
   slotsRtp,
+  toPartyGameConfig,
   toPlinkoTable,
   toSlotsConfig,
   toWheelSegments,
@@ -143,5 +147,77 @@ describe('منع الازدواج والتحقق من الرهان', () => {
     expect(clampBet(600, 100, 1000, 500)).toBeNull();
     expect(clampBet(500, 100, 1000, 500)).toBe(500);
     expect(clampBet(1.5, 1, 10, 10)).toBeNull();
+  });
+});
+
+describe('عقود الألعاب الجماعية (لودو / إكس-أو)', () => {
+  const build = (raw: Record<string, unknown>) => parsePublicGames([{
+    game_type: 'ludo',
+    display_name: 'لودو',
+    available: true,
+    min_bet: 100,
+    max_bet: 5000,
+    ...raw,
+  }])[0];
+
+  it('الأنواع العامة تشمل اللعبتين والتحقق يميزهما عن ألعاب الرهان', () => {
+    expect(GAME_TYPES).toContain('ludo');
+    expect(GAME_TYPES).toContain('tictactoe');
+    expect(isPartyGameType('ludo')).toBe(true);
+    expect(isPartyGameType('tictactoe')).toBe(true);
+    expect(isPartyGameType('wheel')).toBe(false);
+    expect(isPartyGameType(null)).toBe(false);
+  });
+
+  it('يقرأ حصة الفائز ومدة الدور وعدد اللاعبين من الاحتمالات المعلنة', () => {
+    const config = toPartyGameConfig(build({
+      declared_odds: { winner_share: 0.9, turn_seconds: 30, players_max: 3 },
+    }));
+    expect(config).toMatchObject({
+      winnerShare: 0.9,
+      turnSeconds: 30,
+      playersMin: 2,
+      playersMax: 3,
+      drawRefund: false,
+      maxEntry: 5000,
+    });
+  });
+
+  it('يقيّد القيم الشاذة داخل الحدود الآمنة', () => {
+    const config = toPartyGameConfig(build({
+      declared_odds: { winner_share: 0.2, turn_seconds: 5, players_max: 99 },
+    }));
+    expect(config.winnerShare).toBe(0.5);
+    expect(config.turnSeconds).toBe(15);
+    expect(config.playersMax).toBe(4);
+  });
+
+  it('إكس-أو لاعبَان دائماً والتعادل يُعيد الرهان', () => {
+    const game = parsePublicGames([{
+      game_type: 'tictactoe',
+      display_name: 'إكس-أو',
+      available: true,
+      declared_odds: { winner_share: 0.95, players_max: 4 },
+    }])[0];
+    const config = toPartyGameConfig(game);
+    expect(config.playersMax).toBe(2);
+    expect(config.drawRefund).toBe(true);
+  });
+
+  it('يعود للقيم الافتراضية عند غياب الإعدادات', () => {
+    const config = toPartyGameConfig(build({}));
+    expect(config.winnerShare).toBe(0.95);
+    expect(config.turnSeconds).toBe(45);
+    expect(config.playersMax).toBe(4);
+    expect(config.maxEntry).toBe(5000);
+  });
+
+  it('جائزة القدر = مجموع الرهانات × حصة الفائز', () => {
+    expect(partyPotPayout(100, 4, 0.95)).toBe(380);
+    expect(partyPotPayout(250, 2, 0.95)).toBe(475);
+    expect(partyPotPayout(0, 4, 0.95)).toBe(0);
+    expect(partyPotPayout(100, 0, 0.95)).toBe(95);
+    expect(partyPotPayout(100, 4, 1.5)).toBe(400);
+    expect(partyPotPayout(100, 4, -1)).toBe(0);
   });
 });

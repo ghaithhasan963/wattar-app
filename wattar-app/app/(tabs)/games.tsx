@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Dice5, Gamepad2, Gem, Gift, Plane, Sparkles, Users } from 'lucide-react-native';
+import { ArrowLeft, Dice5, Dices, Gamepad2, Gem, Gift, Grid3x3, Plane, Sparkles, Users } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
 import { usePublicGames } from '@/hooks/usePublicGames';
@@ -29,6 +29,8 @@ const GAME_ICONS: Record<string, typeof Gamepad2> = {
   'chevrons-down': Gamepad2,
   gem: Gem,
   gamepad: Gamepad2,
+  dices: Dices,
+  'grid-3x3': Grid3x3,
 };
 
 function iconFor(game: PublicGame) {

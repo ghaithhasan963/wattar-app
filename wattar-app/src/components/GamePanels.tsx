@@ -127,6 +127,35 @@ function OddsBody({ gameType, odds }: { gameType: GameType; odds: Record<string,
     );
   }
 
+  if (gameType === 'ludo' || gameType === 'tictactoe') {
+    const share = Number(odds.winner_share ?? 0.95);
+    const turnSeconds = Number(odds.turn_seconds ?? 45);
+    const playersMax = Number(odds.players_max ?? (gameType === 'ludo' ? 4 : 2));
+    return (
+      <View style={styles.rows}>
+        <View style={styles.row}>
+          <AppText variant="caption" color={colors.text} style={styles.rowLabel}>عدد اللاعبين</AppText>
+          <AppText variant="micro" color={colors.textSecondary}>
+            {gameType === 'ludo' ? `من 2 إلى ${playersMax}` : 'لاعبان'}
+          </AppText>
+        </View>
+        <View style={styles.row}>
+          <AppText variant="caption" color={colors.text} style={styles.rowLabel}>حصة الفائز</AppText>
+          <AppText variant="micro" color={colors.gold}>{formatPercent(share * 100)} من المجموع</AppText>
+        </View>
+        <View style={styles.row}>
+          <AppText variant="caption" color={colors.text} style={styles.rowLabel}>مدة الدور</AppText>
+          <AppText variant="micro" color={colors.textSecondary}>{turnSeconds} ثانية</AppText>
+        </View>
+        <AppText variant="caption" color={colors.textSecondary}>
+          {gameType === 'tictactoe'
+            ? 'التعادل يُعيد رهان الدخول للطرفين.'
+            : 'الفائز يأخذ حصته من مجموع رهانات الدخول.'}
+        </AppText>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.rows}>
       <AppText variant="caption" color={colors.textSecondary}>كلما ارتفع هدف السحب قلّ احتمال الوصول.</AppText>

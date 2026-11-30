@@ -9,8 +9,49 @@
 
 import { colors } from './theme';
 
-export type GameType = 'wheel' | 'dice' | 'aviator' | 'plinko' | 'slots';
-export const GAME_TYPES: readonly GameType[] = ['wheel', 'dice', 'aviator', 'plinko', 'slots'];
+export type GameType = 'wheel' | 'dice' | 'aviator' | 'plinko' | 'slots' | 'ludo' | 'tictactoe';
+export const GAME_TYPES: readonly GameType[] = ['wheel', 'dice', 'aviator', 'plinko', 'slots', 'ludo', 'tictactoe'];
+
+/** الألعاب الجماعية/الثنائية تُدار عبر جلسة مباراة لا بجولة رهان واحدة. */
+export type PartyGameType = 'ludo' | 'tictactoe';
+export const PARTY_GAME_TYPES: readonly PartyGameType[] = ['ludo', 'tictactoe'];
+
+export function isPartyGameType(value: unknown): value is PartyGameType {
+  return typeof value === 'string' && (PARTY_GAME_TYPES as readonly string[]).includes(value);
+}
+
+export interface PartyGameConfig {
+  winnerShare: number;
+  turnSeconds: number;
+  playersMin: number;
+  playersMax: number;
+  drawRefund: boolean;
+  maxEntry: number;
+}
+
+/** إعدادات اللعبة الجماعية المعروضة (من settings + declared_odds) — للعرض فقط. */
+export function toPartyGameConfig(game: PublicGame): PartyGameConfig {
+  const odds = asRecord(game.declared_odds);
+  const settings = asRecord(game.settings);
+  // إكس-أو ثنائية دائماً؛ اللودو من 2 إلى 4.
+  const maxAllowed = game.game_type === 'tictactoe' ? 2 : 4;
+  const playersMax = Math.max(2, Math.min(maxAllowed, Math.trunc(asNumber(odds.players_max, maxAllowed))));
+  return {
+    winnerShare: Math.min(1, Math.max(0.5, asNumber(odds.winner_share ?? settings.winner_share, 0.95))),
+    turnSeconds: Math.max(15, Math.min(180, Math.trunc(asNumber(odds.turn_seconds ?? settings.turn_seconds, 45)))),
+    playersMin: 2,
+    playersMax,
+    drawRefund: odds.draw_refund === true || game.game_type === 'tictactoe',
+    maxEntry: Math.max(1, Math.trunc(asNumber(game.max_bet, 1))),
+  };
+}
+
+/** حصة الفائز من مجموع الرهانات كما ستُدفع فعلاً (للعرض قبل اللعب). */
+export function partyPotPayout(entry: number, players: number, winnerShare: number): number {
+  const pot = Math.max(0, Math.trunc(entry)) * Math.max(1, Math.trunc(players));
+  const share = Math.min(1, Math.max(0, winnerShare));
+  return Math.floor(pot * share);
+}
 
 export interface GameSegment {
   value: number;

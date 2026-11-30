@@ -135,6 +135,9 @@ export function getGameLabel(gameType: GameType): string {
     dice: 'نرد',
     aviator: 'طيارة المضاعفات',
     plinko: 'بلانغو',
+    slots: 'ماكينات الحظ',
+    ludo: 'لودو',
+    tictactoe: 'إكس-أو',
   };
   return labels[gameType] ?? gameType;
 }
