@@ -15,7 +15,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/Display';
-import { AppText, Reveal } from '@/components/ui';
+import { AppText, GenderVerificationCard, Reveal } from '@/components/ui';
 import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 
 export default function SettingsScreen() {
@@ -169,6 +169,16 @@ export default function SettingsScreen() {
           </Reveal>
 
           <Reveal index={1}>
+            <SectionHeader title="توثيق الحساب" accentColor={colors.teal} />
+            <GenderVerificationCard
+              profileId={profile?.id}
+              verifiedAt={profile?.gender_verified_at}
+              onPress={() => router.push('/profile/edit?focus=verification')}
+              style={styles.verificationCard}
+            />
+          </Reveal>
+
+          <Reveal index={2}>
             <SectionHeader title="التخصيص" accentColor={colors.primary} />
             <Card padded={false} style={styles.group}>
               <SettingToggle
@@ -244,7 +254,7 @@ export default function SettingsScreen() {
             </Card>
           </Reveal>
 
-          <Reveal index={2}>
+          <Reveal index={3}>
             <SectionHeader title="الحساب والدعم" accentColor={colors.gold} style={styles.sectionSpacing} />
             <Card padded={false} style={styles.group}>
               <SettingRow icon={Shield} label="إعدادات الخصوصية" value="إدارة" onPress={() => router.push('/privacy-settings')} />
@@ -261,7 +271,7 @@ export default function SettingsScreen() {
             </Card>
           </Reveal>
 
-          <Reveal index={3}>
+          <Reveal index={4}>
             <Button
               label={deletingAccount ? 'جارٍ حذف الحساب...' : 'حذف الحساب نهائيًا'}
               onPress={handleDeleteAccount}
@@ -344,7 +354,7 @@ function SettingRow({
     <Pressable style={styles.row} onPress={onPress} accessibilityRole="button">
       <View style={styles.rowIcon}><Icon size={18} color={colors.primary} /></View>
       <AppText variant="label" color={colors.text} style={styles.rowLabel}>{label}</AppText>
-      <AppText variant="caption" color={colors.textSecondary}>{value}</AppText>
+      <AppText variant="caption" color={colors.textSecondary} style={styles.rowValue} numberOfLines={1}>{value}</AppText>
       <ChevronLeft size={17} color={colors.textMuted} />
     </Pressable>
   );
@@ -357,6 +367,7 @@ const styles = StyleSheet.create({
   title: { flex: 1, textAlign: 'center' },
   content: { paddingBottom: space.xxxl },
   accountCard: { marginBottom: space.lg, borderRadius: radius.xl },
+  verificationCard: { marginBottom: space.lg },
   accountRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   accountIcon: {
     width: 48,
@@ -368,7 +379,7 @@ const styles = StyleSheet.create({
   },
   accountText: { flex: 1, alignItems: 'flex-end', gap: 2 },
   group: { marginBottom: space.lg, overflow: 'hidden' },
-  row: { minHeight: 62, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, paddingVertical: space.sm, gap: space.sm },
+  row: { minHeight: 62, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md, paddingVertical: space.sm, gap: space.xs },
   separator: { height: 1, backgroundColor: colors.borderSoft, marginHorizontal: space.md },
   rowIcon: {
     width: 34,
@@ -378,8 +389,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.primarySoft,
   },
-  rowLabel: { flex: 1, textAlign: 'right' },
-  settingCopy: { flex: 1, gap: 2, alignItems: 'flex-end' },
+  rowLabel: { flex: 1, flexShrink: 1, textAlign: 'right' },
+  rowValue: { flexShrink: 0 },
+  settingCopy: { flex: 1, flexShrink: 1, gap: 2, alignItems: 'flex-end' },
   fontSizeSection: { padding: space.md, gap: space.sm },
   sizeOptions: { flexDirection: 'row', gap: space.sm },
   sizeOption: {

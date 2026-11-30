@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, ScrollView, Share, StyleSheet, View, Pressable, useWindowDimensions } from 'react-native';
+import { Alert, Image, ScrollView, Share, StyleSheet, View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   BadgeCheck,
@@ -29,10 +29,9 @@ import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { NotificationBell } from '@/components/NotificationBell';
 import { colors, fonts, motion, radius, shadow, space } from '@/lib/theme';
-import { useGridColumns } from '@/lib/useGridColumns';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
-import { AppText, Reveal } from '@/components/ui';
+import { AppText, GenderVerificationCard, ResponsiveGrid, Reveal } from '@/components/ui';
 
 interface SocialProgress {
   level: number;
@@ -300,6 +299,15 @@ export default function ProfileScreen() {
         </Reveal>
 
         <Reveal index={1}>
+          <GenderVerificationCard
+            profileId={profile?.id}
+            verifiedAt={profile?.gender_verified_at}
+            onPress={() => router.push('/profile/edit?focus=verification')}
+            style={styles.verificationCard}
+          />
+        </Reveal>
+
+        <Reveal index={2}>
           <Card padded={false} style={styles.statsRow}>
             <Pressable style={styles.statCard} onPress={() => router.push('/(tabs)/friends')} accessibilityRole="button">
               <AppText variant="h2" align="center">{(progress?.follower_count ?? 0).toLocaleString()}</AppText>
@@ -320,7 +328,7 @@ export default function ProfileScreen() {
           </Card>
         </Reveal>
 
-        <Reveal index={2}>
+        <Reveal index={3}>
           <Card padded style={styles.levelCard}>
             <View style={styles.levelTop}>
               <View style={styles.levelIcon}><Sparkles size={17} color={colors.gold} /></View>
@@ -348,7 +356,7 @@ export default function ProfileScreen() {
           </Card>
         </Reveal>
 
-        <Reveal index={3}>
+        <Reveal index={4}>
           <Pressable style={styles.achievementsCard} onPress={() => router.push('/achievements')} accessibilityRole="button">
             <View style={styles.achievementsIcon}><Trophy size={17} color={colors.gold} /></View>
             <View style={styles.achievementsCopy}>
@@ -372,7 +380,7 @@ export default function ProfileScreen() {
           </Pressable>
         </Reveal>
 
-        <Reveal index={4}>
+        <Reveal index={5}>
           <Card padded style={styles.walletCard}>
             <View style={styles.walletHeading}>
               <AppText variant="label" color={colors.text}>أرصدتي</AppText>
@@ -412,19 +420,19 @@ export default function ProfileScreen() {
           </Card>
         </Reveal>
 
-        <Reveal index={5}>
-          <View style={styles.quickGrid}>
+        <Reveal index={6}>
+          <ResponsiveGrid minColumnWidth={132} gap={space.sm} maxColumns={3} style={styles.quickGrid}>
             <QuickAction icon={ImagePlus} label="ملفي والمنشورات" color={colors.primary} onPress={() => profile?.id && router.push(`/user/${profile.id}`)} />
             <QuickAction icon={BadgeCheck} label="توثيق الحساب" color={colors.gold} onPress={() => router.push('/host-application')} />
             <QuickAction icon={LockKeyhole} label={isPrivate ? 'الملف للأصدقاء' : 'الملف عام'} color={colors.teal} onPress={toggleProfileVisibility} />
             <QuickAction icon={Crown} label="عضوية VIP" color={colors.gold} onPress={() => router.push('/membership')} />
             <QuickAction icon={ShieldCheck} label="حمايات الغرف" color={colors.teal} onPress={() => router.push('/protection')} />
             <QuickAction icon={Flame} label="سلسلة الولاء" color={colors.gold} onPress={() => router.push('/loyalty')} />
-          </View>
+          </ResponsiveGrid>
         </Reveal>
 
         {profile?.referral_code ? (
-          <Reveal index={6}>
+          <Reveal index={7}>
             <Pressable style={styles.referralCard} onPress={handleShare} accessibilityRole="button">
               <View style={styles.referralIcon}><Gift size={17} color={colors.gold} /></View>
               <View style={styles.referralCopy}>
@@ -436,7 +444,7 @@ export default function ProfileScreen() {
           </Reveal>
         ) : null}
 
-        <Reveal index={7}>
+        <Reveal index={8}>
           <MenuSection title="الحساب والأمان">
             <MenuItem icon={Settings} label="إعدادات الحساب" hint="التفضيلات والإشعارات" onPress={() => router.push('/settings')} />
             <MenuItem icon={LockKeyhole} label="الخصوصية" hint={isPrivate ? 'الأصدقاء فقط' : 'عام'} onPress={() => router.push('/privacy-settings')} />
@@ -444,7 +452,7 @@ export default function ProfileScreen() {
           </MenuSection>
         </Reveal>
 
-        <Reveal index={8}>
+        <Reveal index={9}>
           <MenuSection title="المجتمع">
             <MenuItem icon={Users} label="الأصدقاء والمتابعة" onPress={() => router.push('/(tabs)/friends')} />
             <MenuItem icon={Wallet} label="المحفظة وسجل المعاملات" onPress={() => router.push('/(tabs)/wallet')} />
@@ -473,13 +481,8 @@ function QuickAction({
   color: string;
   onPress: () => void;
 }) {
-  const { width } = useWindowDimensions();
-  const gap = space.sm;
-  const columns = useGridColumns({ minColumnWidth: 132, gap, maxColumns: 3 });
-  const cardWidth = (width - space.lg * 2 - gap * (columns - 1)) / columns;
-
   return (
-    <Pressable style={[styles.quickCard, { width: cardWidth }]} onPress={onPress} accessibilityRole="button">
+    <Pressable style={styles.quickCard} onPress={onPress} accessibilityRole="button">
       <View style={[styles.quickIcon, { backgroundColor: `${color}1F` }]}>
         <Icon size={18} color={color} />
       </View>
@@ -570,8 +573,9 @@ const styles = StyleSheet.create({
   balanceDivider: { width: 1, height: 32, backgroundColor: colors.border, marginHorizontal: space.sm },
   walletActions: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
   walletAction: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, minHeight: 40, borderRadius: 12, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.border },
-  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
-  quickCard: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  verificationCard: { marginTop: space.md },
+  quickGrid: { marginTop: space.md },
+  quickCard: { width: '100%', minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   quickIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   quickLabel: { flex: 1 },
   referralCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md, padding: space.md, borderRadius: 18, backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.goldLine },

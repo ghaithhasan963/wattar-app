@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Image, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { BadgeCheck, Camera, ChevronRight, Save, ShieldCheck, User } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
 import { supabase, uploadImage, uploadPrivateMedia } from '@/lib/supabase';
 import { colors, fonts, radius, space, motion } from '@/lib/theme';
+import { describeGenderVerification } from '@/lib/genderVerification';
 import { Screen } from '@/components/ui/Screen';
 import { SectionHeader } from '@/components/ui/Display';
 import { Button } from '@/components/ui/Button';
@@ -67,6 +68,14 @@ export default function EditProfileScreen() {
   const [verificationLoading, setVerificationLoading] = useState(false);
   const [verificationBusy, setVerificationBusy] = useState(false);
 
+  const scrollRef = React.useRef<ScrollView>(null);
+  const verificationY = React.useRef(0);
+  const didScrollToVerification = React.useRef(false);
+  const params = useLocalSearchParams<{ focus?: string }>();
+  const focusParam = Array.isArray(params.focus) ? params.focus[0] : params.focus;
+  const focusVerification = focusParam === 'verification';
+  const verificationView = describeGenderVerification(verification, profile?.gender_verified_at);
+
   // Entrance animation
   const entrance = useSharedValue(0);
   useEffect(() => {
@@ -105,6 +114,10 @@ export default function EditProfileScreen() {
   useEffect(() => { void loadVerification(); }, [loadVerification]);
 
   const startGenderVerification = async () => {
+    if (Platform.OS === 'web') {
+      Alert.alert('الكاميرا غير متاحة هنا', 'أكمل تحقق الجنس من تطبيق أندرويد.');
+      return;
+    }
     if (!user?.id || !profile) return;
     if (!gender) {
       Alert.alert('حدد الجنس أولًا', 'اختر جنس حسابك ثم ابدأ التحقق.');
@@ -246,6 +259,7 @@ export default function EditProfileScreen() {
     <Screen style={styles.screen}>
       <Animated.View style={[styles.container, containerStyle] as any}>
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -382,52 +396,46 @@ export default function EditProfileScreen() {
           </View>
         </Card>
 
-        <Card style={[styles.formCard, containerStyle] as any}>
-          <View style={styles.formSection}>
-            <SectionHeader title="تحقق الحساب" caption="خطوة واحدة لإتمام التحقق" />
-            <View style={styles.verificationBox}>
-              <View style={styles.verificationStatusRow}>
-                {profile?.gender_verified_at || verification.status === 'approved' ? (
-                  <BadgeCheck size={20} color={colors.teal} />
-                ) : (
-                  <ShieldCheck size={20} color={colors.gold} />
-                )}
-                <View style={{ flex: 1 }}>
-                  <AppText variant="label" color={colors.text}>
-                    {profile?.gender_verified_at || verification.status === 'approved'
-                      ? 'تم التحقق من حسابك'
-                      : verification.status === 'pending'
-                        ? 'التحقق قيد المراجعة'
-                        : verification.status === 'rejected'
-                          ? 'تعذر إكمال التحقق'
-                          : 'حسابك غير موثّق بعد'}
-                  </AppText>
-                  <AppText variant="caption" color={colors.textSecondary}>
-                    {profile?.gender_verified_at || verification.status === 'approved'
-                      ? 'اكتمل التحقق بنجاح.'
-                      : verification.status === 'pending'
-                        ? 'سيظهر لك تحديث الحالة هنا.'
-                        : verification.status === 'rejected'
-                          ? 'التقط سيلفي جديدًا للمحاولة مرة أخرى.'
-                          : 'التقط سيلفي من الكاميرا لإتمام التحقق.'}
-                  </AppText>
+        <View
+          onLayout={(event) => {
+            verificationY.current = event.nativeEvent.layout.y;
+            if (focusVerification && !didScrollToVerification.current) {
+              didScrollToVerification.current = true;
+              scrollRef.current?.scrollTo({ y: Math.max(0, verificationY.current - 24), animated: true });
+            }
+          }}
+        >
+          <Card style={[styles.formCard, containerStyle] as any}>
+            <View style={styles.formSection}>
+              <SectionHeader title="تحقق الحساب" caption="خطوة واحدة لإتمام التحقق" />
+              <View style={styles.verificationBox}>
+                <View style={styles.verificationStatusRow}>
+                  {verificationView.tone === 'success' ? (
+                    <BadgeCheck size={20} color={colors.teal} />
+                  ) : (
+                    <ShieldCheck size={20} color={colors.gold} />
+                  )}
+                  <View style={{ flex: 1 }}>
+                    <AppText variant="label" color={colors.text}>{verificationView.title}</AppText>
+                    <AppText variant="caption" color={colors.textSecondary}>{verificationView.caption}</AppText>
+                  </View>
                 </View>
+                {verificationView.tone === 'idle' || verificationView.tone === 'retry' ? (
+                  <Button
+                    label={verificationBusy ? 'جارٍ الإرسال...' : verificationView.actionLabel}
+                    onPress={startGenderVerification}
+                    disabled={verificationBusy || verificationLoading}
+                    loading={verificationBusy}
+                    variant="teal"
+                    size="md"
+                    fullWidth
+                    icon={<Camera size={16} color={colors.inkTeal} />}
+                  />
+                ) : null}
               </View>
-              {!profile?.gender_verified_at && verification.status !== 'approved' && verification.status !== 'pending' && (
-                <Button
-                  label={verificationBusy ? 'جارٍ الإرسال...' : 'بدء التحقق بالكاميرا'}
-                  onPress={startGenderVerification}
-                  disabled={verificationBusy || verificationLoading}
-                  loading={verificationBusy}
-                  variant="teal"
-                  size="md"
-                  fullWidth
-                  icon={<Camera size={16} color={colors.inkTeal} />}
-                />
-              )}
             </View>
-          </View>
-        </Card>
+          </Card>
+        </View>
 
         <Button
           label="حفظ التغييرات"
