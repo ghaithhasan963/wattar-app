@@ -27,7 +27,16 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
 import { CurrencyIcon } from '@/components/CurrencyIcon';
-import { Avatar, LevelBadge } from '@/components/ui';
+import {
+  AppText,
+  Avatar,
+  Button,
+  GlowBadge,
+  IconTile,
+  LevelBadge,
+  PressableScale,
+  Screen,
+} from '@/components/ui';
 import type { GiftCelebrationData } from '@/components/room/GiftCelebration';
 import { GiftScene } from '@/components/room/GiftScene';
 import { GiftCard, RecipientChip, type GiftRecord } from '@/components/room/GiftPicker';
@@ -84,6 +93,7 @@ export default function RoomScreen() {
   const [roomLoading, setRoomLoading] = useState(true);
   const [roomError, setRoomError] = useState<string | null>(null);
   const [seats, setSeats] = useState<Seat[]>([]);
+  const [seatGridWidth, setSeatGridWidth] = useState(0);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -1354,56 +1364,86 @@ export default function RoomScreen() {
     }
   };
 
+  // مقاس المقعد يتبع عرض الشبكة: 4 أعمدة دائمًا على الهواتف الضيقة دون قص الأسماء.
+  const seatWidth = seatGridWidth > 0
+    ? Math.max(60, Math.min(76, Math.floor((seatGridWidth - 24) / 4)))
+    : 74;
+
   if (!room && roomLoading) {
     return (
-      <View style={styles.loading}>
+      <Screen>
         <StatusBar style="light" />
-        <LinearGradient colors={gradients.screen} style={StyleSheet.absoluteFill} pointerEvents="none" />
-        <ActivityIndicator size="large" color={colors.roomTeal} />
-        <Text style={styles.loadingHint}>جاري تجهيز غرفتك...</Text>
-      </View>
+        <View style={styles.stateWrap}>
+          <ActivityIndicator size="large" color={colors.teal} />
+          <AppText variant="caption" color={colors.textSecondary} style={styles.loadingHint}>
+            جاري تجهيز غرفتك…
+          </AppText>
+        </View>
+      </Screen>
     );
   }
   if (!room) {
     return (
-      <View style={styles.loading}>
+      <Screen>
         <StatusBar style="light" />
-        <LinearGradient colors={gradients.screen} style={StyleSheet.absoluteFill} pointerEvents="none" />
-        <Text style={styles.loadErrorTitle}>ما قدرنا نفتح الغرفة</Text>
-        <Text style={styles.loadErrorMessage}>{roomError ?? 'حدث خطأ غير متوقع.'}</Text>
-        <TouchableOpacity
-          style={styles.retryButton}
-          onPress={() => loadRoom().catch((error: unknown) => {
-            setRoomError(error instanceof Error ? error.message : 'تعذر تحميل الغرفة');
-          })}
-        >
-          <Text style={styles.retryButtonText}>إعادة المحاولة</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
-          <Text style={styles.backButtonText}>العودة</Text>
-        </TouchableOpacity>
-      </View>
+        <View style={styles.stateWrap}>
+          <IconTile color={colors.danger} size={62} radiusSize="md">
+            <X size={28} color={colors.danger} />
+          </IconTile>
+          <AppText variant="h1" align="center" style={styles.stateTitle}>ما قدرنا نفتح الغرفة</AppText>
+          <AppText variant="body" color={colors.textSecondary} align="center" style={styles.stateText}>
+            {roomError ?? 'حدث خطأ غير متوقع.'}
+          </AppText>
+          <Button
+            label="إعادة المحاولة"
+            onPress={() => loadRoom().catch((error: unknown) => {
+              setRoomError(error instanceof Error ? error.message : 'تعذر تحميل الغرفة');
+            })}
+            fullWidth
+            size="lg"
+            style={styles.stateButton}
+          />
+          <PressableScale onPress={() => router.back()} accessibilityLabel="العودة" style={styles.stateLink}>
+            <AppText variant="caption" color={colors.textSecondary} align="center">العودة</AppText>
+          </PressableScale>
+        </View>
+      </Screen>
     );
   }
   if (room.status === 'closed') {
     return (
-      <View style={styles.loading}>
+      <Screen>
         <StatusBar style="light" />
-        <LinearGradient colors={gradients.screen} style={StyleSheet.absoluteFill} pointerEvents="none" />
-        <Text style={styles.loadErrorTitle}>الغرفة مغلقة</Text>
-        <Text style={styles.loadErrorMessage}>انتهت الجلسة. الغرفة وسجلها محفوظان ولا يمكن إرسال رسائل أو الانضمام إلى المقاعد.</Text>
-        {canManage && (
-          <TouchableOpacity style={styles.retryButton} onPress={reopenRoom}>
-            <Text style={styles.retryButtonText}>إعادة فتح الغرفة</Text>
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity style={styles.retryButton} onPress={() => {
-          if (room?.category === 'random_voice') void supabase.rpc('random_voice_leave').then(() => undefined, () => undefined);
-          router.back();
-        }}>
-          <Text style={styles.retryButtonText}>العودة</Text>
-        </TouchableOpacity>
-      </View>
+        <View style={styles.stateWrap}>
+          <GlowBadge label="جلسة منتهية" color={colors.gold} />
+          <IconTile color={colors.gold} size={62} radiusSize="md">
+            <Lock size={26} color={colors.gold} />
+          </IconTile>
+          <AppText variant="h1" align="center" style={styles.stateTitle}>الغرفة مغلقة</AppText>
+          <AppText variant="body" color={colors.textSecondary} align="center" style={styles.stateText}>
+            انتهت الجلسة. الغرفة وسجلها محفوظان ولا يمكن إرسال رسائل أو الانضمام إلى المقاعد.
+          </AppText>
+          {canManage && (
+            <Button
+              label="إعادة فتح الغرفة"
+              onPress={reopenRoom}
+              fullWidth
+              size="lg"
+              style={styles.stateButton}
+            />
+          )}
+          <Button
+            label="العودة"
+            variant="ghost"
+            onPress={() => {
+              if (room?.category === 'random_voice') void supabase.rpc('random_voice_leave').then(() => undefined, () => undefined);
+              router.back();
+            }}
+            fullWidth
+            style={styles.stateSecondary}
+          />
+        </View>
+      </Screen>
     );
   }
 
@@ -1537,11 +1577,15 @@ export default function RoomScreen() {
           </View>
           <Text style={styles.sectionCount}>{seats.filter(seat => seat.status === 'occupied').length}/{room.seat_count}</Text>
         </View>
-        <ScrollView contentContainerStyle={styles.seatsGrid}>
+        <ScrollView
+          contentContainerStyle={styles.seatsGrid}
+          onLayout={(event) => setSeatGridWidth(event.nativeEvent.layout.width)}
+        >
           {seats.map(seat => (
             <SeatView
               key={seat.id}
               seat={seat}
+              seatWidth={seatWidth}
               mySeat={mySeat}
               isOwner={room.owner_id === profile?.id}
               isFullManager={isFullManager}
@@ -1591,12 +1635,21 @@ export default function RoomScreen() {
               return (
                 <MessageEntrance animate={initialMessagesLoadedRef.current && !seenMessageIdsRef.current.has(item.id) ? (seenMessageIdsRef.current.add(item.id), true) : false}>
                   <View style={[styles.messageItem, isMine ? styles.ownMessageItem : styles.otherMessageItem]}>
-                  <View style={[styles.messageAvatar, isMine && styles.ownMessageAvatar]}>
-                    <Text style={styles.messageAvatarText}>
-                      {(item.user?.display_name ?? item.user?.username ?? 'م')[0]?.toUpperCase()}
-                    </Text>
-                  </View>
+                  <Avatar
+                    size={28}
+                    uri={item.user?.avatar_url}
+                    name={item.user?.display_name ?? item.user?.username}
+                    ringColor={isMine ? colors.primaryGlow : colors.glassEdge}
+                    ringWidth={1}
+                  />
                   <View style={[styles.messageBubble, isMine ? styles.ownMessageBubble : styles.otherMessageBubble]}>
+                    <LinearGradient
+                      colors={isMine ? gradients.primarySoft : gradients.glassPanel}
+                      start={{ x: isMine ? 1 : 0, y: 0 }}
+                      end={{ x: isMine ? 0 : 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                      pointerEvents="none"
+                    />
                     <View style={styles.messageMeta}>
                       <View style={styles.messageUserRow}>
                         <Text style={[styles.messageUser, isMine && styles.ownMessageUser]} numberOfLines={1}>
@@ -1663,7 +1716,15 @@ export default function RoomScreen() {
               disabled={requestingSeat}
               accessibilityRole="button"
               accessibilityLabel="إرسال طلب صعود إلى المنصة"
+              activeOpacity={0.85}
             >
+              <LinearGradient
+                colors={gradients.gold}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
+              />
               {requestingSeat
                 ? <ActivityIndicator size="small" color={colors.inkGold} />
                 : <Text style={styles.seatRequestBtnText}>رفع اليد للصعود إلى المنصة</Text>}
@@ -1721,12 +1782,20 @@ export default function RoomScreen() {
           accessibilityLabel="اكتب رسالة في محادثة الغرفة"
         />
         <TouchableOpacity
-          style={[styles.sendBtn, !newMessage.trim() && styles.sendBtnIdle]}
+          style={[styles.sendBtnShell, !newMessage.trim() && styles.sendBtnIdle]}
           onPress={sendMessage}
           accessibilityRole="button"
           accessibilityLabel="إرسال الرسالة"
+          activeOpacity={0.85}
         >
-          <Send size={18} color={colors.text} />
+          <LinearGradient
+            colors={gradients.primary}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.sendBtn}
+          >
+            <Send size={18} color={colors.text} />
+          </LinearGradient>
         </TouchableOpacity>
       </View>
 
@@ -1734,17 +1803,25 @@ export default function RoomScreen() {
       {mySeat !== null && (
         <View style={[styles.micControls, { paddingBottom: Math.max(insets.bottom, 10) }]}>
           <TouchableOpacity
-            style={[styles.micBtn, isMuted ? styles.micMuted : styles.micActive, micLoading && styles.controlDisabled]}
+            style={[styles.micBtnShell, micLoading && styles.controlDisabled]}
             onPress={toggleMic}
             disabled={micLoading}
             accessibilityRole="button"
             accessibilityLabel={micLoading ? 'جارٍ تحديث الميكروفون' : isMuted ? 'تشغيل الميكروفون' : 'كتم الميكروفون'}
             accessibilityState={{ disabled: micLoading }}
+            activeOpacity={0.85}
           >
-            {micLoading
-              ? <ActivityIndicator size="small" color={colors.text} />
-              : isMuted ? <MicOff size={22} color={colors.text} /> : <Mic size={22} color={colors.text} />}
-            <Text style={styles.micText}>{micLoading ? 'جارٍ التحديث...' : isMuted ? 'مكتوم' : 'تتحدث'}</Text>
+            <LinearGradient
+              colors={isMuted ? gradients.danger : gradients.teal}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.micBtn}
+            >
+              {micLoading
+                ? <ActivityIndicator size="small" color={colors.inkDark} />
+                : isMuted ? <MicOff size={22} color={colors.inkDark} /> : <Mic size={22} color={colors.inkDark} />}
+              <Text style={styles.micText}>{micLoading ? 'جارٍ التحديث...' : isMuted ? 'مكتوم' : 'تتحدث'}</Text>
+            </LinearGradient>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.leaveSeatBtn}
@@ -1782,6 +1859,7 @@ export default function RoomScreen() {
       >
         <View style={styles.inviteModalOverlay}>
           <View style={styles.inviteModal}>
+            <View style={styles.sheetHandle} />
             <View style={styles.inviteModalHeader}>
               <Text style={styles.inviteModalTitle}>دعوة صديق إلى الغرفة</Text>
               <TouchableOpacity onPress={() => setShowRoomInvites(false)} accessibilityLabel="إغلاق">
@@ -1824,6 +1902,7 @@ export default function RoomScreen() {
       <Modal visible={manageSheetVisible} transparent animationType="slide" onRequestClose={() => setManageSheetVisible(false)}>
         <View style={styles.manageModalOverlay}>
           <View style={styles.manageModal}>
+            <View style={styles.sheetHandle} />
             <Text style={styles.manageModalTitle}>إدارة الغرفة</Text>
             <TouchableOpacity style={styles.manageRow} onPress={toggleSeatsLock} activeOpacity={0.8}>
               <Lock size={18} color={room.seats_locked ? colors.gold : colors.roomMuted} />
@@ -1873,6 +1952,7 @@ export default function RoomScreen() {
       <Modal visible={passwordPromptVisible} transparent animationType="fade" onRequestClose={() => setPasswordPromptVisible(false)}>
         <View style={styles.passwordOverlay}>
           <View style={styles.passwordModal}>
+            <View style={styles.sheetHandle} />
             <Text style={styles.manageModalTitle}>{room.has_password ? 'تغيير كلمة مرور الغرفة' : 'تعيين كلمة مرور الغرفة'}</Text>
             <TextInput
               style={styles.passwordInput}
@@ -1897,6 +1977,7 @@ export default function RoomScreen() {
       <Modal visible={requestsSheetVisible} transparent animationType="slide" onRequestClose={() => setRequestsSheetVisible(false)}>
         <View style={styles.manageModalOverlay}>
           <View style={styles.manageModal}>
+            <View style={styles.sheetHandle} />
             <Text style={styles.manageModalTitle}>طلبات الصعود ({pendingRequests.length})</Text>
             {pendingRequests.length === 0 ? (
               <Text style={styles.manageRowText}>لا توجد طلبات قيد الانتظار.</Text>
@@ -1921,6 +2002,7 @@ export default function RoomScreen() {
       <Modal visible={attendanceVisible} transparent animationType="slide" onRequestClose={() => setAttendanceVisible(false)}>
         <View style={styles.manageModalOverlay}>
           <View style={styles.manageModal}>
+            <View style={styles.sheetHandle} />
             <Text style={styles.manageModalTitle}>الحضور في الغرفة ({attendees.length})</Text>
             {attendanceLoading && attendees.length === 0 ? (
               <ActivityIndicator color={colors.roomTeal} style={{ marginVertical: 18 }} />
@@ -1976,6 +2058,7 @@ export default function RoomScreen() {
       <Modal visible={auditSheetVisible} transparent animationType="slide" onRequestClose={() => setAuditSheetVisible(false)}>
         <View style={styles.manageModalOverlay}>
           <View style={styles.manageModal}>
+            <View style={styles.sheetHandle} />
             <Text style={styles.manageModalTitle}>سجل تغييرات الغرفة</Text>
             {auditLog.length === 0 ? (
               <Text style={styles.manageRowText}>لا توجد تغييرات مسجلة.</Text>
@@ -1998,6 +2081,7 @@ export default function RoomScreen() {
 
 function SeatView({
   seat,
+  seatWidth,
   mySeat,
   isOwner,
   isFullManager,
@@ -2010,6 +2094,7 @@ function SeatView({
   onSeatPosition,
 }: {
   seat: Seat;
+  seatWidth: number;
   mySeat: number | null;
   isOwner: boolean;
   isFullManager: boolean;
@@ -2026,6 +2111,10 @@ function SeatView({
   const isLocked = seat.status === 'locked';
   const canTake = !isOccupied && (!isLocked || isFullManager) && (mySeat === null || mySeat === seat.seat_index);
   const seatRef = useRef<View>(null);
+
+  const avatarSize = Math.round(seatWidth * 0.62);
+  const ringSize = avatarSize + 8;
+  const wrapSize = avatarSize + 12;
 
   const reportSeatPosition = () => {
     if (!seat.user_id || !onSeatPosition) return;
@@ -2101,6 +2190,7 @@ function SeatView({
       <TouchableOpacity
         style={[
           styles.seat,
+          { width: seatWidth, height: seatWidth + 18 },
           isOccupied && styles.seatOccupied,
           isOwner && seat.is_owner_seat && styles.seatOwner,
           isOccupied && seat.is_mic_on && styles.seatSpeaking,
@@ -2116,11 +2206,25 @@ function SeatView({
       >
         {isOccupied ? (
           <>
-            <View style={styles.seatAvatarWrap}>
+            <View style={[styles.seatAvatarWrap, { width: wrapSize, height: wrapSize }]}>
               {seat.is_mic_on && !reduceMotion && (
                 <>
-                  <Reanimated.View pointerEvents="none" style={[styles.speakerHalo, ringAStyle]} />
-                  <Reanimated.View pointerEvents="none" style={[styles.speakerHalo, ringBStyle]} />
+                  <Reanimated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.speakerHalo,
+                      { width: wrapSize, height: wrapSize, borderRadius: wrapSize / 2 },
+                      ringAStyle,
+                    ]}
+                  />
+                  <Reanimated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.speakerHalo,
+                      { width: wrapSize, height: wrapSize, borderRadius: wrapSize / 2 },
+                      ringBStyle,
+                    ]}
+                  />
                 </>
               )}
               {seat.is_owner_seat ? (
@@ -2128,11 +2232,11 @@ function SeatView({
                   colors={gradients.gold}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
-                  style={styles.seatAvatarGradient}
+                  style={[styles.seatAvatarGradient, { width: ringSize, height: ringSize, borderRadius: ringSize / 2 }]}
                 >
-                  <View style={styles.seatAvatarInner}>
+                  <View style={[styles.seatAvatarInner, { borderRadius: (ringSize - 4) / 2 }]}>
                     <Avatar
-                      size={42}
+                      size={avatarSize}
                       uri={seat.user?.avatar_url}
                       name={seat.user?.display_name ?? seat.user?.username}
                     />
@@ -2141,10 +2245,11 @@ function SeatView({
               ) : (
                 <View style={[
                   styles.seatAvatarRing,
+                  { width: ringSize, height: ringSize, borderRadius: ringSize / 2 },
                   seat.is_mic_on && styles.seatAvatarRingLive,
                 ]}>
                   <Avatar
-                    size={42}
+                    size={avatarSize}
                     uri={seat.user?.avatar_url}
                     name={seat.user?.display_name ?? seat.user?.username}
                   />
@@ -2161,7 +2266,7 @@ function SeatView({
                 </View>
               )}
             </View>
-            <Text style={styles.seatName} numberOfLines={1}>
+            <Text style={[styles.seatName, { maxWidth: seatWidth - 2 }]} numberOfLines={1}>
               {seat.user?.display_name ?? seat.user?.username ?? ''}
             </Text>
             {seat.is_mic_on ? (
@@ -2379,6 +2484,14 @@ function GiftsModal({
   return (
     <View style={styles.giftsModal}>
       <View style={styles.giftsContent}>
+        <LinearGradient
+          colors={gradients.sheet}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+        <View style={styles.sheetHandle} />
         <View style={styles.giftsHeader}>
           <View style={styles.giftsHeadingCopy}>
             <Text style={styles.giftsTitle}>{receiver ? 'تأكيد الهدية' : 'هدايا الغرفة'}</Text>
@@ -2550,8 +2663,22 @@ function GiftsModal({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.roomBackground },
+  stateWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, gap: 10 },
+  stateTitle: { marginTop: 4 },
+  stateText: { maxWidth: 320, marginBottom: 8 },
+  stateButton: { marginTop: 8, alignSelf: 'stretch' },
+  stateSecondary: { alignSelf: 'stretch' },
+  stateLink: { paddingVertical: 10 },
   loading: { flex: 1, backgroundColor: colors.roomBackground, alignItems: 'center', justifyContent: 'center', padding: 24 },
   loadingHint: { color: colors.roomMuted, fontFamily: fonts.medium, fontSize: 12, marginTop: 14 },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 42,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.glassEdge,
+    marginBottom: 12,
+  },
   loadErrorTitle: { color: colors.roomText, fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, marginBottom: 8, textAlign: 'center' },
   loadErrorMessage: { color: colors.roomMuted, fontFamily: fonts.regular, fontSize: 13, lineHeight: 21, textAlign: 'center', marginHorizontal: 18 },
   retryButton: { backgroundColor: colors.roomPrimary, borderRadius: radius.sm, paddingHorizontal: 22, paddingVertical: 12, marginTop: 18 },
@@ -2597,9 +2724,17 @@ const styles = StyleSheet.create({
   },
 
   seatsContainer: {
+    marginHorizontal: 12,
+    marginTop: 8,
     paddingHorizontal: 12,
-    paddingTop: 10,
+    paddingTop: 12,
     paddingBottom: 12,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.glassEdge,
+    backgroundColor: colors.surfaceGlass,
+    overflow: 'hidden',
+    ...shadow.card,
   },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 11 },
   sectionTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 7 },
@@ -2805,18 +2940,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingTop: 7,
     paddingBottom: 8,
-    borderRadius: 15,
+    borderRadius: 18,
     borderWidth: 1,
+    overflow: 'hidden',
   },
   ownMessageBubble: {
-    backgroundColor: colors.primaryHaze,
+    backgroundColor: 'transparent',
     borderColor: colors.primaryGlow,
-    borderBottomRightRadius: 5,
+    borderBottomRightRadius: 6,
   },
   otherMessageBubble: {
-    backgroundColor: colors.glass,
+    backgroundColor: 'transparent',
     borderColor: colors.glassLine,
-    borderBottomLeftRadius: 5,
+    borderBottomLeftRadius: 6,
   },
   messageMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   messageUserRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
@@ -2862,12 +2998,15 @@ const styles = StyleSheet.create({
     paddingTop: 6,
   },
   seatRequestBtn: {
-    backgroundColor: colors.gold,
     borderRadius: radius.sm,
     paddingHorizontal: 20,
-    paddingVertical: 9,
+    paddingVertical: 10,
     borderWidth: 1,
     borderColor: colors.borderLight,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.gold,
   },
   seatRequestBtnText: { color: colors.inkGold, fontFamily: fonts.bold, fontSize: 12, lineHeight: 18 },
   seatRequestPending: { color: colors.roomMuted, fontFamily: fonts.medium, fontSize: 11, flex: 1, textAlign: 'right' },
@@ -2922,14 +3061,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderSoft,
   },
-  sendBtn: {
+  sendBtnShell: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: colors.roomPrimary,
+    ...shadow.primary,
+  },
+  sendBtn: {
+    flex: 1,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 3,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
   },
   sendBtnIdle: { opacity: 0.55 },
 
@@ -2942,6 +3086,11 @@ const styles = StyleSheet.create({
     borderTopColor: colors.glassLine,
     gap: 8,
   },
+  micBtnShell: {
+    flex: 1,
+    borderRadius: radius.sm,
+    ...shadow.primary,
+  },
   micBtn: {
     flex: 1,
     flexDirection: 'row',
@@ -2950,9 +3099,9 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 12,
     borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
   },
-  micMuted: { backgroundColor: colors.danger },
-  micActive: { backgroundColor: colors.roomTeal },
   micText: { color: colors.inkDark, fontFamily: fonts.bold, fontSize: 13 },
   controlDisabled: { opacity: 0.6 },
   leaveSeatBtn: {
@@ -2983,6 +3132,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
     padding: 16,
     maxHeight: '74%',
+    overflow: 'hidden',
   },
   giftsHeader: {
     flexDirection: 'row',
