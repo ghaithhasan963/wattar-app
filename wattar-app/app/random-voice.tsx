@@ -199,6 +199,7 @@ export default function RandomVoiceScreen() {
         <PressableScale
           onPress={() => router.back()}
           accessibilityLabel="رجوع"
+          hitSlop={6}
           style={styles.backButton}
         >
           <ChevronRight size={20} color={colors.textSecondary} />
@@ -383,8 +384,8 @@ const styles = StyleSheet.create({
     paddingBottom: space.md,
   },
   backButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.md,

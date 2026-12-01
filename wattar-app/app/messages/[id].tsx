@@ -482,7 +482,7 @@ export default function PrivateMessageScreen() {
       <AmbientBackdrop variant="cool" />
 
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
+        <TouchableOpacity onPress={() => router.back()} style={styles.backButton} hitSlop={6} accessibilityLabel="رجوع">
           <ChevronRight size={22} color={colors.text} />
         </TouchableOpacity>
         <TouchableOpacity
@@ -1085,8 +1085,8 @@ const styles = StyleSheet.create({
   emojiTrayTitle: { color: palette.muted, fontSize: 10.5, fontFamily: fonts.bold, marginBottom: 10, textAlign: 'right' },
   emojiGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6 },
   emojiChoice: {
-    minWidth: 40,
-    height: 40,
+    minWidth: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.sm,

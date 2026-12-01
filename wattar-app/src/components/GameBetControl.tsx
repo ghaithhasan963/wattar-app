@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   quickBet: {
     flex: 1,
     minWidth: 0,
-    minHeight: 36,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.sm,

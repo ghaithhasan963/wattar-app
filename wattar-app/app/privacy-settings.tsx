@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
   levelsRow: { flexDirection: 'row', gap: space.xs, padding: space.md },
   levelBtn: {
     flex: 1,
-    minHeight: 36,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.sm,

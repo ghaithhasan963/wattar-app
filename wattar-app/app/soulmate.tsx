@@ -100,7 +100,7 @@ export default function SoulmateScreen() {
   return (
     <Screen ambientVariant="warm">
       <View style={styles.header}>
-        <PressableScale onPress={() => router.back()} accessibilityLabel="رجوع" style={styles.headerButton}>
+        <PressableScale onPress={() => router.back()} accessibilityLabel="رجوع" hitSlop={6} style={styles.headerButton}>
           <ChevronRight size={20} color={colors.textSecondary} />
         </PressableScale>
         <AppText variant="h2" style={styles.headerTitle}>توأم الروح</AppText>
@@ -108,6 +108,7 @@ export default function SoulmateScreen() {
           onPress={() => void toggleOptOut()}
           disabled={optBusy}
           accessibilityLabel={optedOut ? 'تفعيل الاقتراحات' : 'إيقاف الاقتراحات'}
+          hitSlop={6}
           style={[styles.headerButton, optedOut && styles.headerButtonActive]}
         >
           <Settings2 size={18} color={optedOut ? colors.gold : colors.textSecondary} />
@@ -238,8 +239,8 @@ const styles = StyleSheet.create({
     paddingBottom: space.md,
   },
   headerButton: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.md,

@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
   fieldLabel: { marginTop: space.sm, marginBottom: space.xs },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   categoryChip: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,
     borderWidth: 1,

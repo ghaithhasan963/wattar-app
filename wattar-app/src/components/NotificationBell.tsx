@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Bell } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { colors, fonts } from '@/lib/theme';
+import { AppText } from './ui/AppText';
 
 export function NotificationBell() {
   const router = useRouter();
@@ -59,7 +60,7 @@ export function NotificationBell() {
       <Bell size={19} color={colors.text} />
       {unreadCount > 0 && (
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+          <AppText style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</AppText>
         </View>
       )}
     </Pressable>
@@ -68,8 +69,8 @@ export function NotificationBell() {
 
 const styles = StyleSheet.create({
   button: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,

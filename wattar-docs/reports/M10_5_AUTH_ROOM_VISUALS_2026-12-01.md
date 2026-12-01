@@ -50,6 +50,22 @@
 | المجتمع `app/(tabs)/friends.tsx` | رفع شرائح الأقسام الفرعية إلى 44dp لهدف لمس مطابق. |
 | زر `src/components/ui/Button.tsx` | ارتفاع الحجم `sm` رُفع من 38 إلى 44dp، فصار كل زر في التطبيق مطابقاً لحد اللمس الأدنى. |
 
+### 2.3) مسح شامل لأهداف اللمس (بعد `6f701d0`)
+
+| الموضع | التعديل |
+|---|---|
+| `src/components/ui/Controls.tsx` | `Chip` 36→44dp، و`IconButton` يضيف `hitSlop` محسوباً ليبلغ الهدف الفعلي 44dp مهما كان حجمه المرئي (36/38/40). |
+| `src/components/ui/Button.tsx` | الحجم `sm` 38→44dp (يشمل كل أزرار `sm` في التطبيق). |
+| `src/components/GameHeader.tsx` · `NotificationBell.tsx` | زر الرجوع وزر الإشعارات: هدف 44dp (`hitSlop`/حجم)، وشارة الجرس صارت `AppText`. |
+| `app/(tabs)/notifications.tsx` · `settings.tsx` · `privacy-settings.tsx` | شرائح التصفية وخيارات الحجم ومستويات الخصوصية 36/38→44dp، وأسطح زجاجية. |
+| `app/(tabs)/profile.tsx` | أزرار المحفظة 40→44dp، وبطاقات/صفوف على `surfaceGlass` + `borderStrong`/`borderSoft`. |
+| `app/(tabs)/wallet.tsx` | بطاقة الأهلية بأيقونة زجاجية، صفوف معاملة بأيقونة عملة، وحقول زجاجية. |
+| `app/messages/[id].tsx` · `app/room/[id].tsx` | أزرار الرأس/الهدية/الإرسال وحقل البحث في الهدايا: 38/40→44dp؛ خيارات الإيموجي 40→44dp. |
+| `app/random-voice.tsx` · `soulmate.tsx` | أزرار الرأس 40→44dp (+`hitSlop`). |
+| `src/components/GameBetControl.tsx` · `PartyLobby.tsx` · `app/profile/verification.tsx` | رهانات سريعة/مقاعد/شرائح توثيق: 36/40/42→44dp. |
+
+**فحص ثابت:** لا عرض ثابت ≥300dp في `app` أو `src/components`؛ وكل عنصر تفاعلي مفحوص يبلغ 44dp إما بالحجم أو بـ`hitSlop`.
+
 ## 3) التجاوب
 
 - خانات رمز التحقق: صف `flex` بفجوة 6dp بدل عرض ثابت 48dp لكل خانة (كان يتجاوز 320dp).
@@ -71,6 +87,7 @@
 | تدقيق DOM آلي (انظر §5) | 0 تجاوز أفقي، 0 نص مقصوص، 0 فشل تباين، 0 هدف لمس أقل من 44dp |
 | الدفعة الإضافية §2.1 | `tsc` نظيف، `vitest` 181/181، `expo export` ناجح 7.8MB بعد التعديلات الأربعة |
 | دفعة الشاشات الثانوية §2.2 | `tsc` نظيف، `vitest` 181/181، `expo export` ناجح 7.9MB، وفحص ثابت: لا عرض ثابت ≥300dp في `app` أو `components` |
+| مسح أهداف اللمس §2.3 | `tsc` نظيف، `vitest` 181/181، `expo export` ناجح 7.9MB، وفحص ثابت: لا `minHeight`/`height` تفاعلي أقل من 44dp في الملفات المفحوصة |
 
 ## 5) تدقيق التخطيط الآلي عبر `react-native-web`
 

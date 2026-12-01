@@ -38,6 +38,7 @@ export function GameHeader({
         <Pressable
           style={styles.backButton}
           onPress={() => router.back()}
+          hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel="العودة إلى الألعاب"
         >

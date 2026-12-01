@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
   sectionCard: { gap: space.md },
   optionRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: space.sm },
   optionChip: {
-    minHeight: 42,
+    minHeight: 44,
     minWidth: 88,
     flexGrow: 1,
     paddingHorizontal: space.md,

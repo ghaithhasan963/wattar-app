@@ -2697,9 +2697,9 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.glassLine,
   },
   iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceGlass,
@@ -3037,9 +3037,9 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   giftBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
+    width: 44,
+    height: 44,
+    borderRadius: 15,
     backgroundColor: colors.goldHaze,
     borderWidth: 1,
     borderColor: colors.goldLine,
@@ -3062,9 +3062,9 @@ const styles = StyleSheet.create({
     borderColor: colors.borderSoft,
   },
   sendBtnShell: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     ...shadow.primary,
   },
   sendBtn: {
@@ -3175,7 +3175,7 @@ const styles = StyleSheet.create({
   bagQtyBadge: { position: 'absolute', top: -4, right: -4, backgroundColor: colors.gold, borderRadius: radius.pill, paddingHorizontal: 5, paddingVertical: 1, borderWidth: 1, borderColor: colors.sheet },
   bagQtyText: { color: colors.inkGold, fontFamily: fonts.black, fontSize: 9, lineHeight: 12 },
   giftSearchWrap: {
-    minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 8,
+    minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8,
     paddingHorizontal: 11, marginBottom: 8, borderRadius: radius.sm,
     backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.borderSoft,
   },

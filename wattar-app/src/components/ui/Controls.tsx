@@ -78,6 +78,7 @@ export function IconButton({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      hitSlop={Math.max(0, Math.ceil((44 - size) / 2))}
       style={({ pressed }) => [
         styles.iconButton,
         {
@@ -103,7 +104,7 @@ export function IconButton({
 
 const styles = StyleSheet.create({
   chip: {
-    minHeight: 36,
+    minHeight: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
     paddingHorizontal: 15,
