@@ -157,7 +157,7 @@ export default function SlotsGame() {
         <GameTestModeRow enabled={game?.test_mode_enabled === true} value={testMode} onChange={setTestMode} />
 
         <Reveal index={1}>
-          <GameStage title="الشبكة" caption="الرموز وخطوط الفوز تُعرض كما تعود من الخادم." accent={colors.gold}>
+          <GameStage title="الشبكة" caption="اجمع خطوط الفوز على الشبكة بعد كل دورة." accent={colors.gold}>
             <Animated.View style={[styles.gridFrame, { transform: [{ scale: winScale }] }]}>
               {result?.is_win ? <View style={styles.winGlow} pointerEvents="none" /> : null}
               <View style={styles.grid}>

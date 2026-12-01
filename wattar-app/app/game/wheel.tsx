@@ -135,7 +135,7 @@ export default function WheelGame() {
         <GameTestModeRow enabled={game?.test_mode_enabled === true} value={testMode} onChange={setTestMode} />
 
         <Reveal index={1}>
-          <GameStage title="العجلة" caption="الخانة الفائزة تُحدّد من الخادم بعد كل جولة." accent={colors.gold}>
+          <GameStage title="العجلة" caption="اختر خانتك ثم دُر العجلة لتظهر النتيجة." accent={colors.gold}>
             <View style={styles.wheelWrap}>
               <View
                 style={[styles.wheelGlow, { width: wheelSize, height: wheelSize, borderRadius: wheelSize / 2 }]}

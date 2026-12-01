@@ -71,7 +71,7 @@ export default function TicTacToeGame() {
             </Reveal>
             <View style={styles.footer}>
               <AppText variant="micro" color={colors.textMuted} align="center">
-                الخانات والفوز والتعادل تُحدَّد على الخادم، والواجهة تعرض الحالة فقط.
+                الخانات والفوز والتعادل تظهر تلقائياً بعد كل نقلة.
               </AppText>
             </View>
           </>

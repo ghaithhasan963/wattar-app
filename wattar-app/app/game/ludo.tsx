@@ -71,7 +71,7 @@ export default function LudoGame() {
             </Reveal>
             <View style={styles.footer}>
               <AppText variant="micro" color={colors.textMuted} align="center">
-                النرد والحركات والنتيجة تُحدَّد على الخادم، والواجهة تعرض الحالة فقط.
+                النرد والحركات والنتيجة تظهر تلقائياً بعد كل دور.
               </AppText>
             </View>
           </>

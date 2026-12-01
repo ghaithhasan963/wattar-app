@@ -129,7 +129,7 @@ export default function PrivacySettingsScreen() {
               <View style={styles.descRow}>
                 <Lock size={20} color={colors.primary} />
                 <AppText variant="caption" color={colors.textSecondary} style={styles.descText}>
-                  اختر من يستطيع تنفيذ كل إجراء على حسابك. التغيير فوري ويُحفظ على الخادم.
+                  اختر من يستطيع تنفيذ كل إجراء على حسابك. التغيير فوري ويُطبَّق مباشرة.
                 </AppText>
               </View>
             </Card>

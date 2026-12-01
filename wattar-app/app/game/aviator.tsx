@@ -223,7 +223,7 @@ export default function AviatorGame() {
         <Reveal index={0}>
           <GameHeader
             title={game?.display_name ?? 'طيارة المضاعفات'}
-            subtitle={game?.description ?? 'حدّد مضاعف السحب قبل الإقلاع. الطيارة تطير حتى نقطة انهيار يحددها الخادم.'}
+            subtitle={game?.description ?? 'حدّد مضاعف السحب قبل الإقلاع. الطيارة تطير حتى نقطة انهيار غير متوقعة.'}
             balance={profile?.balance_gold ?? 0}
             accent={colors.gold}
             badge={`أقصى سحب ${maxMultiplier}x`}
