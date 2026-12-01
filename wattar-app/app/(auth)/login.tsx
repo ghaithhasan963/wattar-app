@@ -1,23 +1,32 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowLeft, Gamepad2, Mail, Mic2, Phone, Sparkles, UsersRound } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
 import { setPendingPhone } from '@/lib/pending';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, gradients, radius, space } from '@/lib/theme';
+import {
+  AmbientBackdrop,
+  AppText,
+  Button,
+  Card,
+  GlowBadge,
+  GradientBorder,
+  IconTile,
+  PressableScale,
+  Reveal,
+} from '@/components/ui';
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -73,300 +82,261 @@ export default function LoginScreen() {
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <LinearGradient colors={gradients.screen} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <AmbientBackdrop variant="warm" />
+
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View pointerEvents="none" style={styles.glowTop} />
-        <View pointerEvents="none" style={styles.glowSide} />
-
-        <View style={styles.brand}>
-          <View style={styles.logoFrame}>
-            <Image source={require('../../assets/wattar-icon.png')} style={styles.logo} />
+        <Reveal index={0}>
+          <View style={styles.brand}>
+            <GradientBorder
+              radiusSize="xl"
+              borderGradient={gradients.rimGold}
+              style={styles.logoFrame}
+              innerStyle={styles.logoInner}
+            >
+              <Image source={require('../../assets/wattar-icon.png')} style={styles.logo} />
+            </GradientBorder>
+            <GlowBadge
+              label="مجتمعك الصوتي العربي"
+              color={colors.gold}
+              icon={<Sparkles size={12} color={colors.gold} />}
+            />
+            <AppText variant="display" align="center" style={styles.title}>صوتك يقرّبنا</AppText>
+            <AppText variant="body" color={colors.textSecondary} align="center" style={styles.subtitle}>
+              غرف حية، أصدقاء جدد، ولحظات تستحق المشاركة.
+            </AppText>
           </View>
-          <View style={styles.brandEyebrow}>
-            <Sparkles size={14} color={colors.gold} />
-            <Text style={styles.brandEyebrowText}>مجتمعك الصوتي العربي</Text>
+        </Reveal>
+
+        <Reveal index={1}>
+          <View style={styles.features}>
+            <Feature icon={Mic2} label="غرف صوتية" color={colors.primary} />
+            <Feature icon={UsersRound} label="مجتمع وأصدقاء" color={colors.teal} />
+            <Feature icon={Gamepad2} label="ألعاب وتحديات" color={colors.gold} />
           </View>
-          <Text style={styles.title}>صوتك يقرّبنا</Text>
-          <Text style={styles.subtitle}>غرف حية، أصدقاء جدد، ولحظات تستحق المشاركة.</Text>
-        </View>
+        </Reveal>
 
-        <View style={styles.features}>
-          <Feature icon={Mic2} label="غرف صوتية" />
-          <Feature icon={UsersRound} label="مجتمع وأصدقاء" />
-          <Feature icon={Gamepad2} label="ألعاب وتحديات" />
-        </View>
+        <Reveal index={2}>
+          <Card padded radiusSize="xl" glowColor={colors.primaryGlow}>
+            <LinearGradient
+              colors={gradients.aurora}
+              start={{ x: 1, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+            <AppText variant="h2">{showPhoneForm ? 'الدخول برقم الهاتف' : 'أهلًا بك في وتر'}</AppText>
+            <AppText variant="caption" color={colors.textSecondary} style={styles.cardSubtitle}>
+              {showPhoneForm
+                ? 'سنرسل لك رمز تحقق لمرة واحدة.'
+                : 'سجّل دخولك أو أنشئ حسابك وابدأ المشاركة.'}
+            </AppText>
 
-        <View style={styles.authCard}>
-          <Text style={styles.cardTitle}>{showPhoneForm ? 'الدخول برقم الهاتف' : 'أهلًا بك في وتر'}</Text>
-          <Text style={styles.cardSubtitle}>
-            {showPhoneForm ? 'سنرسل لك رمز تحقق لمرة واحدة.' : 'سجّل دخولك أو أنشئ حسابك وابدأ المشاركة.'}
-          </Text>
-
-          {showPhoneForm ? (
-            <View style={styles.phoneForm}>
-              <TextInput
-                style={styles.phoneInput}
-                value={phone}
-                onChangeText={(value) => {
-                  setPhone(value);
-                  setLocalError(null);
-                }}
-                placeholder="+963 9XX XXX XXX"
-                placeholderTextColor={colors.textSecondary}
-                keyboardType="phone-pad"
-                autoComplete="tel"
-                textAlign="left"
-                editable={!loading}
-              />
-              <TouchableOpacity
-                style={[styles.primaryButton, loading && styles.disabled]}
-                onPress={handleSendOtp}
-                disabled={loading}
-                accessibilityRole="button"
-              >
-                {loading ? <ActivityIndicator color={colors.text} /> : <Text style={styles.primaryButtonText}>إرسال رمز التحقق</Text>}
-                {!loading && <ArrowLeft size={18} color={colors.text} />}
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => setShowPhoneForm(false)} disabled={loading}>
-                <Text style={styles.backText}>العودة إلى خيارات الدخول</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <>
-              <TouchableOpacity
-                style={[styles.primaryButton, loading && styles.disabled]}
-                onPress={() => {
-                  setLocalError(null);
-                  setShowPhoneForm(true);
-                }}
-                disabled={loading}
-                accessibilityRole="button"
-              >
-                <Phone size={19} color={colors.text} />
-                <Text style={styles.primaryButtonText}>المتابعة برقم الهاتف</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.emailButton}
-                onPress={() => goToEmail('sign-in')}
-                disabled={loading}
-                accessibilityRole="button"
-              >
-                <Mail size={18} color={colors.text} />
-                <Text style={styles.emailButtonText}>الدخول بالبريد الإلكتروني</Text>
-              </TouchableOpacity>
-
-              <View style={styles.divider}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>أو تابع باستخدام</Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              <View style={styles.socialRow}>
-                <TouchableOpacity
-                  style={[styles.socialButton, loading && styles.disabled]}
-                  onPress={() => handleSocialSignIn('google')}
+            {showPhoneForm ? (
+              <View style={styles.phoneForm}>
+                <View style={styles.phoneShell}>
+                  <Phone size={18} color={colors.textMuted} />
+                  <TextInput
+                    style={styles.phoneInput}
+                    value={phone}
+                    onChangeText={(value) => {
+                      setPhone(value);
+                      setLocalError(null);
+                    }}
+                    placeholder="+963 9XX XXX XXX"
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="phone-pad"
+                    autoComplete="tel"
+                    textAlign="left"
+                    editable={!loading}
+                  />
+                </View>
+                <Button
+                  label="إرسال رمز التحقق"
+                  icon={<ArrowLeft size={18} color={colors.text} />}
+                  onPress={handleSendOtp}
+                  loading={loading}
                   disabled={loading}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.socialButtonText}>Google</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.socialButton, loading && styles.disabled]}
-                  onPress={() => handleSocialSignIn('facebook')}
+                  fullWidth
+                  size="lg"
+                />
+                <PressableScale
+                  onPress={() => setShowPhoneForm(false)}
                   disabled={loading}
-                  accessibilityRole="button"
-                  accessibilityLabel="تسجيل الدخول عبر Facebook"
+                  accessibilityLabel="العودة إلى خيارات الدخول"
+                  style={styles.centeredLink}
                 >
-                  <Text style={styles.socialButtonText}>Facebook</Text>
-                </TouchableOpacity>
+                  <AppText variant="caption" color={colors.textSecondary} align="center">
+                    العودة إلى خيارات الدخول
+                  </AppText>
+                </PressableScale>
               </View>
+            ) : (
+              <>
+                <Button
+                  label="المتابعة برقم الهاتف"
+                  icon={<Phone size={19} color={colors.text} />}
+                  onPress={() => {
+                    setLocalError(null);
+                    setShowPhoneForm(true);
+                  }}
+                  disabled={loading}
+                  fullWidth
+                  size="lg"
+                />
 
-              {loading && <ActivityIndicator color={colors.primary} style={styles.loader} />}
+                <Button
+                  label="الدخول بالبريد الإلكتروني"
+                  icon={<Mail size={18} color={colors.text} />}
+                  onPress={() => goToEmail('sign-in')}
+                  disabled={loading}
+                  variant="ghost"
+                  fullWidth
+                  style={styles.secondaryButton}
+                />
 
-            </>
-          )}
+                <View style={styles.divider}>
+                  <View style={styles.dividerLine} />
+                  <AppText variant="micro" color={colors.textMuted}>أو تابع باستخدام</AppText>
+                  <View style={styles.dividerLine} />
+                </View>
 
-          {(localError || error) && (
-            <Text accessibilityRole="alert" style={styles.errorText}>{localError || error}</Text>
-          )}
-        </View>
+                <View style={styles.socialRow}>
+                  <Button
+                    label="Google"
+                    onPress={() => handleSocialSignIn('google')}
+                    disabled={loading}
+                    variant="ghost"
+                    fullWidth
+                    style={styles.socialButton}
+                  />
+                  <Button
+                    label="Facebook"
+                    onPress={() => handleSocialSignIn('facebook')}
+                    disabled={loading}
+                    variant="ghost"
+                    fullWidth
+                    style={styles.socialButton}
+                  />
+                </View>
+              </>
+            )}
 
-        <TouchableOpacity
-          style={styles.signupPrompt}
-          onPress={() => goToEmail('sign-up')}
-          disabled={loading}
-          accessibilityRole="button"
-        >
-          <Text style={styles.signupPromptText}>جديد في وتر؟ <Text style={styles.signupLink}>أنشئ حسابك الآن</Text></Text>
-        </TouchableOpacity>
+            {(localError || error) && (
+              <AppText
+                accessibilityRole="alert"
+                variant="caption"
+                color={colors.danger}
+                align="center"
+                style={styles.errorText}
+              >
+                {localError || error}
+              </AppText>
+            )}
+          </Card>
+        </Reveal>
 
-        <Text style={styles.terms}>بالمتابعة، أنت توافق على شروط الاستخدام وسياسة الخصوصية.</Text>
+        <Reveal index={3}>
+          <PressableScale
+            onPress={() => goToEmail('sign-up')}
+            disabled={loading}
+            accessibilityLabel="إنشاء حساب جديد"
+            style={styles.signupPrompt}
+          >
+            <AppText variant="caption" color={colors.textSecondary} align="center">
+              جديد في وتر؟ <AppText variant="caption" color={colors.primaryLight}>أنشئ حسابك الآن</AppText>
+            </AppText>
+          </PressableScale>
+
+          <AppText variant="micro" color={colors.textMuted} align="center" style={styles.terms}>
+            بالمتابعة، أنت توافق على شروط الاستخدام وسياسة الخصوصية.
+          </AppText>
+        </Reveal>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-function Feature({ icon: Icon, label }: { icon: typeof Mic2; label: string }) {
+function Feature({
+  icon: Icon,
+  label,
+  color,
+}: {
+  icon: typeof Mic2;
+  label: string;
+  color: string;
+}) {
   return (
-    <View style={styles.feature}>
-      <View style={styles.featureIcon}>
-        <Icon size={18} color={colors.primary} />
+    <Card padded={false} radiusSize="md" sheen={false} style={styles.feature} borderColor={colors.borderSoft}>
+      <View style={styles.featureInner}>
+        <IconTile color={color} size={34} radiusSize="sm">
+          <Icon size={17} color={color} />
+        </IconTile>
+        <AppText variant="micro" color={colors.textSecondary} align="center" numberOfLines={2}>
+          {label}
+        </AppText>
       </View>
-      <Text style={styles.featureLabel}>{label}</Text>
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.backgroundDeep },
   content: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: 22,
-    paddingTop: 38,
-    paddingBottom: 24,
-    overflow: 'hidden',
+    paddingHorizontal: space.xl,
+    paddingBottom: space.xxl,
   },
-  glowTop: {
-    position: 'absolute',
-    top: -130,
-    alignSelf: 'center',
-    width: 340,
-    height: 340,
-    borderRadius: 170,
-    backgroundColor: colors.primaryHaze,
-  },
-  glowSide: {
-    position: 'absolute',
-    top: 280,
-    right: -140,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: colors.heroSurface,
-  },
-  brand: { alignItems: 'center', marginBottom: 24 },
-  logoFrame: {
-    width: 88,
-    height: 88,
-    borderRadius: 28,
-    padding: 5,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    marginBottom: 17,
-  },
-  logo: { width: '100%', height: '100%', borderRadius: 23 },
-  brandEyebrow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 20,
-    backgroundColor: colors.goldSoft,
-    marginBottom: 10,
-  },
-  brandEyebrowText: { color: colors.gold, fontSize: 11, fontFamily: fonts.semibold },
-  title: { color: colors.text, fontSize: 28, fontFamily: fonts.black, textAlign: 'center' },
-  subtitle: {
-    color: colors.textSecondary,
-    fontSize: 13,
-    lineHeight: 21,
-    marginTop: 7,
-    textAlign: 'center',
-    maxWidth: 310,
-  },
-  features: { flexDirection: 'row-reverse', gap: 9, marginBottom: 18 },
-  feature: {
-    flex: 1,
-    minHeight: 79,
+  brand: { alignItems: 'center', gap: 8, marginBottom: space.xl },
+  logoFrame: { marginBottom: 10 },
+  logoInner: { width: 84, height: 84, borderRadius: radius.xl - 1 },
+  logo: { width: '100%', height: '100%' },
+  title: { marginTop: 2 },
+  subtitle: { maxWidth: 310, marginTop: 2 },
+  features: { flexDirection: 'row-reverse', gap: space.sm, marginBottom: space.lg },
+  feature: { flex: 1, minWidth: 0 },
+  featureInner: {
+    minHeight: 84,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    borderRadius: 17,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 4,
+    paddingHorizontal: 6,
+    paddingVertical: space.sm,
   },
-  featureIcon: {
-    width: 31,
-    height: 31,
-    borderRadius: 11,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  featureLabel: { color: colors.textSecondary, fontSize: 10, fontFamily: fonts.semibold, textAlign: 'center' },
-  authCard: {
-    padding: 18,
-    borderRadius: 24,
-    backgroundColor: colors.sheet,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  cardTitle: { color: colors.text, fontSize: 19, fontFamily: fonts.bold, textAlign: 'right' },
-  cardSubtitle: { color: colors.textSecondary, fontSize: 12, textAlign: 'right', marginTop: 5, marginBottom: 16 },
-  primaryButton: {
-    minHeight: 53,
-    borderRadius: 15,
-    backgroundColor: colors.primary,
+  cardSubtitle: { marginTop: 4, marginBottom: space.lg },
+  phoneForm: { gap: space.sm },
+  phoneShell: {
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 9,
-  },
-  primaryButtonText: { color: colors.text, fontSize: 15, fontFamily: fonts.bold },
-  emailButton: {
-    minHeight: 51,
-    borderRadius: 15,
-    backgroundColor: colors.surface,
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: colors.border,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 9,
-    marginTop: 10,
+    borderColor: colors.borderStrong,
   },
-  emailButtonText: { color: colors.text, fontSize: 14, fontFamily: fonts.semibold },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 15, marginBottom: 12 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
-  dividerText: { color: colors.textSecondary, fontSize: 11 },
-  socialRow: { flexDirection: 'row', gap: 10 },
-  socialButton: {
-    flex: 1,
-    height: 45,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 13,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  socialButtonText: { color: colors.text, fontSize: 13, fontFamily: fonts.semibold },
-  loader: { marginTop: 12 },
-  phoneForm: { gap: 12 },
   phoneInput: {
-    minHeight: 52,
-    borderRadius: 14,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 15,
+    flex: 1,
+    minWidth: 0,
     color: colors.text,
     fontSize: 16,
+    fontFamily: fonts.medium,
+    paddingVertical: 12,
+    textAlign: 'left',
   },
-  backText: { color: colors.textSecondary, fontSize: 13, textAlign: 'center', paddingVertical: 5 },
-  disabled: { opacity: 0.55 },
-  errorText: { color: colors.danger, fontSize: 12, textAlign: 'center', lineHeight: 18, marginTop: 12 },
-  signupPrompt: { alignItems: 'center', paddingVertical: 17 },
-  signupPromptText: { color: colors.textSecondary, fontSize: 13 },
-  signupLink: { color: colors.primary, fontFamily: fonts.bold },
-  terms: { color: colors.textMuted, fontSize: 10, textAlign: 'center', lineHeight: 17 },
+  secondaryButton: { marginTop: space.sm },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: space.md },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.glassEdge },
+  socialRow: { flexDirection: 'row', gap: space.sm },
+  socialButton: { flex: 1 },
+  centeredLink: { alignItems: 'center', paddingVertical: 6 },
+  errorText: { marginTop: space.sm },
+  signupPrompt: { alignItems: 'center', paddingVertical: space.lg },
+  terms: { maxWidth: 320, alignSelf: 'center' },
 });

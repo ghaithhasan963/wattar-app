@@ -1,27 +1,35 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ChevronRight, Eye, EyeOff, Lock, Mail, ShieldCheck, Sparkles } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts } from '@/lib/theme';
+import { colors, fonts, gradients, radius, space } from '@/lib/theme';
 import { supabase } from '@/lib/supabase';
 import { describeAuthError, describeRecoveryRequestError, RECOVERY_EMAIL_SENT_MESSAGE } from '@/lib/authMessages';
 import { checkRecoveryAllowance, describeRecoveryWait, readAttempts, recordAttempt } from '@/lib/recovery';
+import {
+  AmbientBackdrop,
+  AppText,
+  Button,
+  Card,
+  GlowBadge,
+  GradientBorder,
+  PressableScale,
+  Reveal,
+} from '@/components/ui';
 
 type EmailMode = 'sign-in' | 'sign-up';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -144,276 +152,288 @@ export default function EmailAuthScreen() {
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <LinearGradient colors={gradients.screen} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <AmbientBackdrop variant="warm" />
+
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.replace('/(auth)/login')}
-          accessibilityRole="button"
-          accessibilityLabel="العودة إلى خيارات الدخول"
-        >
-          <ChevronRight size={20} color={colors.textSecondary} />
-          <Text style={styles.backText}>خيارات الدخول</Text>
-        </TouchableOpacity>
-
-        <View style={styles.brand}>
-          <View style={styles.logoFrame}>
-            <Image source={require('../../assets/wattar-icon.png')} style={styles.logo} />
-          </View>
-          <View style={styles.brandEyebrow}>
-            <Sparkles size={13} color={colors.gold} />
-            <Text style={styles.brandEyebrowText}>أهلاً بك في وتر</Text>
-          </View>
-          <Text style={styles.title}>{mode === 'sign-in' ? 'سعداء بعودتك' : 'مكانك بيننا'}</Text>
-          <Text style={styles.subtitle}>
-            {mode === 'sign-in' ? 'سجّل دخولك وتابع عالمك الصوتي.' : 'أنشئ حسابك وابدأ حكايتك بصوتك.'}
-          </Text>
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.modeSwitch}>
-            <TouchableOpacity
-              style={[styles.modeTab, mode === 'sign-up' && styles.modeTabActive]}
-              onPress={() => switchMode('sign-up')}
-              disabled={loading}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: mode === 'sign-up' }}
-            >
-              <Text style={[styles.modeTabText, mode === 'sign-up' && styles.modeTabTextActive]}>حساب جديد</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.modeTab, mode === 'sign-in' && styles.modeTabActive]}
-              onPress={() => switchMode('sign-in')}
-              disabled={loading}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: mode === 'sign-in' }}
-            >
-              <Text style={[styles.modeTabText, mode === 'sign-in' && styles.modeTabTextActive]}>تسجيل الدخول</Text>
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.label}>البريد الإلكتروني</Text>
-          <View style={styles.inputWrap}>
-            <Mail size={18} color={colors.textSecondary} />
-            <TextInput
-              style={styles.input}
-              value={email}
-              onChangeText={(value) => { setEmail(value); setError(null); }}
-              placeholder="name@example.com"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              textContentType="emailAddress"
-              returnKeyType="next"
-              editable={!loading}
-            />
-          </View>
-
-          <Text style={styles.label}>كلمة المرور</Text>
-          <View style={styles.inputWrap}>
-            <Lock size={18} color={colors.textSecondary} />
-            <TextInput
-              style={styles.input}
-              value={password}
-              onChangeText={(value) => { setPassword(value); setError(null); }}
-              placeholder={mode === 'sign-up' ? '8 أحرف على الأقل' : 'أدخل كلمة المرور'}
-              placeholderTextColor={colors.textMuted}
-              secureTextEntry={!passwordVisible}
-              autoCapitalize="none"
-              autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
-              textContentType={mode === 'sign-up' ? 'newPassword' : 'password'}
-              returnKeyType={mode === 'sign-up' ? 'next' : 'go'}
-              onSubmitEditing={mode === 'sign-in' ? submit : undefined}
-              editable={!loading}
-            />
-            <TouchableOpacity
-              onPress={() => setPasswordVisible((visible) => !visible)}
-              accessibilityRole="button"
-              accessibilityLabel={passwordVisible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-              hitSlop={8}
-            >
-              {passwordVisible
-                ? <EyeOff size={18} color={colors.textSecondary} />
-                : <Eye size={18} color={colors.textSecondary} />}
-            </TouchableOpacity>
-          </View>
-
-          {mode === 'sign-up' && (
-            <>
-              <Text style={styles.label}>تأكيد كلمة المرور</Text>
-              <View style={styles.inputWrap}>
-                <ShieldCheck size={18} color={colors.textSecondary} />
-                <TextInput
-                  style={styles.input}
-                  value={confirmPassword}
-                  onChangeText={(value) => { setConfirmPassword(value); setError(null); }}
-                  placeholder="أعد كتابة كلمة المرور"
-                  placeholderTextColor={colors.textMuted}
-                  secureTextEntry={!passwordVisible}
-                  autoCapitalize="none"
-                  autoComplete="new-password"
-                  textContentType="newPassword"
-                  returnKeyType="go"
-                  onSubmitEditing={submit}
-                  editable={!loading}
-                />
-              </View>
-            </>
-          )}
-
-          {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-
-          {mode === 'sign-in' && (
-            <TouchableOpacity
-              style={styles.forgotPassword}
-              onPress={() => void sendPasswordReset()}
-              disabled={loading || resetSending}
-              accessibilityRole="button"
-            >
-              <Text style={styles.forgotPasswordText}>
-                {resetSending ? 'جارٍ إرسال الرابط...' : 'نسيت كلمة المرور؟'}
-              </Text>
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity
-            style={[styles.submitButton, loading && styles.disabled]}
-            onPress={submit}
-            disabled={loading}
-            accessibilityRole="button"
+        <Reveal index={0}>
+          <PressableScale
+            onPress={() => router.replace('/(auth)/login')}
+            accessibilityLabel="العودة إلى خيارات الدخول"
+            style={styles.backButton}
           >
-            {loading ? (
-              <ActivityIndicator color={colors.text} />
-            ) : (
-              <Text style={styles.submitText}>
-                {mode === 'sign-in' ? 'تسجيل الدخول' : 'إنشاء حسابي'}
-              </Text>
-            )}
-          </TouchableOpacity>
+            <ChevronRight size={18} color={colors.textSecondary} />
+            <AppText variant="caption" color={colors.textSecondary}>خيارات الدخول</AppText>
+          </PressableScale>
+        </Reveal>
 
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>
-              {mode === 'sign-in' ? 'ليس لديك حساب؟' : 'لديك حساب بالفعل؟'}
-            </Text>
-            <TouchableOpacity
-              onPress={() => switchMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')}
-              disabled={loading}
-              accessibilityRole="button"
+        <Reveal index={1}>
+          <View style={styles.brand}>
+            <GradientBorder
+              radiusSize="lg"
+              borderGradient={gradients.rimGold}
+              style={styles.logoFrame}
+              innerStyle={styles.logoInner}
             >
-              <Text style={styles.footerLink}>{mode === 'sign-in' ? 'إنشاء حساب' : 'تسجيل الدخول'}</Text>
-            </TouchableOpacity>
+              <Image source={require('../../assets/wattar-icon.png')} style={styles.logo} />
+            </GradientBorder>
+            <GlowBadge
+              label="أهلاً بك في وتر"
+              color={colors.gold}
+              icon={<Sparkles size={12} color={colors.gold} />}
+            />
+            <AppText variant="h1" align="center" style={styles.title}>
+              {mode === 'sign-in' ? 'سعداء بعودتك' : 'مكانك بيننا'}
+            </AppText>
+            <AppText variant="body" color={colors.textSecondary} align="center" style={styles.subtitle}>
+              {mode === 'sign-in' ? 'سجّل دخولك وتابع عالمك الصوتي.' : 'أنشئ حسابك وابدأ حكايتك بصوتك.'}
+            </AppText>
           </View>
-        </View>
+        </Reveal>
 
-        <Text style={styles.terms}>بياناتك محفوظة بأمان. بالمتابعة، أنت توافق على شروط الاستخدام وسياسة الخصوصية.</Text>
+        <Reveal index={2}>
+          <Card padded radiusSize="xl" glowColor={colors.primaryGlow}>
+            <LinearGradient
+              colors={gradients.aurora}
+              start={{ x: 1, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+
+            <View style={styles.modeSwitch}>
+              {(['sign-in', 'sign-up'] as const).map((key) => {
+                const active = mode === key;
+                const label = key === 'sign-in' ? 'تسجيل الدخول' : 'حساب جديد';
+                return (
+                  <PressableScale
+                    key={key}
+                    onPress={() => switchMode(key)}
+                    disabled={loading}
+                    accessibilityLabel={label}
+                    style={styles.modeChip}
+                  >
+                    {active ? (
+                      <LinearGradient
+                        colors={gradients.primary}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={styles.modeTab}
+                      >
+                        <AppText variant="label" color={colors.text} align="center">{label}</AppText>
+                      </LinearGradient>
+                    ) : (
+                      <View style={[styles.modeTab, styles.modeTabIdle]}>
+                        <AppText variant="label" color={colors.textSecondary} align="center">{label}</AppText>
+                      </View>
+                    )}
+                  </PressableScale>
+                );
+              })}
+            </View>
+
+            <AppText variant="label" color={colors.text} style={styles.label}>البريد الإلكتروني</AppText>
+            <View style={styles.inputWrap}>
+              <Mail size={18} color={colors.textMuted} />
+              <TextInput
+                style={styles.input}
+                value={email}
+                onChangeText={(value) => { setEmail(value); setError(null); }}
+                placeholder="name@example.com"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+                returnKeyType="next"
+                editable={!loading}
+              />
+            </View>
+
+            <AppText variant="label" color={colors.text} style={styles.label}>كلمة المرور</AppText>
+            <View style={styles.inputWrap}>
+              <Lock size={18} color={colors.textMuted} />
+              <TextInput
+                style={styles.input}
+                value={password}
+                onChangeText={(value) => { setPassword(value); setError(null); }}
+                placeholder={mode === 'sign-up' ? '8 أحرف على الأقل' : 'أدخل كلمة المرور'}
+                placeholderTextColor={colors.textMuted}
+                secureTextEntry={!passwordVisible}
+                autoCapitalize="none"
+                autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
+                textContentType={mode === 'sign-up' ? 'newPassword' : 'password'}
+                returnKeyType={mode === 'sign-up' ? 'next' : 'go'}
+                onSubmitEditing={mode === 'sign-in' ? submit : undefined}
+                editable={!loading}
+              />
+              <PressableScale
+                onPress={() => setPasswordVisible((visible) => !visible)}
+                accessibilityLabel={passwordVisible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+              >
+                {passwordVisible
+                  ? <EyeOff size={18} color={colors.textSecondary} />
+                  : <Eye size={18} color={colors.textSecondary} />}
+              </PressableScale>
+            </View>
+
+            {mode === 'sign-up' && (
+              <>
+                <AppText variant="label" color={colors.text} style={styles.label}>تأكيد كلمة المرور</AppText>
+                <View style={styles.inputWrap}>
+                  <ShieldCheck size={18} color={colors.textMuted} />
+                  <TextInput
+                    style={styles.input}
+                    value={confirmPassword}
+                    onChangeText={(value) => { setConfirmPassword(value); setError(null); }}
+                    placeholder="أعد كتابة كلمة المرور"
+                    placeholderTextColor={colors.textMuted}
+                    secureTextEntry={!passwordVisible}
+                    autoCapitalize="none"
+                    autoComplete="new-password"
+                    textContentType="newPassword"
+                    returnKeyType="go"
+                    onSubmitEditing={submit}
+                    editable={!loading}
+                  />
+                </View>
+              </>
+            )}
+
+            {error && (
+              <AppText accessibilityRole="alert" variant="caption" color={colors.danger} style={styles.error}>
+                {error}
+              </AppText>
+            )}
+
+            {mode === 'sign-in' && (
+              <PressableScale
+                onPress={() => void sendPasswordReset()}
+                disabled={loading || resetSending}
+                accessibilityLabel="نسيت كلمة المرور"
+                style={styles.forgotPassword}
+              >
+                <AppText variant="caption" color={colors.primaryLight}>
+                  {resetSending ? 'جارٍ إرسال الرابط...' : 'نسيت كلمة المرور؟'}
+                </AppText>
+              </PressableScale>
+            )}
+
+            <Button
+              label={mode === 'sign-in' ? 'تسجيل الدخول' : 'إنشاء حسابي'}
+              onPress={submit}
+              loading={loading}
+              disabled={loading}
+              fullWidth
+              size="lg"
+              style={styles.submitButton}
+            />
+
+            <View style={styles.footer}>
+              <AppText variant="caption" color={colors.textSecondary}>
+                {mode === 'sign-in' ? 'ليس لديك حساب؟' : 'لديك حساب بالفعل؟'}
+              </AppText>
+              <PressableScale
+                onPress={() => switchMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')}
+                disabled={loading}
+                accessibilityLabel={mode === 'sign-in' ? 'إنشاء حساب' : 'تسجيل الدخول'}
+              >
+                <AppText variant="caption" color={colors.primaryLight}>
+                  {mode === 'sign-in' ? 'إنشاء حساب' : 'تسجيل الدخول'}
+                </AppText>
+              </PressableScale>
+            </View>
+          </Card>
+        </Reveal>
+
+        <Reveal index={3}>
+          <AppText variant="micro" color={colors.textMuted} align="center" style={styles.terms}>
+            بياناتك محفوظة بأمان. بالمتابعة، أنت توافق على شروط الاستخدام وسياسة الخصوصية.
+          </AppText>
+        </Reveal>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.backgroundDeep },
   content: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: 22,
-    paddingTop: 58,
-    paddingBottom: 24,
+    paddingHorizontal: space.xl,
+    paddingBottom: space.xxl,
   },
   backButton: {
-    position: 'absolute',
-    top: 44,
-    right: 22,
-    zIndex: 1,
+    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingVertical: 8,
+    paddingVertical: space.sm,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.pill,
   },
-  backText: { color: colors.textSecondary, fontSize: 13, fontFamily: fonts.semibold },
-  brand: { alignItems: 'center', marginBottom: 23 },
-  logoFrame: {
-    width: 70,
-    height: 70,
-    padding: 4,
-    borderRadius: 23,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    marginBottom: 13,
-  },
-  logo: { width: '100%', height: '100%', borderRadius: 19 },
-  brandEyebrow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 18,
-    backgroundColor: colors.goldSoft,
-    marginBottom: 9,
-  },
-  brandEyebrowText: { color: colors.gold, fontSize: 10, fontFamily: fonts.semibold },
-  title: { color: colors.text, fontSize: 25, fontFamily: fonts.black },
-  subtitle: { color: colors.textSecondary, fontSize: 13, marginTop: 6, textAlign: 'center' },
-  card: {
-    padding: 19,
-    borderRadius: 24,
-    backgroundColor: colors.sheet,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
+  brand: { alignItems: 'center', gap: 8, marginTop: space.sm, marginBottom: space.lg },
+  logoFrame: { marginBottom: 6 },
+  logoInner: { width: 68, height: 68, borderRadius: radius.lg - 1 },
+  logo: { width: '100%', height: '100%' },
+  title: { marginTop: 2 },
+  subtitle: { maxWidth: 300 },
   modeSwitch: {
     flexDirection: 'row-reverse',
+    gap: space.xs,
     padding: 4,
-    borderRadius: 14,
-    backgroundColor: colors.background,
-    marginBottom: 20,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceGlass,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    marginBottom: space.lg,
   },
+  modeChip: { flex: 1, minWidth: 0 },
   modeTab: {
-    flex: 1,
-    minHeight: 40,
+    minHeight: 42,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 11,
+    borderRadius: radius.sm,
+    paddingHorizontal: 8,
   },
-  modeTabActive: { backgroundColor: colors.primary },
-  modeTabText: { color: colors.textSecondary, fontSize: 12, fontFamily: fonts.semibold },
-  modeTabTextActive: { color: colors.text },
-  label: { color: colors.text, fontSize: 13, fontFamily: fonts.semibold, textAlign: 'right', marginBottom: 8 },
+  modeTabIdle: { backgroundColor: 'transparent' },
+  label: { marginBottom: 7 },
   inputWrap: {
-    minHeight: 53,
+    minHeight: 54,
     flexDirection: 'row-reverse',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 13,
-    borderRadius: 14,
-    backgroundColor: colors.surface,
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 15,
+    borderColor: colors.borderStrong,
+    marginBottom: space.md,
   },
-  input: { flex: 1, color: colors.text, fontSize: 14, paddingVertical: 12, textAlign: 'right' },
-  error: { color: colors.danger, fontSize: 12, textAlign: 'right', lineHeight: 19, marginBottom: 8 },
-  forgotPassword: { alignSelf: 'flex-start', paddingVertical: 8 },
-  forgotPasswordText: { color: colors.primary, fontSize: 12, fontFamily: fonts.semibold },
-  submitButton: {
-    minHeight: 53,
-    borderRadius: 15,
-    alignItems: 'center',
+  input: {
+    flex: 1,
+    minWidth: 0,
+    color: colors.text,
+    fontFamily: fonts.medium,
+    fontSize: 14,
+    paddingVertical: 12,
+    textAlign: 'right',
+  },
+  error: { marginBottom: space.sm },
+  forgotPassword: { alignSelf: 'flex-start', paddingVertical: 6 },
+  submitButton: { marginTop: space.xs },
+  footer: {
+    flexDirection: 'row',
     justifyContent: 'center',
-    backgroundColor: colors.primary,
-    marginTop: 4,
+    alignItems: 'center',
+    gap: 6,
+    paddingTop: space.lg,
   },
-  disabled: { opacity: 0.55 },
-  submitText: { color: colors.text, fontSize: 15, fontFamily: fonts.bold },
-  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, paddingTop: 18 },
-  footerText: { color: colors.textSecondary, fontSize: 12 },
-  footerLink: { color: colors.primary, fontSize: 12, fontFamily: fonts.bold },
-  terms: { color: colors.textMuted, fontSize: 10, lineHeight: 17, textAlign: 'center', marginTop: 18 },
+  terms: { maxWidth: 320, alignSelf: 'center', marginTop: space.lg },
 });

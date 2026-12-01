@@ -1,20 +1,28 @@
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { LockKeyhole, ShieldCheck } from 'lucide-react-native';
-import { colors, fonts } from '@/lib/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { LockKeyhole, ShieldCheck, Sparkles } from 'lucide-react-native';
+import { colors, fonts, gradients, radius, space } from '@/lib/theme';
 import { useAuthStore } from '@/store/auth';
+import {
+  AmbientBackdrop,
+  AppText,
+  Button,
+  Card,
+  GlowBadge,
+  IconTile,
+  PressableScale,
+  Reveal,
+} from '@/components/ui';
 
 type Gender = 'female' | 'male' | 'other';
 type Visibility = 'public' | 'friends';
@@ -71,113 +79,242 @@ export default function CompleteProfileScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled">
-        <View style={styles.icon}><ShieldCheck size={27} color={colors.primary} /></View>
-        <Text style={styles.title}>لنجهّز ملفك</Text>
-        <Text style={styles.subtitle}>هذه المعلومات تساعدنا على حماية المجتمع وضبط خصوصية حسابك.</Text>
+      <LinearGradient colors={gradients.screen} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <AmbientBackdrop variant="default" />
 
-        <View style={styles.card}>
-          <Text style={styles.label}>الجنس <Text style={styles.required}>مطلوب</Text></Text>
-          <View style={styles.optionRow}>
-            {genderOptions.map((option) => (
-              <TouchableOpacity
-                key={option.value}
-                style={[styles.option, gender === option.value && styles.optionSelected]}
-                onPress={() => setGender(option.value)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: gender === option.value }}
-              >
-                <Text style={[styles.optionText, gender === option.value && styles.optionTextSelected]}>
-                  {option.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <Reveal index={0}>
+          <View style={styles.header}>
+            <View style={styles.headerCopy}>
+              <GlowBadge label="خطوة أخيرة" color={colors.teal} icon={<Sparkles size={12} color={colors.teal} />} />
+              <AppText variant="h1" style={styles.title}>لنجهّز ملفك</AppText>
+              <AppText variant="body" color={colors.textSecondary} style={styles.subtitle}>
+                هذه المعلومات تساعدنا على حماية المجتمع وضبط خصوصية حسابك.
+              </AppText>
+            </View>
+            <IconTile color={colors.primary} size={54} radiusSize="md">
+              <ShieldCheck size={26} color={colors.primary} />
+            </IconTile>
           </View>
+        </Reveal>
 
-          <Text style={styles.label}>تاريخ الميلاد</Text>
-          <TextInput
-            style={styles.input}
-            value={birthDate}
-            onChangeText={(value) => { setBirthDate(value); setError(null); }}
-            placeholder="YYYY-MM-DD"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="numbers-and-punctuation"
-            autoComplete="birthdate-full"
-            textContentType="birthdate"
-            maxLength={10}
-            textAlign="left"
-            editable={!saving && !loading}
-          />
+        <Reveal index={1}>
+          <Card padded radiusSize="xl" glowColor={colors.primaryGlow}>
+            <LinearGradient
+              colors={gradients.aurora}
+              start={{ x: 1, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+            <View style={styles.labelRow}>
+              <AppText variant="label" color={colors.text}>الجنس</AppText>
+              <AppText variant="micro" color={colors.gold}>مطلوب</AppText>
+            </View>
+            <View style={styles.optionRow}>
+              {genderOptions.map((option) => {
+                const selected = gender === option.value;
+                return (
+                  <PressableScale
+                    key={option.value}
+                    onPress={() => setGender(option.value)}
+                    accessibilityLabel={option.label}
+                    style={styles.optionSlot}
+                  >
+                    <View style={[styles.option, selected && styles.optionSelected]}>
+                      {selected ? (
+                        <LinearGradient
+                          colors={gradients.primarySoft}
+                          start={{ x: 1, y: 0 }}
+                          end={{ x: 0, y: 1 }}
+                          style={StyleSheet.absoluteFill}
+                          pointerEvents="none"
+                        />
+                      ) : null}
+                      <AppText
+                        variant="caption"
+                        color={selected ? colors.text : colors.textSecondary}
+                        align="center"
+                        numberOfLines={1}
+                      >
+                        {option.label}
+                      </AppText>
+                    </View>
+                  </PressableScale>
+                );
+              })}
+            </View>
 
-          <Text style={styles.label}>من يمكنه رؤية ملفك؟</Text>
-          <View style={styles.visibilityRow}>
-            {([
-              { value: 'public', label: 'عام', detail: 'يظهر للأعضاء' },
-              { value: 'friends', label: 'الأصدقاء فقط', detail: 'إخفاء تفاصيل الملف' },
-            ] as const).map((option) => (
-              <TouchableOpacity
-                key={option.value}
-                style={[styles.visibilityOption, visibility === option.value && styles.optionSelected]}
-                onPress={() => setVisibility(option.value)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: visibility === option.value }}
-              >
-                {option.value === 'friends' && <LockKeyhole size={15} color={visibility === option.value ? colors.primary : colors.textSecondary} />}
-                <Text style={[styles.optionText, visibility === option.value && styles.optionTextSelected]}>{option.label}</Text>
-                <Text style={styles.optionDetail}>{option.detail}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+            <AppText variant="label" color={colors.text} style={styles.label}>تاريخ الميلاد</AppText>
+            <TextInput
+              style={styles.input}
+              value={birthDate}
+              onChangeText={(value) => { setBirthDate(value); setError(null); }}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="numbers-and-punctuation"
+              autoComplete="birthdate-full"
+              textContentType="birthdate"
+              maxLength={10}
+              textAlign="left"
+              editable={!saving && !loading}
+            />
 
-          <View style={styles.privacyNote}>
-            <LockKeyhole size={16} color={colors.gold} />
-            <Text style={styles.privacyText}>
-              يُستخدم تاريخ ميلادك للتحقق من العمر دون مشاركته مع الآخرين.
-            </Text>
-          </View>
+            <AppText variant="label" color={colors.text} style={styles.label}>من يمكنه رؤية ملفك؟</AppText>
+            <View style={styles.visibilityRow}>
+              {([
+                { value: 'public', label: 'عام', detail: 'يظهر للأعضاء' },
+                { value: 'friends', label: 'الأصدقاء فقط', detail: 'إخفاء تفاصيل الملف' },
+              ] as const).map((option) => {
+                const selected = visibility === option.value;
+                return (
+                  <PressableScale
+                    key={option.value}
+                    onPress={() => setVisibility(option.value)}
+                    accessibilityLabel={option.label}
+                    style={styles.visibilitySlot}
+                  >
+                    <View style={[styles.visibilityOption, selected && styles.optionSelected]}>
+                      {selected ? (
+                        <LinearGradient
+                          colors={gradients.primarySoft}
+                          start={{ x: 1, y: 0 }}
+                          end={{ x: 0, y: 1 }}
+                          style={StyleSheet.absoluteFill}
+                          pointerEvents="none"
+                        />
+                      ) : null}
+                      {option.value === 'friends'
+                        ? <LockKeyhole size={15} color={selected ? colors.primaryLight : colors.textSecondary} />
+                        : <Sparkles size={15} color={selected ? colors.gold : colors.textSecondary} />}
+                      <AppText variant="caption" color={selected ? colors.text : colors.textSecondary} align="center">
+                        {option.label}
+                      </AppText>
+                      <AppText variant="micro" color={colors.textMuted} align="center" numberOfLines={1}>
+                        {option.detail}
+                      </AppText>
+                    </View>
+                  </PressableScale>
+                );
+              })}
+            </View>
 
-          {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-          <TouchableOpacity
-            style={[styles.submitButton, (saving || loading) && styles.disabled]}
-            onPress={submit}
-            disabled={saving || loading}
-            accessibilityRole="button"
+            <View style={styles.privacyNote}>
+              <LockKeyhole size={15} color={colors.gold} />
+              <AppText variant="micro" color={colors.textSecondary} style={styles.privacyText}>
+                يُستخدم تاريخ ميلادك للتحقق من العمر دون مشاركته مع الآخرين.
+              </AppText>
+            </View>
+
+            {error ? (
+              <AppText accessibilityRole="alert" variant="caption" color={colors.danger} style={styles.error}>
+                {error}
+              </AppText>
+            ) : null}
+
+            <Button
+              label="حفظ ومتابعة"
+              onPress={submit}
+              loading={saving || loading}
+              disabled={saving || loading}
+              fullWidth
+              size="lg"
+              style={styles.submitButton}
+            />
+          </Card>
+        </Reveal>
+
+        <Reveal index={2}>
+          <PressableScale
+            onPress={leave}
+            disabled={saving}
+            accessibilityLabel="تسجيل الخروج"
+            style={styles.leaveButton}
           >
-            {saving ? <ActivityIndicator color={colors.text} /> : <Text style={styles.submitText}>حفظ ومتابعة</Text>}
-          </TouchableOpacity>
-        </View>
-        <TouchableOpacity style={styles.leaveButton} onPress={leave} disabled={saving}>
-          <Text style={styles.leaveText}>تسجيل الخروج</Text>
-        </TouchableOpacity>
+            <AppText variant="caption" color={colors.textMuted} align="center">تسجيل الخروج</AppText>
+          </PressableScale>
+        </Reveal>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 20, paddingTop: 40, paddingBottom: 24 },
-  icon: { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: colors.primarySoft, alignSelf: 'flex-end', marginBottom: 15 },
-  title: { color: colors.text, fontSize: 25, fontFamily: fonts.black, textAlign: 'right' },
-  subtitle: { color: colors.textSecondary, fontSize: 13, lineHeight: 21, textAlign: 'right', marginTop: 7, marginBottom: 20 },
-  card: { padding: 18, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  label: { color: colors.text, fontSize: 13, fontFamily: fonts.bold, textAlign: 'right', marginTop: 17, marginBottom: 9 },
-  required: { color: colors.gold, fontSize: 11 },
+  screen: { flex: 1, backgroundColor: colors.backgroundDeep },
+  content: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: space.xl,
+    paddingBottom: space.xxl,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.md,
+    marginBottom: space.lg,
+  },
+  headerCopy: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 4 },
+  title: { marginTop: 2 },
+  subtitle: { marginTop: 2 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 },
+  label: { marginTop: space.lg, marginBottom: 9 },
   optionRow: { flexDirection: 'row-reverse', gap: 7 },
-  option: { flex: 1, minHeight: 43, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
-  optionSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  optionText: { color: colors.textSecondary, fontSize: 11, fontFamily: fonts.semibold, textAlign: 'center' },
-  optionTextSelected: { color: colors.text },
-  input: { minHeight: 50, color: colors.text, fontSize: 15, paddingHorizontal: 14, borderRadius: 13, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
+  optionSlot: { flex: 1, minWidth: 0 },
+  option: {
+    minHeight: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    backgroundColor: colors.surfaceGlass,
+    overflow: 'hidden',
+  },
+  optionSelected: { borderColor: colors.primary },
+  input: {
+    minHeight: 52,
+    color: colors.text,
+    fontFamily: fonts.medium,
+    fontSize: 15,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceGlass,
+    textAlign: 'left',
+  },
   visibilityRow: { flexDirection: 'row', gap: 8 },
-  visibilityOption: { flex: 1, minHeight: 77, alignItems: 'center', justifyContent: 'center', gap: 5, padding: 8, borderRadius: 13, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
-  optionDetail: { color: colors.textSecondary, fontSize: 10, textAlign: 'center' },
-  privacyNote: { flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 8, padding: 12, marginTop: 18, borderRadius: 12, backgroundColor: colors.surfaceMuted },
-  privacyText: { flex: 1, color: colors.textSecondary, fontSize: 11, lineHeight: 18, textAlign: 'right' },
-  error: { color: colors.danger, fontSize: 12, lineHeight: 18, textAlign: 'right', marginTop: 12 },
-  submitButton: { minHeight: 51, alignItems: 'center', justifyContent: 'center', marginTop: 18, borderRadius: 14, backgroundColor: colors.primary },
-  disabled: { opacity: 0.55 },
-  submitText: { color: colors.text, fontSize: 14, fontFamily: fonts.bold },
-  leaveButton: { alignItems: 'center', paddingVertical: 17 },
-  leaveText: { color: colors.textSecondary, fontSize: 12, fontFamily: fonts.semibold },
+  visibilitySlot: { flex: 1, minWidth: 0 },
+  visibilityOption: {
+    minHeight: 82,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    padding: 8,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    backgroundColor: colors.surfaceGlass,
+    overflow: 'hidden',
+  },
+  privacyNote: {
+    flexDirection: 'row-reverse',
+    alignItems: 'flex-start',
+    gap: 8,
+    padding: space.sm,
+    marginTop: space.lg,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceGlass,
+    borderWidth: 1,
+    borderColor: colors.glassLine,
+  },
+  privacyText: { flex: 1, textAlign: 'right' },
+  error: { marginTop: space.sm },
+  submitButton: { marginTop: space.lg },
+  leaveButton: { alignItems: 'center', paddingVertical: space.lg },
 });
