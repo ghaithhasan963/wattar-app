@@ -1,11 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { BadgeCheck, Camera, ChevronRight, Save, ShieldCheck, User } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { BadgeCheck, Camera, ChevronLeft, Save } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
-import { supabase, uploadImage, uploadPrivateMedia } from '@/lib/supabase';
+import { uploadImage } from '@/lib/supabase';
 import { colors, fonts, radius, space, motion } from '@/lib/theme';
+import { useGenderVerification } from '@/lib/useGenderVerification';
 import { describeGenderVerification } from '@/lib/genderVerification';
 import { Screen } from '@/components/ui/Screen';
 import { SectionHeader } from '@/components/ui/Display';
@@ -37,22 +38,6 @@ const ZODIAC_OPTIONS = [
 type Gender = typeof GENDER_OPTIONS[number]['value'];
 type ZodiacSign = typeof ZODIAC_OPTIONS[number]['value'];
 
-const VERIFICATION_CHALLENGES = [
-  { code: 'two_fingers', prompt: 'ارفع إصبعين بيدك اليمنى بجانب وجهك' },
-  { code: 'thumb_up', prompt: 'ارفع إبهامك للأعلى بجانب وجهك' },
-  { code: 'peace', prompt: 'اصنع علامة السلام (✌️) بيدك اليسرى' },
-  { code: 'hand_cheek', prompt: 'ضع يدك اليمنى على خدك' },
-  { code: 'three_fingers', prompt: 'ارفع ثلاث أصابع بيدك اليسرى' },
-  { code: 'ok_sign', prompt: 'اصنع علامة OK بيدك اليمنى بجانب وجهك' },
-] as const;
-
-type VerificationStatus = 'none' | 'pending' | 'approved' | 'rejected';
-interface GenderVerificationState {
-  status: VerificationStatus;
-  review_note?: string | null;
-  created_at?: string | null;
-}
-
 export default function EditProfileScreen() {
   const router = useRouter();
   const { profile, user, updateProfile } = useAuthStore();
@@ -64,17 +49,10 @@ export default function EditProfileScreen() {
   const [gender, setGender] = useState<Gender | null>((profile?.gender as Gender | null) ?? null);
   const [zodiacSign, setZodiacSign] = useState<ZodiacSign | null>((profile?.zodiac_sign as ZodiacSign | null) ?? null);
   const [saving, setSaving] = useState(false);
-  const [verification, setVerification] = useState<GenderVerificationState>({ status: 'none' });
-  const [verificationLoading, setVerificationLoading] = useState(false);
-  const [verificationBusy, setVerificationBusy] = useState(false);
+  const { verification, loading: verificationLoading } = useGenderVerification(profile?.id);
+  const verificationView = describeGenderVerification(verification, profile?.gender_verified_at);
 
   const scrollRef = React.useRef<ScrollView>(null);
-  const verificationY = React.useRef(0);
-  const didScrollToVerification = React.useRef(false);
-  const params = useLocalSearchParams<{ focus?: string }>();
-  const focusParam = Array.isArray(params.focus) ? params.focus[0] : params.focus;
-  const focusVerification = focusParam === 'verification';
-  const verificationView = describeGenderVerification(verification, profile?.gender_verified_at);
 
   // Entrance animation
   const entrance = useSharedValue(0);
@@ -95,94 +73,6 @@ export default function EditProfileScreen() {
     setGender((profile?.gender as Gender | null) ?? null);
     setZodiacSign((profile?.zodiac_sign as ZodiacSign | null) ?? null);
   }, [profile]);
-
-  const loadVerification = useCallback(async () => {
-    if (!profile?.id) return;
-    setVerificationLoading(true);
-    try {
-      const { data, error } = await supabase.rpc('get_my_gender_verification');
-      if (error) throw error;
-      const row = (data ?? { status: 'none' }) as GenderVerificationState;
-      setVerification({ status: (row.status as VerificationStatus) || 'none', review_note: row.review_note ?? null, created_at: row.created_at ?? null });
-    } catch {
-      // لا نمنع تعديل الملف إذا تعذر تحميل حالة التوثيق
-    } finally {
-      setVerificationLoading(false);
-    }
-  }, [profile?.id]);
-
-  useEffect(() => { void loadVerification(); }, [loadVerification]);
-
-  const startGenderVerification = async () => {
-    if (Platform.OS === 'web') {
-      Alert.alert('الكاميرا غير متاحة هنا', 'أكمل تحقق الجنس من تطبيق أندرويد.');
-      return;
-    }
-    if (!user?.id || !profile) return;
-    if (!gender) {
-      Alert.alert('حدد الجنس أولًا', 'اختر جنس حسابك ثم ابدأ التحقق.');
-      return;
-    }
-    if (profile.gender_verified_at) {
-      Alert.alert('تم التحقق', 'حسابك موثّق بالفعل.');
-      return;
-    }
-    if (verification.status === 'pending') {
-      Alert.alert('طلب قيد المراجعة', 'لديك طلب قيد المراجعة حاليًا.');
-      return;
-    }
-
-    const challenge = VERIFICATION_CHALLENGES[Math.floor(Math.random() * VERIFICATION_CHALLENGES.length)];
-    Alert.alert(
-      'تحقق الحساب بالكاميرا',
-      `التقط سيلفي من الكاميرا الآن.\n\nالمطلوب: ${challenge.prompt}\n\nسيُستخدم السيلفي لإكمال التحقق.`,
-      [
-        { text: 'إلغاء', style: 'cancel' },
-        {
-          text: 'فتح الكاميرا',
-          onPress: async () => {
-            try {
-              const permission = await ImagePicker.requestCameraPermissionsAsync();
-              if (permission.status !== 'granted') {
-                Alert.alert('الإذن مطلوب', 'يرجى السماح بالوصول للكاميرا لإكمال التحقق.');
-                return;
-              }
-              const result = await ImagePicker.launchCameraAsync({
-                mediaTypes: ['images'],
-                allowsEditing: false,
-                quality: 0.85,
-                cameraType: ImagePicker.CameraType.front,
-              });
-              if (result.canceled || !result.assets?.[0]?.uri) return;
-
-              setVerificationBusy(true);
-              const asset = result.assets[0];
-              const ext = (asset.uri.split('.').pop() || 'jpg').toLowerCase().replace('jpeg', 'jpg');
-              const safeExt = ['jpg', 'png', 'webp'].includes(ext) ? ext : 'jpg';
-              const mime = safeExt === 'png' ? 'image/png' : safeExt === 'webp' ? 'image/webp' : 'image/jpeg';
-              const path = `${user.id}/${Date.now()}_${challenge.code}.${safeExt}`;
-
-              await uploadPrivateMedia(asset.uri, 'gender-verification', path, mime, 6 * 1024 * 1024);
-              const { error } = await supabase.rpc('submit_gender_verification', {
-                p_claimed_gender: gender,
-                p_challenge_code: challenge.code,
-                p_challenge_prompt_ar: challenge.prompt,
-                p_image_path: path,
-              });
-              if (error) throw error;
-              await loadVerification();
-              Alert.alert('تم إرسال الطلب', 'أُرسل السيلفي بنجاح. سيظهر لك تحديث الحالة هنا.');
-            } catch (err) {
-              const msg = err instanceof Error ? err.message : 'تعذر إرسال الطلب.';
-              Alert.alert('تعذر التحقق', msg);
-            } finally {
-              setVerificationBusy(false);
-            }
-          },
-        },
-      ],
-    );
-  };
 
   const pickAvatar = async () => {
     try {
@@ -396,46 +286,27 @@ export default function EditProfileScreen() {
           </View>
         </Card>
 
-        <View
-          onLayout={(event) => {
-            verificationY.current = event.nativeEvent.layout.y;
-            if (focusVerification && !didScrollToVerification.current) {
-              didScrollToVerification.current = true;
-              scrollRef.current?.scrollTo({ y: Math.max(0, verificationY.current - 24), animated: true });
-            }
-          }}
+        <Pressable
+          style={[styles.verificationLink, containerStyle] as any}
+          onPress={() => router.push('/profile/verification')}
+          accessibilityRole="button"
+          accessibilityLabel="توثيق الحساب"
         >
-          <Card style={[styles.formCard, containerStyle] as any}>
-            <View style={styles.formSection}>
-              <SectionHeader title="تحقق الحساب" caption="خطوة واحدة لإتمام التحقق" />
-              <View style={styles.verificationBox}>
-                <View style={styles.verificationStatusRow}>
-                  {verificationView.tone === 'success' ? (
-                    <BadgeCheck size={20} color={colors.teal} />
-                  ) : (
-                    <ShieldCheck size={20} color={colors.gold} />
-                  )}
-                  <View style={{ flex: 1 }}>
-                    <AppText variant="label" color={colors.text}>{verificationView.title}</AppText>
-                    <AppText variant="caption" color={colors.textSecondary}>{verificationView.caption}</AppText>
-                  </View>
-                </View>
-                {verificationView.tone === 'idle' || verificationView.tone === 'retry' ? (
-                  <Button
-                    label={verificationBusy ? 'جارٍ الإرسال...' : verificationView.actionLabel}
-                    onPress={startGenderVerification}
-                    disabled={verificationBusy || verificationLoading}
-                    loading={verificationBusy}
-                    variant="teal"
-                    size="md"
-                    fullWidth
-                    icon={<Camera size={16} color={colors.inkTeal} />}
-                  />
-                ) : null}
-              </View>
-            </View>
-          </Card>
-        </View>
+          <View style={styles.verificationLinkIcon}>
+            {verificationView.tone === 'success' ? (
+              <BadgeCheck size={19} color={colors.teal} />
+            ) : (
+              <Camera size={19} color={colors.gold} />
+            )}
+          </View>
+          <View style={styles.verificationLinkCopy}>
+            <AppText variant="label" color={colors.text} align="right">توثيق الحساب</AppText>
+            <AppText variant="caption" color={colors.textSecondary} align="right" numberOfLines={2}>
+              {verificationLoading ? 'جارٍ تحميل الحالة…' : verificationView.title}
+            </AppText>
+          </View>
+          <ChevronLeft size={17} color={colors.textSecondary} />
+        </Pressable>
 
         <Button
           label="حفظ التغييرات"
@@ -481,7 +352,6 @@ const styles = StyleSheet.create({
   },
   avatarHint: { fontFamily: fonts.semibold },
   formCard: { marginBottom: space.lg },
-  formSection: { gap: space.md },
   form: { gap: space.md },
   field: { gap: space.xs },
   input: {
@@ -512,7 +382,27 @@ const styles = StyleSheet.create({
   },
   zodiacChip: { minWidth: 58, paddingHorizontal: space.sm, flexShrink: 1 },
   optionChipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  verificationBox: { gap: space.md },
-  verificationStatusRow: { flexDirection: 'row-reverse', alignItems: 'flex-start', gap: space.sm },
+  verificationLink: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: space.sm,
+    marginBottom: space.lg,
+    padding: space.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.goldLine,
+  },
+  verificationLinkIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.goldSoft,
+    borderWidth: 1,
+    borderColor: colors.goldLine,
+  },
+  verificationLinkCopy: { flex: 1, gap: 2, minWidth: 0 },
   saveButton: { marginTop: space.lg },
 });

@@ -1,6 +1,8 @@
 /**
- * Wattar — بطاقة تحقق الجنس المشتركة بين الملف الشخصي والإعدادات.
- * التفاصيل وتدفق الكاميرا يبقيان داخل شاشة تعديل الملف.
+ * Wattar — بطاقة توثيق الحساب.
+ *
+ * توثيق الحساب مسار واحد يشمل التحقق بالكاميرا، فلا توجد بطاقة منفصلة
+ * لتحقق الجنس. الشاشة التفصيلية هي /profile/verification.
  */
 import React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -19,7 +21,7 @@ const TONE_STYLES = {
   retry: { color: colors.danger, background: colors.dangerSoft, border: colors.dangerLine },
 } as const;
 
-export function GenderVerificationCard({
+export function AccountVerificationCard({
   profileId,
   verifiedAt,
   onPress,
@@ -38,7 +40,10 @@ export function GenderVerificationCard({
 
   return (
     <Card padded style={[styles.card, style]} borderColor={tone.border}>
-      <AppText variant="micro" color={colors.textMuted} align="right">تحقق الجنس بالكاميرا</AppText>
+      <View style={styles.headRow}>
+        <AppText variant="micro" color={colors.textMuted} align="right">توثيق الحساب</AppText>
+        <AppText variant="micro" color={colors.textMuted} align="right">بالكاميرا</AppText>
+      </View>
       <View style={styles.statusRow}>
         <View style={[styles.icon, { backgroundColor: tone.background, borderColor: tone.border }]}>
           <Icon size={19} color={tone.color} />
@@ -51,7 +56,7 @@ export function GenderVerificationCard({
       <Button
         label={view.actionLabel}
         onPress={onPress}
-        variant={view.tone === 'success' ? 'ghost' : view.tone === 'pending' ? 'ghost' : 'teal'}
+        variant={view.tone === 'success' || view.tone === 'pending' ? 'ghost' : 'teal'}
         size="sm"
         fullWidth
         disabled={loading}
@@ -64,7 +69,8 @@ export function GenderVerificationCard({
 
 const styles = StyleSheet.create({
   card: { gap: space.sm, borderRadius: radius.lg },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  statusRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: space.sm },
   icon: {
     width: 38,
     height: 38,
@@ -73,5 +79,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
   },
-  copy: { flex: 1, gap: 2 },
+  copy: { flex: 1, gap: 2, minWidth: 0 },
 });

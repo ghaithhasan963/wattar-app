@@ -10,7 +10,7 @@ export { Chip, IconButton } from './Controls';
 export { Avatar, LevelBadge, LiveDot, ProgressRing, SectionHeader } from './Display';
 export { ResponsiveGrid } from './Grid';
 export type { ResponsiveGridProps } from './Grid';
-export { GenderVerificationCard } from './GenderVerificationCard';
+export { AccountVerificationCard } from './AccountVerificationCard';
 export { EmptyState, Reveal, Skeleton } from './Feedback';
 export { Screen } from './Screen';
 export { Sheet } from './Sheet';

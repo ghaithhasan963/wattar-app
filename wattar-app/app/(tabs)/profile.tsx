@@ -31,7 +31,7 @@ import { NotificationBell } from '@/components/NotificationBell';
 import { colors, fonts, motion, radius, shadow, space } from '@/lib/theme';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
-import { AppText, GenderVerificationCard, ResponsiveGrid, Reveal } from '@/components/ui';
+import { AppText, AccountVerificationCard, ResponsiveGrid, Reveal } from '@/components/ui';
 
 interface SocialProgress {
   level: number;
@@ -228,9 +228,9 @@ export default function ProfileScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.topBar}>
-          <View>
-            <AppText variant="h1" align="right">ملفي الشخصي</AppText>
-            <AppText variant="caption" color={colors.textSecondary} align="right">هويتك ومكانتك داخل Wattar</AppText>
+          <View style={styles.topBarCopy}>
+            <AppText variant="h1" align="right" numberOfLines={1}>ملفي الشخصي</AppText>
+            <AppText variant="caption" color={colors.textSecondary} align="right" numberOfLines={1}>هويتك ومكانتك داخل Wattar</AppText>
           </View>
           <View style={styles.topActions}>
             <NotificationBell />
@@ -299,10 +299,10 @@ export default function ProfileScreen() {
         </Reveal>
 
         <Reveal index={1}>
-          <GenderVerificationCard
+          <AccountVerificationCard
             profileId={profile?.id}
             verifiedAt={profile?.gender_verified_at}
-            onPress={() => router.push('/profile/edit?focus=verification')}
+            onPress={() => router.push('/profile/verification')}
             style={styles.verificationCard}
           />
         </Reveal>
@@ -310,20 +310,20 @@ export default function ProfileScreen() {
         <Reveal index={2}>
           <Card padded={false} style={styles.statsRow}>
             <Pressable style={styles.statCard} onPress={() => router.push('/(tabs)/friends')} accessibilityRole="button">
-              <AppText variant="h2" align="center">{(progress?.follower_count ?? 0).toLocaleString()}</AppText>
-              <AppText variant="micro" color={colors.textSecondary} align="center">متابعون</AppText>
+              <AppText variant="h2" align="center" numberOfLines={1} adjustsFontSizeToFit>{(progress?.follower_count ?? 0).toLocaleString()}</AppText>
+              <AppText variant="micro" color={colors.textSecondary} align="center" numberOfLines={1}>متابعون</AppText>
             </Pressable>
             <Pressable style={styles.statCard} onPress={() => router.push('/(tabs)/friends')} accessibilityRole="button">
-              <AppText variant="h2" align="center">{(progress?.following_count ?? 0).toLocaleString()}</AppText>
-              <AppText variant="micro" color={colors.textSecondary} align="center">أتابع</AppText>
+              <AppText variant="h2" align="center" numberOfLines={1} adjustsFontSizeToFit>{(progress?.following_count ?? 0).toLocaleString()}</AppText>
+              <AppText variant="micro" color={colors.textSecondary} align="center" numberOfLines={1}>أتابع</AppText>
             </Pressable>
             <View style={styles.statCard}>
-              <AppText variant="h2" color={colors.gold} align="center">{giftsSent.toLocaleString()}</AppText>
-              <AppText variant="micro" color={colors.textSecondary} align="center">هدايا أرسلت</AppText>
+              <AppText variant="h2" color={colors.gold} align="center" numberOfLines={1} adjustsFontSizeToFit>{giftsSent.toLocaleString()}</AppText>
+              <AppText variant="micro" color={colors.textSecondary} align="center" numberOfLines={1}>هدايا أرسلت</AppText>
             </View>
             <View style={styles.statCard}>
-              <AppText variant="h2" color={colors.teal} align="center">{giftsReceived.toLocaleString()}</AppText>
-              <AppText variant="micro" color={colors.textSecondary} align="center">هدايا وصلت</AppText>
+              <AppText variant="h2" color={colors.teal} align="center" numberOfLines={1} adjustsFontSizeToFit>{giftsReceived.toLocaleString()}</AppText>
+              <AppText variant="micro" color={colors.textSecondary} align="center" numberOfLines={1}>هدايا وصلت</AppText>
             </View>
           </Card>
         </Reveal>
@@ -423,7 +423,7 @@ export default function ProfileScreen() {
         <Reveal index={6}>
           <ResponsiveGrid minColumnWidth={132} gap={space.sm} maxColumns={3} style={styles.quickGrid}>
             <QuickAction icon={ImagePlus} label="ملفي والمنشورات" color={colors.primary} onPress={() => profile?.id && router.push(`/user/${profile.id}`)} />
-            <QuickAction icon={BadgeCheck} label="توثيق الحساب" color={colors.gold} onPress={() => router.push('/host-application')} />
+            <QuickAction icon={BadgeCheck} label="التقديم كمضيف" color={colors.gold} onPress={() => router.push('/host-application')} />
             <QuickAction icon={LockKeyhole} label={isPrivate ? 'الملف للأصدقاء' : 'الملف عام'} color={colors.teal} onPress={toggleProfileVisibility} />
             <QuickAction icon={Crown} label="عضوية VIP" color={colors.gold} onPress={() => router.push('/membership')} />
             <QuickAction icon={ShieldCheck} label="حمايات الغرف" color={colors.teal} onPress={() => router.push('/protection')} />
@@ -526,8 +526,9 @@ function MenuItem({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: space.lg, paddingBottom: 112 },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, marginBottom: space.md },
+  topBarCopy: { flex: 1, minWidth: 0 },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexShrink: 0 },
   settingsButton: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   profileCard: { alignItems: 'center', overflow: 'hidden' },
   profileGlow: { position: 'absolute', top: -95, width: 270, height: 170, borderRadius: 110, backgroundColor: colors.primaryHaze, opacity: 0.9 },

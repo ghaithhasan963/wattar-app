@@ -15,7 +15,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/Display';
-import { AppText, GenderVerificationCard, Reveal } from '@/components/ui';
+import { AppText, AccountVerificationCard, Reveal } from '@/components/ui';
 import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 
 export default function SettingsScreen() {
@@ -170,10 +170,10 @@ export default function SettingsScreen() {
 
           <Reveal index={1}>
             <SectionHeader title="توثيق الحساب" accentColor={colors.teal} />
-            <GenderVerificationCard
+            <AccountVerificationCard
               profileId={profile?.id}
               verifiedAt={profile?.gender_verified_at}
-              onPress={() => router.push('/profile/edit?focus=verification')}
+              onPress={() => router.push('/profile/verification')}
               style={styles.verificationCard}
             />
           </Reveal>
