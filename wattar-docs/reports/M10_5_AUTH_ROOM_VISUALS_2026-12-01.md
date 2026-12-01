@@ -62,7 +62,7 @@
 | `app/(tabs)/wallet.tsx` | بطاقة الأهلية بأيقونة زجاجية، صفوف معاملة بأيقونة عملة، وحقول زجاجية. |
 | `app/messages/[id].tsx` · `app/room/[id].tsx` | أزرار الرأس/الهدية/الإرسال وحقل البحث في الهدايا: 38/40→44dp؛ خيارات الإيموجي 40→44dp. |
 | `app/random-voice.tsx` · `soulmate.tsx` | أزرار الرأس 40→44dp (+`hitSlop`). |
-| `src/components/GameBetControl.tsx` · `PartyLobby.tsx` · `app/profile/verification.tsx` | رهانات سريعة/مقاعد/شرائح توثيق: 36/40/42→44dp. |
+| `src/components/GameBetControl.tsx` · `PartyLobby.tsx` · `app/profile/verification.tsx` | رهانات سريعة/مقاعد/شرائح توثيق: 36/40/42→44dp، وشرائح التوثيق على `surfaceGlass` + `borderStrong`. |
 
 **فحص ثابت:** لا عرض ثابت ≥300dp في `app` أو `src/components`؛ وكل عنصر تفاعلي مفحوص يبلغ 44dp إما بالحجم أو بـ`hitSlop`.
 
