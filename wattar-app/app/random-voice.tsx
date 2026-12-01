@@ -1,15 +1,35 @@
+/**
+ * Wattar App — المطابقة الصوتية العشوائية
+ * البحث عن شريك محادثة 1-1 في غرفة مؤقتة. المنطق كما هو؛ الشاشة على نظام التصميم.
+ */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Radio, X, Loader2, PhoneOff, Shuffle } from 'lucide-react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
+import { ChevronRight, PhoneOff, Radio, Shuffle, Users } from 'lucide-react-native';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { getPublicFeatureFlag } from '@/lib/featureFlags';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts, gradients, radius, space } from '@/lib/theme';
-import { AppText, Button, Card, IconButton } from '@/components/ui';
+import { usePreferencesStore } from '@/store/preferences';
+import { colors, fonts, gradients, motion, radius, space } from '@/lib/theme';
+import {
+  AppText,
+  Button,
+  Card,
+  GlowBadge,
+  IconTile,
+  PressableScale,
+  Reveal,
+  Screen,
+} from '@/components/ui';
 
 type QueueStatus = 'idle' | 'waiting' | 'matched' | 'loading' | 'error' | 'disabled';
 
@@ -23,7 +43,6 @@ type QueueState = {
 
 export default function RandomVoiceScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const profileId = useAuthStore((s) => s.profile?.id);
   const [state, setState] = useState<QueueState>({ status: 'loading' });
   const channelRef = useRef<RealtimeChannel | null>(null);
@@ -172,95 +191,265 @@ export default function RandomVoiceScreen() {
   const isWaiting = state.status === 'waiting';
   const isLoading = state.status === 'loading';
   const isMatched = state.status === 'matched';
+  const isSearching = isWaiting || isLoading;
 
   return (
-    <View style={styles.root}>
-      <LinearGradient colors={gradients.screen} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <IconButton size={42} accessibilityLabel="رجوع" onPress={() => router.back()}>
-          <X size={20} color={colors.text} />
-        </IconButton>
-        <AppText variant="title">مطابقة صوتية عشوائية</AppText>
-        <View style={{ width: 42 }} />
+    <Screen ambientVariant="cool">
+      <View style={styles.header}>
+        <PressableScale
+          onPress={() => router.back()}
+          accessibilityLabel="رجوع"
+          style={styles.backButton}
+        >
+          <ChevronRight size={20} color={colors.textSecondary} />
+        </PressableScale>
+        <AppText variant="h2" style={styles.headerTitle}>مطابقة صوتية</AppText>
+        <View style={styles.headerSpacer} />
       </View>
 
       <ScrollView
-        style={styles.content}
-        contentContainerStyle={styles.contentInner}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Card padded={false} radiusSize="xl" style={styles.heroCard}>
-          <LinearGradient colors={gradients.cardGlow} style={StyleSheet.absoluteFill} />
-          <View style={styles.heroInner}>
-            <View style={styles.iconRing}>
-              <LinearGradient colors={gradients.primary} style={styles.iconRingInner}>
-                <Radio size={34} color={colors.text} />
-              </LinearGradient>
-            </View>
-            <AppText variant="h2" style={{ textAlign: 'center', marginTop: 16 }}>تحدّث مع شخص جديد</AppText>
-            <AppText variant="caption" style={{ textAlign: 'center', marginTop: 8, lineHeight: 22, color: colors.textMuted }}>
-              مطابقة 1-1 داخل Wattar. نختار لك شخصًا متاحًا للدردشة الصوتية في غرفة مؤقتة وخاصة.
-            </AppText>
+        <Reveal index={0}>
+          <Card padded={false} radiusSize="xl" glowColor={colors.tealGlow} style={styles.heroCard}>
+            <LinearGradient
+              colors={gradients.hero}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+            <View style={styles.heroInner}>
+              <GlowBadge
+                label={isMatched ? 'تمت المطابقة' : isSearching ? 'جارٍ البحث' : 'جاهز للبدء'}
+                color={isMatched ? colors.success : isSearching ? colors.teal : colors.primary}
+                icon={<Users size={11} color={isMatched ? colors.success : isSearching ? colors.teal : colors.primary} />}
+              />
 
-            <View style={styles.statusBox}>
-              {isLoading && <AppText variant="body" color={colors.textMuted}>جارٍ التحميل...</AppText>}
-              {isWaiting && (
-                <>
-                  <AppText variant="bodyStrong" color={colors.teal}>نبحث عن شخص مناسب...</AppText>
-                  <AppText variant="caption" color={colors.textMuted} style={{ marginTop: 4 }}>ابقَ في هذه الشاشة حتى تتم المطابقة.</AppText>
-                </>
-              )}
-              {isMatched && <AppText variant="bodyStrong" color={colors.success}>تمت المطابقة! جارٍ الدخول للغرفة...</AppText>}
-              {state.status === 'idle' && <AppText variant="body" color={colors.textMuted}>اضغط ابدأ للبحث عن مطابقة.</AppText>}
-              {state.status === 'disabled' && <AppText variant="body" color={colors.gold}>{state.message}</AppText>}
-              {state.status === 'error' && <AppText variant="body" color={colors.danger}>{state.message}</AppText>}
-            </View>
+              <Radar active={isSearching} />
 
-            <View style={styles.actions}>
-              {(state.status === 'idle' || state.status === 'error') && (
-                <Button label="ابدأ المطابقة" variant="primary" size="lg" icon={<Shuffle size={18} color={colors.text} />} onPress={startMatching} />
-              )}
-              {isWaiting && (
-                <Button label="إلغاء البحث" variant="ghost" size="lg" icon={<PhoneOff size={18} color={colors.text} />} onPress={cancelMatching} />
-              )}
-              {isMatched && (
-                <Button label="فتح الغرفة" variant="primary" size="lg" onPress={() => state.roomId && goToRoom(state.roomId)} />
-              )}
-              {state.status === 'disabled' && (
-                <Button label="رجوع" variant="ghost" size="lg" onPress={() => router.back()} />
-              )}
+              <AppText variant="h1" align="center" style={styles.heroTitle}>
+                {isMatched ? 'لقينا لك شريك' : 'تحدّث مع شخص جديد'}
+              </AppText>
+              <AppText variant="body" color={colors.textSecondary} align="center" style={styles.heroSubtitle}>
+                {isMatched
+                  ? 'ندخلك الغرفة الآن…'
+                  : isWaiting
+                    ? 'نبحث عن شخص مناسب لك. ابقَ في الشاشة حتى تبدأ المحادثة.'
+                    : 'اضغط ابدأ ليتم وصلك بشخص متاح في غرفة صوتية خاصة.'}
+              </AppText>
+
+              {state.status === 'disabled' || state.status === 'error' ? (
+                <View style={styles.errorBox}>
+                  <AppText
+                    accessibilityRole="alert"
+                    variant="caption"
+                    color={state.status === 'disabled' ? colors.gold : colors.danger}
+                    align="center"
+                  >
+                    {state.message}
+                  </AppText>
+                </View>
+              ) : null}
+
+              <View style={styles.actions}>
+                {(state.status === 'idle' || state.status === 'error') && (
+                  <Button
+                    label="ابدأ المطابقة"
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    icon={<Shuffle size={18} color={colors.text} />}
+                    onPress={() => void startMatching()}
+                  />
+                )}
+                {isSearching && (
+                  <Button
+                    label={isLoading ? 'جارٍ التجهيز…' : 'إلغاء البحث'}
+                    variant="ghost"
+                    size="lg"
+                    fullWidth
+                    loading={isLoading}
+                    disabled={isLoading}
+                    icon={isLoading ? undefined : <PhoneOff size={18} color={colors.text} />}
+                    onPress={() => void cancelMatching()}
+                  />
+                )}
+                {isMatched && (
+                  <Button
+                    label="فتح الغرفة"
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    onPress={() => state.roomId && goToRoom(state.roomId)}
+                  />
+                )}
+                {state.status === 'disabled' && (
+                  <Button
+                    label="رجوع"
+                    variant="ghost"
+                    size="lg"
+                    fullWidth
+                    onPress={() => router.back()}
+                  />
+                )}
+              </View>
             </View>
+          </Card>
+        </Reveal>
+
+        <Reveal index={1}>
+          <View style={styles.steps}>
+            <Step icon={<Radio size={16} color={colors.teal} />} title="مطابقة فورية" caption="شخص واحد في كل مرة" color={colors.teal} />
+            <Step icon={<PhoneOff size={16} color={colors.primary} />} title="مغادرة بأي وقت" caption="بضغطة واحدة" color={colors.primary} />
           </View>
-        </Card>
-
-        <AppText variant="micro" color={colors.textMuted} style={{ textAlign: 'center', marginTop: 16, paddingHorizontal: 24, lineHeight: 18 }}>
-          بالمطابقة أنت توافق على احترام قواعد المجتمع. يمكنك المغادرة أو الإبلاغ في أي وقت داخل الغرفة.
-        </AppText>
+        </Reveal>
       </ScrollView>
+    </Screen>
+  );
+}
+
+/** نبض رادار حول الأيقونة أثناء البحث — يتوقف تماماً مع reduceMotion. */
+function Radar({ active }: { active: boolean }) {
+  const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    if (!active || reduceMotion) {
+      progress.value = 0;
+      return;
+    }
+    progress.value = withRepeat(
+      withTiming(1, { duration: motion.glowPulse, easing: Easing.out(Easing.quad) }),
+      -1,
+      false,
+    );
+  }, [active, progress, reduceMotion]);
+
+  const ringOne = useAnimatedStyle(() => ({
+    opacity: progress.value === 0 ? 0 : 0.42 * (1 - progress.value),
+    transform: [{ scale: 1 + progress.value * 0.55 }],
+  }));
+  const ringTwo = useAnimatedStyle(() => ({
+    opacity: progress.value === 0 ? 0 : 0.3 * (1 - progress.value),
+    transform: [{ scale: 1 + progress.value * 0.9 }],
+  }));
+
+  return (
+    <View style={styles.radar}>
+      <Animated.View pointerEvents="none" style={[styles.radarRing, ringOne]} />
+      <Animated.View pointerEvents="none" style={[styles.radarRing, ringTwo]} />
+      <LinearGradient
+        colors={active ? gradients.teal : gradients.primary}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.radarCore}
+      >
+        <Radio size={32} color={colors.inkDark} />
+      </LinearGradient>
+    </View>
+  );
+}
+
+function Step({
+  icon,
+  title,
+  caption,
+  color,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  caption: string;
+  color: string;
+}) {
+  return (
+    <View style={styles.step}>
+      <IconTile color={color} size={38} radiusSize="sm">{icon}</IconTile>
+      <AppText variant="label" color={colors.text} numberOfLines={1}>{title}</AppText>
+      <AppText variant="micro" color={colors.textMuted} numberOfLines={1}>{caption}</AppText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
   header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: space.lg, paddingBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    paddingBottom: space.md,
   },
-  content: { flex: 1, paddingHorizontal: space.lg },
-  contentInner: { flexGrow: 1, paddingTop: 24, paddingBottom: 24 },
-  heroCard: { overflow: 'hidden', borderColor: colors.borderStrong },
-  heroInner: { padding: 24, alignItems: 'center' },
-  iconRing: {
-    width: 88, height: 88, borderRadius: 44, padding: 3,
-    backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary + '40',
+  backButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceGlass,
+    borderWidth: 1,
+    borderColor: colors.glassLine,
   },
-  iconRingInner: { flex: 1, borderRadius: 41, alignItems: 'center', justifyContent: 'center' },
-  statusBox: {
-    marginTop: 20, width: '100%', minHeight: 72, borderRadius: radius.lg,
-    backgroundColor: colors.surfaceGlass, borderWidth: 1, borderColor: colors.borderSoft,
-    alignItems: 'center', justifyContent: 'center', padding: 14,
+  headerTitle: { flex: 1, minWidth: 0 },
+  headerSpacer: { width: 40 },
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: space.lg,
+    paddingBottom: space.xxl,
+    gap: space.md,
   },
-  actions: { marginTop: 20, width: '100%', gap: 10 },
+  heroCard: { overflow: 'hidden' },
+  heroInner: { padding: space.lg, alignItems: 'center' },
+  heroTitle: { marginTop: space.md },
+  heroSubtitle: { maxWidth: 300, marginTop: 6 },
+  radar: {
+    width: 132,
+    height: 132,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: space.lg,
+  },
+  radarRing: {
+    position: 'absolute',
+    width: 92,
+    height: 92,
+    borderRadius: 46,
+    borderWidth: 1.5,
+    borderColor: colors.teal,
+  },
+  radarCore: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  errorBox: {
+    marginTop: space.md,
+    width: '100%',
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceGlass,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+  },
+  actions: { marginTop: space.lg, width: '100%', gap: space.sm },
+  steps: { flexDirection: 'row', gap: space.sm },
+  step: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: space.md,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceGlass,
+    borderWidth: 1,
+    borderColor: colors.glassLine,
+  },
 });

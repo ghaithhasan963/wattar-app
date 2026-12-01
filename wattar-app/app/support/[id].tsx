@@ -10,12 +10,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronLeft, RefreshCw, Send } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ChevronRight, RefreshCw, Send } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts, radius, space, shadow } from '@/lib/theme';
+import { colors, fonts, gradients, radius, space, shadow } from '@/lib/theme';
 import { Button } from '@/components/ui/Button';
-import { AppText, EmptyState } from '@/components/ui';
+import { AmbientBackdrop, AppText, EmptyState, GlowBadge, IconButton, Reveal } from '@/components/ui';
 import { Card } from '@/components/ui/Card';
 
 interface TicketMessage {
@@ -115,29 +116,21 @@ export default function SupportTicketScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 84 : 0}
     >
+      <AmbientBackdrop variant="cool" />
+
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Button
-          label="رجوع"
-          variant="ghost"
-          size="sm"
-          onPress={() => router.back()}
-          accessibilityLabel="رجوع"
-          icon={<ChevronLeft size={20} color={colors.text} />}
-        />
+        <IconButton size={40} onPress={() => router.back()} accessibilityLabel="رجوع">
+          <ChevronRight size={20} color={colors.text} />
+        </IconButton>
         <View style={styles.headerCopy}>
-          <AppText variant="micro" color={colors.teal} align="right">طلب دعم خاص</AppText>
-          <AppText variant="title" color={colors.text} align="right" numberOfLines={1}>
+          <GlowBadge label="طلب دعم" color={colors.teal} />
+          <AppText variant="title" color={colors.text} align="right" numberOfLines={1} style={styles.headerTitle}>
             {ticket?.subject ?? 'المحادثة'}
           </AppText>
         </View>
-        <Button
-          label="تحديث"
-          variant="ghost"
-          size="sm"
-          onPress={() => void loadTicket(false)}
-          accessibilityLabel="تحديث المحادثة"
-          icon={<RefreshCw size={17} color={colors.teal} />}
-        />
+        <IconButton size={40} onPress={() => void loadTicket(false)} accessibilityLabel="تحديث المحادثة">
+          <RefreshCw size={17} color={colors.teal} />
+        </IconButton>
       </View>
 
       {ticket ? (
@@ -164,27 +157,36 @@ export default function SupportTicketScreen() {
             </Card>
           ) : null}
 
-          {messages.map((item) => {
+          {messages.map((item, index) => {
             const ownMessage = item.sender_id === user?.id;
             return (
-              <View key={item.message_id} style={[styles.messageRow, ownMessage && styles.ownMessageRow]}>
-                <View style={[styles.bubble, ownMessage ? styles.ownBubble : styles.staffBubble]}>
-                  <AppText variant="micro" color={ownMessage ? colors.primaryLight : colors.teal} align="right" style={styles.senderName}>
-                    {ownMessage ? 'أنت' : item.sender_name || 'فريق الدعم'}
-                  </AppText>
-                  <AppText variant="body" color={colors.text} align="right" style={styles.messageText}>
-                    {item.body}
-                  </AppText>
-                  <AppText variant="micro" color={colors.textSecondary} align={ownMessage ? 'right' : 'left'} style={styles.time}>
-                    {new Date(item.created_at).toLocaleString('ar', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      day: 'numeric',
-                      month: 'short',
-                    })}
-                  </AppText>
+              <Reveal key={item.message_id} index={Math.min(index, 6)}>
+                <View style={[styles.messageRow, ownMessage && styles.ownMessageRow]}>
+                  <View style={[styles.bubble, ownMessage ? styles.ownBubble : styles.staffBubble]}>
+                    <LinearGradient
+                      colors={ownMessage ? gradients.primarySoft : gradients.glassPanel}
+                      start={{ x: ownMessage ? 1 : 0, y: 0 }}
+                      end={{ x: ownMessage ? 0 : 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                      pointerEvents="none"
+                    />
+                    <AppText variant="micro" color={ownMessage ? colors.primaryLight : colors.teal} align="right" style={styles.senderName}>
+                      {ownMessage ? 'أنت' : item.sender_name || 'فريق الدعم'}
+                    </AppText>
+                    <AppText variant="body" color={colors.text} align="right" style={styles.messageText}>
+                      {item.body}
+                    </AppText>
+                    <AppText variant="micro" color={colors.textSecondary} align={ownMessage ? 'right' : 'left'} style={styles.time}>
+                      {new Date(item.created_at).toLocaleString('ar', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        day: 'numeric',
+                        month: 'short',
+                      })}
+                    </AppText>
+                  </View>
                 </View>
-              </View>
+              </Reveal>
             );
           })}
 
@@ -230,9 +232,16 @@ export default function SupportTicketScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.md },
-  headerCopy: { flex: 1, minWidth: 0, gap: 2 },
+  screen: { flex: 1, backgroundColor: colors.backgroundDeep },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingBottom: space.md,
+  },
+  headerCopy: { flex: 1, minWidth: 0, gap: 4, alignItems: 'flex-end' },
+  headerTitle: { maxWidth: '100%' },
   ticketStatus: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -241,10 +250,10 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingHorizontal: space.md,
     paddingVertical: 6,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.glassLine,
     marginBottom: space.sm,
   },
   statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.teal },
@@ -253,9 +262,16 @@ const styles = StyleSheet.create({
   errorCard: { marginBottom: space.sm },
   messageRow: { flexDirection: 'row', justifyContent: 'flex-start' },
   ownMessageRow: { justifyContent: 'flex-end' },
-  bubble: { maxWidth: '84%', padding: space.md, borderRadius: radius.lg, borderWidth: 1, ...shadow.card },
-  ownBubble: { backgroundColor: colors.primarySoft, borderColor: colors.primary, borderBottomRightRadius: 6 },
-  staffBubble: { backgroundColor: colors.surface, borderColor: colors.border, borderBottomLeftRadius: 6 },
+  bubble: {
+    maxWidth: '84%',
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+    ...shadow.card,
+  },
+  ownBubble: { borderColor: colors.primaryGlow, borderBottomRightRadius: 6 },
+  staffBubble: { borderColor: colors.glassLine, borderBottomLeftRadius: 6 },
   senderName: { marginBottom: space.xs },
   messageText: { lineHeight: 22 },
   time: { marginTop: space.sm },
@@ -267,7 +283,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingTop: space.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.borderSoft,
+    borderTopColor: colors.glassLine,
     backgroundColor: colors.bar,
   },
   input: {
@@ -277,9 +293,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     color: colors.text,
     fontSize: 13,
     fontFamily: fonts.medium,

@@ -240,7 +240,9 @@ const styles = StyleSheet.create({
     zIndex: 50,
   },
   card: {
-    width: 280,
+    // نسبة مئوية مع سقف: لا تتجاوز 320dp حتى على أصغر شاشة، وتتحجّم مع الأجهزة الأوسع.
+    width: '86%',
+    maxWidth: 280,
     paddingHorizontal: 22,
     paddingVertical: 24,
     borderRadius: 28,
@@ -249,7 +251,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     overflow: 'hidden',
   },
-  cardHuge: { width: 320, paddingVertical: 34, borderRadius: 34 },
+  cardHuge: { width: '94%', maxWidth: 320, paddingVertical: 34, borderRadius: 34 },
   particleField: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   particle: { position: 'absolute', fontSize: 22 },
   glow: { position: 'absolute', width: 190, height: 190, borderRadius: 95 },

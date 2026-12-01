@@ -2,12 +2,23 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { HeartHandshake, MessageCircle, Settings2, X } from 'lucide-react-native';
+import { ChevronRight, HeartHandshake, MessageCircle, Settings2 } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { getPublicFeatureFlag } from '@/lib/featureFlags';
-import { colors, fonts, gradients, radius, space } from '@/lib/theme';
-import { AppText, Avatar, Button, Card, EmptyState, IconButton, LevelBadge } from '@/components/ui';
+import { colors, gradients, radius, space } from '@/lib/theme';
+import {
+  AppText,
+  Avatar,
+  Button,
+  Card,
+  EmptyState,
+  GlowBadge,
+  IconTile,
+  LevelBadge,
+  PressableScale,
+  Reveal,
+  Screen,
+} from '@/components/ui';
 
 type Suggestion = {
   user_id: string;
@@ -22,7 +33,6 @@ type Suggestion = {
 
 export default function SoulmateScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
   const [enabled, setEnabled] = useState(false);
   const [optedOut, setOptedOut] = useState(false);
@@ -88,16 +98,20 @@ export default function SoulmateScreen() {
   };
 
   return (
-    <View style={styles.root}>
-      <LinearGradient colors={gradients.screen} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <IconButton size={42} accessibilityLabel="رجوع" onPress={() => router.back()}>
-          <X size={20} color={colors.text} />
-        </IconButton>
-        <AppText variant="title">توأم الروح</AppText>
-        <IconButton size={42} accessibilityLabel="إعدادات الخصوصية" onPress={toggleOptOut}>
-          <Settings2 size={18} color={optedOut ? colors.gold : colors.text} />
-        </IconButton>
+    <Screen ambientVariant="warm">
+      <View style={styles.header}>
+        <PressableScale onPress={() => router.back()} accessibilityLabel="رجوع" style={styles.headerButton}>
+          <ChevronRight size={20} color={colors.textSecondary} />
+        </PressableScale>
+        <AppText variant="h2" style={styles.headerTitle}>توأم الروح</AppText>
+        <PressableScale
+          onPress={() => void toggleOptOut()}
+          disabled={optBusy}
+          accessibilityLabel={optedOut ? 'تفعيل الاقتراحات' : 'إيقاف الاقتراحات'}
+          style={[styles.headerButton, optedOut && styles.headerButtonActive]}
+        >
+          <Settings2 size={18} color={optedOut ? colors.gold : colors.textSecondary} />
+        </PressableScale>
       </View>
 
       {!enabled && !loading ? (
@@ -124,19 +138,31 @@ export default function SoulmateScreen() {
           keyExtractor={(item) => item.user_id}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.gold} colors={[colors.gold]} />}
           contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
           ListHeaderComponent={(
-            <Card padded={false} radiusSize="lg" style={styles.heroCard}>
-              <LinearGradient colors={gradients.cardGlow} style={StyleSheet.absoluteFill} />
-              <View style={styles.heroInner}>
-                <View style={styles.heroIcon}><HeartHandshake size={22} color={colors.primary} /></View>
-                <View style={{ flex: 1 }}>
-                  <AppText variant="bodyStrong">اقتراحات خفيفة بناءً على تفاعلك</AppText>
-                  <AppText variant="caption" color={colors.textMuted} style={{ marginTop: 2 }}>
-                    أشخاص تبادلتم الهدايا مؤخرًا. يمكنك بدء محادثة أو تجاهل الاقتراح.
-                  </AppText>
+            <Reveal index={0}>
+              <Card padded={false} radiusSize="lg" glowColor={colors.goldGlow} style={styles.heroCard}>
+                <LinearGradient
+                  colors={gradients.heroWarm}
+                  start={{ x: 1, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                  pointerEvents="none"
+                />
+                <View style={styles.heroInner}>
+                  <IconTile color={colors.gold} size={44} radiusSize="sm">
+                    <HeartHandshake size={22} color={colors.gold} />
+                  </IconTile>
+                  <View style={styles.heroCopy}>
+                    <GlowBadge label="اقتراحات لك" color={colors.gold} />
+                    <AppText variant="bodyStrong" style={styles.heroTitle}>أشخاص قد ترتاح لهم</AppText>
+                    <AppText variant="caption" color={colors.textSecondary}>
+                      ابدأ محادثة، أو تابع إلى الملف لتعرف أكثر قبل أن تقرر.
+                    </AppText>
+                  </View>
                 </View>
-              </View>
-            </Card>
+              </Card>
+            </Reveal>
           )}
           ListEmptyComponent={!loading ? (
             <EmptyState
@@ -147,62 +173,94 @@ export default function SoulmateScreen() {
               onAction={error ? load : undefined}
             />
           ) : null}
-          renderItem={({ item }) => (
-            <Card padded={false} radiusSize="lg" style={styles.itemCard}>
-              <View style={styles.itemRow}>
-                <Avatar uri={item.avatar_url} name={item.display_name || item.username} size={52} />
-                <View style={styles.itemCopy}>
-                  <View style={styles.nameRow}>
-                    <AppText variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
-                      {item.display_name || item.username}
+          renderItem={({ item, index }) => (
+            <Reveal index={Math.min(index + 1, 6)}>
+              <Card padded={false} radiusSize="lg" style={styles.itemCard}>
+                <View style={styles.itemRow}>
+                  <Avatar
+                    uri={item.avatar_url}
+                    name={item.display_name || item.username}
+                    size={52}
+                    ringColor={colors.glassEdge}
+                    ringWidth={1}
+                  />
+                  <View style={styles.itemCopy}>
+                    <View style={styles.nameRow}>
+                      <AppText variant="bodyStrong" numberOfLines={1} style={styles.name}>
+                        {item.display_name || item.username}
+                      </AppText>
+                      {typeof item.level === 'number' && <LevelBadge level={item.level} size="sm" />}
+                    </View>
+                    <AppText variant="micro" color={colors.textMuted} numberOfLines={1}>@{item.username}</AppText>
+                    <AppText variant="caption" color={colors.teal} numberOfLines={2} style={styles.reason}>
+                      {item.reason}
                     </AppText>
-                    {typeof item.level === 'number' && <LevelBadge level={item.level} size="sm" />}
                   </View>
-                  <AppText variant="micro" color={colors.textMuted} numberOfLines={1}>@{item.username}</AppText>
-                  <AppText variant="caption" color={colors.teal} style={{ marginTop: 4 }}>{item.reason}</AppText>
                 </View>
-              </View>
-              <View style={styles.itemActions}>
-                <Button
-                  label={busyId === item.user_id ? '...' : 'ابدأ محادثة'}
-                  variant="primary"
-                  size="sm"
-                  icon={<MessageCircle size={15} color={colors.text} />}
-                  onPress={() => startChat(item.user_id)}
-                  disabled={busyId === item.user_id}
-                />
-                <Button
-                  label="الملف"
-                  variant="ghost"
-                  size="sm"
-                  onPress={() => router.push(`/user/${item.user_id}`)}
-                />
-              </View>
-            </Card>
+                <View style={styles.itemActions}>
+                  <View style={styles.actionSlot}>
+                    <Button
+                      label={busyId === item.user_id ? '...' : 'ابدأ محادثة'}
+                      variant="primary"
+                      size="sm"
+                      fullWidth
+                      icon={<MessageCircle size={15} color={colors.text} />}
+                      onPress={() => void startChat(item.user_id)}
+                      disabled={busyId === item.user_id}
+                    />
+                  </View>
+                  <View style={styles.actionSlot}>
+                    <Button
+                      label="الملف"
+                      variant="ghost"
+                      size="sm"
+                      fullWidth
+                      onPress={() => router.push(`/user/${item.user_id}`)}
+                    />
+                  </View>
+                </View>
+              </Card>
+            </Reveal>
           )}
         />
       )}
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
   header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: space.lg, paddingBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    paddingBottom: space.md,
   },
+  headerButton: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceGlass,
+    borderWidth: 1,
+    borderColor: colors.glassLine,
+  },
+  headerButtonActive: { borderColor: colors.goldLine, backgroundColor: colors.goldHaze },
+  headerTitle: { flex: 1, minWidth: 0 },
   centerPad: { flex: 1, paddingHorizontal: space.lg, justifyContent: 'center' },
-  list: { paddingHorizontal: space.lg, paddingBottom: 40, gap: 10 },
-  heroCard: { overflow: 'hidden', borderColor: colors.borderStrong, marginBottom: 4 },
-  heroInner: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  heroIcon: {
-    width: 42, height: 42, borderRadius: 14, backgroundColor: colors.primarySoft,
-    borderWidth: 1, borderColor: colors.primary + '35', alignItems: 'center', justifyContent: 'center',
-  },
-  itemCard: { padding: 14, borderColor: colors.borderSoft },
-  itemRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  itemCopy: { flex: 1 },
+  list: { paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.sm },
+  heroCard: { overflow: 'hidden', marginBottom: 4 },
+  heroInner: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
+  heroCopy: { flex: 1, minWidth: 0, gap: 3 },
+  heroTitle: { marginTop: 2 },
+  itemCard: { padding: space.md },
+  itemRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  itemCopy: { flex: 1, minWidth: 0 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  itemActions: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  name: { flexShrink: 1 },
+  reason: { marginTop: 4 },
+  itemActions: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
+  actionSlot: { flex: 1, minWidth: 0 },
 });
