@@ -8,20 +8,20 @@ import {
   StyleSheet,
   TextInput,
   View,
-  Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
-import { ArrowLeft, CirclePlay, ImagePlus, Plus, Trash2, Video } from 'lucide-react-native';
-import { colors, fonts, radius, space } from '@/lib/theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ChevronRight, CirclePlay, ImagePlus, Plus, Trash2, Video, X } from 'lucide-react-native';
+import { colors, fonts, gradients, radius, space } from '@/lib/theme';
 import { supabase, uploadPrivateMedia } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { AppText, EmptyState, Reveal } from '@/components/ui';
+import { AppText, Avatar, EmptyState, GlowBadge, IconButton, Reveal } from '@/components/ui';
 
 const STORY_BUCKET = 'wattar-stories';
 const IMAGE_LIMIT = 10 * 1024 * 1024;
@@ -173,21 +173,24 @@ export default function StoriesScreen() {
     <Screen style={styles.screen}>
       <View style={styles.container}>
         <View style={styles.header}>
-          <Button
-            label="رجوع"
-            variant="ghost"
-            size="sm"
-            onPress={() => router.back()}
-            accessibilityLabel="رجوع"
-            icon={<ArrowLeft size={20} color={colors.text} />}
-          />
-          <AppText variant="h1" style={styles.title}>قصص المجتمع</AppText>
-          <View style={{ width: 44 }} />
+          <IconButton size={40} onPress={() => router.back()} accessibilityLabel="رجوع">
+            <ChevronRight size={20} color={colors.text} />
+          </IconButton>
+          <AppText variant="h2" style={styles.title}>قصص المجتمع</AppText>
+          <View style={styles.headerSpacer} />
         </View>
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <Reveal index={0}>
-            <Card padded style={styles.createCard}>
+            <Card padded style={styles.createCard} glowColor={colors.goldGlow}>
+              <LinearGradient
+                colors={gradients.heroWarm}
+                start={{ x: 1, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={styles.createGlow}
+                pointerEvents="none"
+              />
+              <GlowBadge label="قصة جديدة" color={colors.gold} />
               <AppText variant="h2" align="right">شارك لحظتك</AppText>
               <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.createDescription}>
                 صورة أو فيديو حتى 30 ثانية. تختفي القصة بعد 24 ساعة.
@@ -238,12 +241,21 @@ export default function StoriesScreen() {
           ) : (
             stories.map((story, index) => (
               <Reveal key={story.story_id} index={Math.min(index + 2, 8)}>
-                <Pressable style={styles.storyCard} onPress={() => setSelectedStory(story)} accessibilityRole="button">
-                  <View style={styles.avatarRing}>
-                    {story.avatar_url
-                      ? <Image source={{ uri: story.avatar_url }} style={styles.avatar} />
-                      : <View style={[styles.avatar, styles.avatarPlaceholder]}><AppText variant="label" color={colors.text}>{(story.display_name ?? story.username).slice(0, 1)}</AppText></View>}
-                  </View>
+                <Card
+                  padded
+                  style={styles.storyCard}
+                  glowColor={story.media_type === 'video' ? colors.primaryGlow : colors.goldGlow}
+                  borderColor={story.media_type === 'video' ? colors.primary : colors.gold}
+                  accessibilityLabel={story.display_name || story.username}
+                  onPress={() => setSelectedStory(story)}
+                >
+                  <Avatar
+                    uri={story.avatar_url}
+                    name={story.display_name ?? story.username}
+                    size={50}
+                    ringColor={story.media_type === 'video' ? colors.primary : colors.gold}
+                    ringWidth={2}
+                  />
                   <View style={styles.storyCopy}>
                     <AppText variant="label" color={colors.text} align="right" numberOfLines={1}>{story.display_name || story.username}</AppText>
                     <AppText variant="caption" color={colors.textSecondary} align="right" numberOfLines={2}>{story.caption || 'شارك قصة جديدة'}</AppText>
@@ -253,8 +265,8 @@ export default function StoriesScreen() {
                   </View>
                   {story.media_type === 'video'
                     ? <Video size={18} color={colors.primary} />
-                    : <ImagePlus size={18} color={colors.primary} />}
-                </Pressable>
+                    : <ImagePlus size={18} color={colors.gold} />}
+                </Card>
               </Reveal>
             ))
           )}
@@ -264,7 +276,20 @@ export default function StoriesScreen() {
       <Modal visible={selectedStory !== null} transparent animationType="fade" onRequestClose={() => setSelectedStory(null)}>
         {selectedStory && (
           <View style={[styles.viewer, { paddingTop: insets.top + 8 }]}>
+            <LinearGradient
+              colors={gradients.screen}
+              locations={[0, 0.5, 1]}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
             <View style={styles.viewerHeader}>
+              <Avatar
+                uri={selectedStory.avatar_url}
+                name={selectedStory.display_name ?? selectedStory.username}
+                size={36}
+                ringColor={colors.gold}
+                ringWidth={1}
+              />
               <View style={styles.viewerUser}>
                 <AppText variant="label" color={colors.text} align="right">{selectedStory.display_name || selectedStory.username}</AppText>
                 <AppText variant="micro" color={colors.textSecondary} align="right">
@@ -272,13 +297,13 @@ export default function StoriesScreen() {
                 </AppText>
               </View>
               {selectedStory.user_id === user?.id && (
-                <Pressable onPress={() => void deleteStory(selectedStory)} style={styles.viewerAction} accessibilityLabel="حذف القصة">
-                  <Trash2 size={20} color={colors.danger} />
-                </Pressable>
+                <IconButton size={38} onPress={() => void deleteStory(selectedStory)} accessibilityLabel="حذف القصة">
+                  <Trash2 size={18} color={colors.danger} />
+                </IconButton>
               )}
-              <Pressable onPress={() => setSelectedStory(null)} style={styles.viewerAction} accessibilityLabel="إغلاق القصة">
-                <ArrowLeft size={20} color={colors.text} />
-              </Pressable>
+              <IconButton size={38} onPress={() => setSelectedStory(null)} accessibilityLabel="إغلاق القصة">
+                <X size={19} color={colors.text} />
+              </IconButton>
             </View>
             <View style={styles.mediaFrame}>
               <StoryMedia key={selectedStory.story_id} story={selectedStory} />
@@ -310,9 +335,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   container: { flex: 1, paddingHorizontal: space.lg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
-  title: { flex: 1, textAlign: 'center' },
+  headerSpacer: { width: 40 },
+  title: { flex: 1, minWidth: 0, textAlign: 'center' },
   content: { paddingBottom: space.xxxl, gap: space.md },
-  createCard: { gap: space.sm },
+  createCard: { gap: space.sm, overflow: 'hidden' },
+  createGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 110, opacity: 0.6 },
   createDescription: { lineHeight: 20 },
   captionInput: {
     minHeight: 48,
@@ -320,9 +347,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     color: colors.text,
     fontFamily: fonts.medium,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
   },
   sectionTitle: { marginTop: space.sm },
   state: { alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.sm },
@@ -332,20 +359,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    padding: space.md,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  avatarRing: { width: 50, height: 50, borderRadius: 25, padding: 2, borderWidth: 2, borderColor: colors.primary },
-  avatar: { width: '100%', height: '100%', borderRadius: 25 },
-  avatarPlaceholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
   storyCopy: { flex: 1, gap: 2 },
   viewer: { flex: 1, backgroundColor: colors.backgroundDeep, paddingHorizontal: space.md, paddingBottom: space.xl },
   viewerHeader: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   viewerUser: { flex: 1, gap: 2 },
-  viewerAction: { padding: space.sm },
   mediaFrame: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   media: { width: '100%', height: '100%' },
   viewerCaption: { paddingVertical: space.lg },

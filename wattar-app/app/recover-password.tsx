@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { LinearGradient } from 'expo-linear-gradient';
 import { LockKeyhole, ShieldAlert } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { supabase } from '@/lib/supabase';
-import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { colors, fonts, gradients, motion, radius, space } from '@/lib/theme';
 import { describeAuthError } from '@/lib/authMessages';
 import {
   clearSessionMark,
@@ -16,7 +17,7 @@ import {
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { AppText } from '@/components/ui';
+import { AppText, GlowBadge, IconTile } from '@/components/ui';
 
 type Gate = 'checking' | 'ready' | 'blocked';
 
@@ -114,7 +115,17 @@ export default function RecoverPasswordScreen() {
       <Screen style={styles.screen}>
         <Animated.ScrollView contentContainerStyle={[styles.center, styles.centerScroll]} style={entranceStyle} keyboardShouldPersistTaps="handled">
           <Card padded style={styles.card}>
-            <View style={[styles.icon, styles.iconDanger]}><ShieldAlert size={24} color={colors.danger} /></View>
+            <LinearGradient
+              colors={gradients.cardGlow}
+              start={{ x: 1, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={styles.cardGlow}
+              pointerEvents="none"
+            />
+            <IconTile color={colors.danger} size={52} radiusSize="sm" style={styles.icon}>
+              <ShieldAlert size={24} color={colors.danger} />
+            </IconTile>
+            <GlowBadge label="رابط غير صالح" color={colors.danger} style={styles.badge} />
             <AppText variant="h2" align="right" style={styles.title}>رابط إعادة التعيين غير صالح</AppText>
             <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.description}>{gateMessage}</AppText>
             <Button
@@ -133,8 +144,18 @@ export default function RecoverPasswordScreen() {
   return (
     <Screen style={styles.screen}>
       <Animated.ScrollView contentContainerStyle={[styles.center, styles.centerScroll]} style={entranceStyle} keyboardShouldPersistTaps="handled">
-        <Card padded style={styles.card}>
-          <View style={styles.icon}><LockKeyhole size={24} color={colors.primary} /></View>
+        <Card padded style={styles.card} glowColor={colors.primaryGlow}>
+          <LinearGradient
+            colors={gradients.cardGlow}
+            start={{ x: 1, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={styles.cardGlow}
+            pointerEvents="none"
+          />
+          <IconTile color={colors.primary} size={52} radiusSize="sm" style={styles.icon}>
+            <LockKeyhole size={24} color={colors.primary} />
+          </IconTile>
+          <GlowBadge label="استعادة آمنة" color={colors.primary} style={styles.badge} />
           <AppText variant="h2" align="right" style={styles.title}>اختيار كلمة مرور جديدة</AppText>
           <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.description}>
             أنشئ كلمة مرور قوية لا تقل عن 8 أحرف.
@@ -184,26 +205,19 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { justifyContent: 'center', paddingHorizontal: space.lg, paddingBottom: space.xxl },
   centerScroll: { flexGrow: 1 },
-  card: { gap: 0 },
-  icon: {
-    width: 52,
-    height: 52,
-    borderRadius: 18,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space.md,
-    alignSelf: 'flex-end',
-  },
+  card: { gap: space.sm, overflow: 'hidden' },
+  cardGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 120, opacity: 0.7 },
+  icon: { alignSelf: 'flex-end', marginTop: space.xs },
+  badge: { alignSelf: 'flex-end' },
   iconDanger: { backgroundColor: colors.dangerHaze },
   title: { marginBottom: space.xs },
-  description: { lineHeight: 20, marginBottom: space.lg },
+  description: { lineHeight: 20, marginBottom: space.sm },
   input: {
     minHeight: 52,
     borderRadius: radius.md,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     paddingHorizontal: space.md,
     color: colors.text,
     fontSize: 15,

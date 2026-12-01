@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ActivityIndicator, Image, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Coins, Gift, Sparkles } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ChevronRight, Coins, Gift, Sparkles, X } from 'lucide-react-native';
 import { callFunction, supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { colors, fonts, radius, space, motion, gradients } from '@/lib/theme';
@@ -14,7 +15,7 @@ import { SectionHeader } from '@/components/ui/Display';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Controls';
-import { AppText, Avatar, EmptyState, Reveal, Skeleton } from '@/components/ui';
+import { AppText, Avatar, EmptyState, GlowBadge, IconButton, Reveal, Skeleton } from '@/components/ui';
 import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 
 interface GiftItem {
@@ -220,22 +221,18 @@ export default function StoreScreen() {
           contentContainerStyle={styles.scrollContent}
         >
         <View style={styles.header}>
-          <Button
-            label="رجوع"
-            variant="ghost"
-            size="sm"
-            onPress={() => router.back()}
-            accessibilityLabel="رجوع"
-            icon={<ArrowLeft size={20} color={colors.text} />}
-          />
-          <AppText variant="h1" style={{ flex: 1, textAlign: 'center' }}>متجر الهدايا</AppText>
-          <View style={{ width: 44 }} />
+          <IconButton size={40} onPress={() => router.back()} accessibilityLabel="رجوع">
+            <ChevronRight size={20} color={colors.text} />
+          </IconButton>
+          <AppText variant="h2" style={styles.headerTitle}>متجر الهدايا</AppText>
+          <View style={styles.headerSpacer} />
         </View>
 
         <Reveal index={0}>
-          <Card padded style={styles.heroCard} gradient={gradients.hero}>
+          <Card padded style={styles.heroCard} gradient={gradients.hero} glowColor={colors.goldGlow}>
             <View style={styles.heroContent}>
-              <View style={styles.heroIcon}><Gift size={26} color={colors.gold} /></View>
+              <GlowBadge label="متجر الهدايا" color={colors.gold} />
+              <View style={styles.heroIcon}><Gift size={24} color={colors.gold} /></View>
               <AppText variant="h2" color={colors.text} style={styles.heroTitle}>اختَر هدية وشاركها</AppText>
               <AppText variant="caption" color={colors.textSecondary} style={styles.heroCopy}>
                 اختر هديتك وأرسلها لمن تتابعه.
@@ -384,9 +381,19 @@ function GiftCard({
     <Card
       padded
       onPress={sendable ? onPress : undefined}
+      accessibilityLabel={gift.name_ar || gift.name}
+      glowColor={sendable ? tint : undefined}
+      borderColor={sendable ? tint : colors.borderSoft}
       style={[styles.giftCard, { width }, !gift.available && styles.giftCardDisabled]}
     >
       <View style={styles.giftArt}>
+        <LinearGradient
+          colors={[`${tint}33`, `${tint}12`]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
         {remoteIcon ? (
           <View style={styles.giftImageWrapper}>
             <Image source={{ uri: remoteIcon }} style={styles.giftImage} resizeMode="contain" />
@@ -480,16 +487,12 @@ function GiftRecipientModal({
   return (
     <Animated.View style={styles.modalBackdrop}>
       <Animated.View style={styles.modalCard}>
+        <View style={styles.sheetHandle} />
         <View style={styles.modalHeader}>
-          <AppText variant="h2">إلى من ترسل الهدية؟</AppText>
-          <Button
-            label="إغلاق"
-            variant="ghost"
-            size="sm"
-            onPress={onClose}
-            icon={<ArrowLeft size={18} color={colors.text} />}
-            style={styles.closeButton}
-          />
+          <AppText variant="h2" style={styles.modalTitle}>إلى من ترسل الهدية؟</AppText>
+          <IconButton size={36} onPress={onClose} accessibilityLabel="إغلاق">
+            <X size={18} color={colors.textSecondary} />
+          </IconButton>
         </View>
         <AppText variant="body" color={colors.gold} style={styles.modalSubtitle}>
           {gift.name_ar || gift.name} · {gift.price.toLocaleString()} Coins
@@ -541,13 +544,17 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { paddingHorizontal: space.lg, paddingBottom: space.xxl },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
+  headerTitle: { flex: 1, minWidth: 0, textAlign: 'center' },
+  headerSpacer: { width: 40 },
   heroCard: { marginBottom: space.md, borderRadius: radius.xl },
   heroContent: { alignItems: 'flex-end', gap: space.sm },
   heroIcon: {
     width: 48,
     height: 48,
     borderRadius: 18,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.goldHaze,
+    borderWidth: 1,
+    borderColor: colors.goldLine,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: space.xs,
@@ -579,6 +586,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: space.sm,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.glassLine,
   },
   giftImageWrapper: { width: 56, height: 56, borderRadius: 18, overflow: 'hidden' },
   giftImage: { width: '100%', height: '100%' },
@@ -598,14 +608,24 @@ const styles = StyleSheet.create({
   modalCard: {
     maxHeight: '75%',
     paddingHorizontal: space.lg,
-    paddingTop: space.lg,
+    paddingTop: space.sm,
     paddingBottom: space.xxl,
     borderTopLeftRadius: radius.xxl,
     borderTopRightRadius: radius.xxl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.sheet,
+    borderTopWidth: 1,
+    borderColor: colors.glassLine,
   },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.sm },
-  closeButton: { padding: 0 },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 42,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.borderStrong,
+    marginBottom: space.md,
+  },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, marginBottom: space.sm },
+  modalTitle: { flex: 1, minWidth: 0 },
   modalSubtitle: { textAlign: 'right', marginBottom: space.md },
   noFollowing: { alignItems: 'center', gap: space.lg, paddingVertical: space.xxl },
   emptyTitle: { maxWidth: 260, lineHeight: 22 },

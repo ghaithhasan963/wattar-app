@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, Gavel, ShieldAlert } from 'lucide-react-native';
+import { ChevronRight, Gavel, ShieldAlert } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
-import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { colors, fonts, gradients, motion, radius, space } from '@/lib/theme';
 import { Screen } from '@/components/ui/Screen';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/Display';
-import { AppText, EmptyState, Reveal, Skeleton } from '@/components/ui';
+import { AppText, EmptyState, GlowBadge, IconButton, IconTile, Reveal, Skeleton } from '@/components/ui';
 
 interface ActivePenalty {
   id: string;
@@ -125,21 +126,16 @@ export default function ModerationScreen() {
     <Screen style={styles.screen}>
       <Animated.View style={[styles.container, entranceStyle]}>
         <View style={styles.header}>
-          <Button
-            label="رجوع"
-            variant="ghost"
-            size="sm"
-            onPress={() => router.back()}
-            accessibilityLabel="رجوع"
-            icon={<ChevronLeft size={20} color={colors.text} />}
-          />
+          <IconButton size={40} onPress={() => router.back()} accessibilityLabel="رجوع">
+            <ChevronRight size={20} color={colors.text} />
+          </IconButton>
           <View style={styles.headerCopy}>
-            <AppText variant="h1" align="right">المخالفات والعقوبات</AppText>
-            <AppText variant="caption" color={colors.textSecondary} align="right">
-              سجلك الحالي واعتراضاتك
-            </AppText>
+            <GlowBadge label="سجل الحساب" color={colors.danger} />
+            <AppText variant="h2" align="right" style={styles.headerTitle}>المخالفات والعقوبات</AppText>
           </View>
-          <View style={{ width: 44 }} />
+          <IconTile color={colors.danger} size={40} radiusSize="sm">
+            <Gavel size={19} color={colors.danger} />
+          </IconTile>
         </View>
 
         <ScrollView
@@ -148,11 +144,18 @@ export default function ModerationScreen() {
           refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void loadStatus()} tintColor={colors.primary} />}
         >
           <Reveal index={0}>
-            <Card padded style={styles.summaryCard}>
+            <Card padded style={styles.summaryCard} glowColor={colors.primaryGlow}>
+              <LinearGradient
+                colors={gradients.cardGlow}
+                start={{ x: 1, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={styles.summaryGlow}
+                pointerEvents="none"
+              />
               <View style={styles.summaryRow}>
-                <View style={styles.summaryIcon}>
+                <IconTile color={colors.primary} size={44} radiusSize="sm">
                   <ShieldAlert size={20} color={colors.primary} />
-                </View>
+                </IconTile>
                 <View style={styles.summaryTexts}>
                   <AppText variant="title" color={colors.text} align="right">
                     {status ? `${status.violations_in_window} مخالفة` : '—'}
@@ -192,7 +195,7 @@ export default function ModerationScreen() {
           ) : (
             penalties.map((penalty, index) => (
               <Reveal key={penalty.id} index={Math.min(index + 2, 8)}>
-                <Card padded style={styles.penaltyCard}>
+                <Card padded style={styles.penaltyCard} glowColor={colors.dangerGlow} borderColor={colors.danger}>
                   <View style={styles.penaltyHeader}>
                     <Gavel size={16} color={colors.danger} />
                     <AppText variant="bodyStrong" color={colors.text} align="right" style={styles.penaltyType}>
@@ -318,18 +321,12 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   container: { flex: 1, paddingHorizontal: space.lg },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
-  headerCopy: { flex: 1 },
+  headerCopy: { flex: 1, minWidth: 0, gap: 4, alignItems: 'flex-end' },
+  headerTitle: { maxWidth: '100%' },
   content: { paddingBottom: space.xxxl },
-  summaryCard: { marginBottom: space.sm },
+  summaryCard: { marginBottom: space.sm, overflow: 'hidden' },
+  summaryGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 90, opacity: 0.7 },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  summaryIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primarySoft,
-  },
   summaryTexts: { flex: 1, gap: 2, alignItems: 'flex-end' },
   summaryLabel: { lineHeight: 18 },
   skeletonList: { gap: space.sm },
@@ -345,9 +342,9 @@ const styles = StyleSheet.create({
   appealForm: { marginTop: space.md },
   appealInput: {
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     borderRadius: radius.md,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceGlass,
     color: colors.text,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,

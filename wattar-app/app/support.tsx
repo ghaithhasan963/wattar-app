@@ -9,15 +9,16 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronLeft, CircleHelp, Plus, Send, TicketCheck, X } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ChevronRight, CircleHelp, Plus, Send, TicketCheck, X } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { supabase } from '@/lib/supabase';
-import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { colors, fonts, gradients, motion, radius, space } from '@/lib/theme';
 import { Screen } from '@/components/ui/Screen';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/Display';
-import { AppText, EmptyState, Reveal, Skeleton } from '@/components/ui';
+import { AppText, EmptyState, GlowBadge, IconButton, IconTile, PressableScale, Reveal, Skeleton } from '@/components/ui';
 
 interface SupportTicket {
   ticket_id: string;
@@ -119,23 +120,16 @@ export default function SupportScreen() {
     <Screen style={styles.screen}>
       <Animated.View style={[styles.container, entranceStyle]}>
         <View style={styles.header}>
-          <Button
-            label="رجوع"
-            variant="ghost"
-            size="sm"
-            onPress={() => router.back()}
-            accessibilityLabel="رجوع"
-            icon={<ChevronLeft size={20} color={colors.text} />}
-          />
+          <IconButton size={40} onPress={() => router.back()} accessibilityLabel="رجوع">
+            <ChevronRight size={20} color={colors.text} />
+          </IconButton>
           <View style={styles.headerCopy}>
-            <AppText variant="micro" color={colors.teal} align="right" style={styles.eyebrow}>
-              WATTAR · مساعدة مباشرة
-            </AppText>
-            <AppText variant="h1" align="right">مركز الدعم</AppText>
+            <GlowBadge label="مركز الدعم" color={colors.teal} />
+            <AppText variant="h2" align="right" style={styles.headerTitle}>كيف نقدر نساعدك؟</AppText>
           </View>
-          <View style={styles.headerIcon}>
+          <IconTile color={colors.teal} size={40} radiusSize="sm">
             <CircleHelp size={20} color={colors.teal} />
-          </View>
+          </IconTile>
         </View>
 
         <ScrollView
@@ -153,11 +147,18 @@ export default function SupportScreen() {
           }
         >
           <Reveal index={0}>
-            <Card padded style={styles.introCard}>
+            <Card padded style={styles.introCard} glowColor={colors.tealGlow}>
+              <LinearGradient
+                colors={gradients.cardGlow}
+                start={{ x: 1, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={styles.introGlow}
+                pointerEvents="none"
+              />
               <View style={styles.introRow}>
-                <View style={styles.introIcon}>
+                <IconTile color={colors.primary} size={44} radiusSize="sm">
                   <TicketCheck size={20} color={colors.primary} />
-                </View>
+                </IconTile>
                 <View style={styles.introCopy}>
                   <AppText variant="bodyStrong" color={colors.text} align="right">نحن هنا لمساعدتك</AppText>
                   <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.introText}>
@@ -220,6 +221,9 @@ export default function SupportScreen() {
                 <Card
                   padded
                   style={styles.ticketCard}
+                  glowColor={ticket.status === 'resolved' ? colors.success : colors.tealGlow}
+                  borderColor={ticket.status === 'resolved' ? colors.success : colors.teal}
+                  accessibilityLabel={ticket.subject}
                   onPress={() => router.push(`/support/${ticket.ticket_id}`)}
                 >
                   <View style={styles.ticketTop}>
@@ -235,12 +239,17 @@ export default function SupportScreen() {
                       {new Date(ticket.updated_at).toLocaleDateString('ar', { day: 'numeric', month: 'short' })}
                     </AppText>
                   </View>
-                  <AppText variant="bodyStrong" color={colors.text} align="right" style={styles.ticketSubject}>
-                    {ticket.subject}
-                  </AppText>
-                  <AppText variant="caption" color={colors.textSecondary} align="right" numberOfLines={2} style={styles.ticketPreview}>
-                    {ticket.last_message}
-                  </AppText>
+                  <View style={styles.ticketBody}>
+                    <View style={styles.ticketCopy}>
+                      <AppText variant="bodyStrong" color={colors.text} align="right" style={styles.ticketSubject}>
+                        {ticket.subject}
+                      </AppText>
+                      <AppText variant="caption" color={colors.textSecondary} align="right" numberOfLines={2} style={styles.ticketPreview}>
+                        {ticket.last_message}
+                      </AppText>
+                    </View>
+                    <ChevronRight size={17} color={colors.textMuted} />
+                  </View>
                   <AppText variant="micro" color={colors.gold} align="right" style={styles.ticketCategory}>
                     {categories.find((item) => item.id === ticket.category)?.label ?? 'أخرى'}
                   </AppText>
@@ -254,16 +263,12 @@ export default function SupportScreen() {
       <Modal visible={createVisible} animationType="slide" transparent onRequestClose={() => setCreateVisible(false)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modal}>
+            <View style={styles.sheetHandle} />
             <View style={styles.modalHeader}>
-              <AppText variant="title" color={colors.text}>فتح طلب دعم</AppText>
-              <Button
-                label="إغلاق"
-                variant="ghost"
-                size="sm"
-                onPress={() => setCreateVisible(false)}
-                accessibilityLabel="إغلاق"
-                icon={<X size={18} color={colors.textSecondary} />}
-              />
+              <AppText variant="h2" color={colors.text} style={styles.modalTitle}>فتح طلب دعم</AppText>
+              <IconButton size={36} onPress={() => setCreateVisible(false)} accessibilityLabel="إغلاق">
+                <X size={18} color={colors.textSecondary} />
+              </IconButton>
             </View>
 
             <AppText variant="label" color={colors.text} align="right" style={styles.fieldLabel}>التصنيف</AppText>
@@ -271,13 +276,25 @@ export default function SupportScreen() {
               {categories.map((item) => {
                 const active = category === item.id;
                 return (
-                  <Button
+                  <PressableScale
                     key={item.id}
-                    label={item.label}
-                    variant={active ? 'primary' : 'ghost'}
-                    size="sm"
                     onPress={() => setCategory(item.id)}
-                  />
+                    accessibilityLabel={item.label}
+                    style={[styles.categoryChip, active && styles.categoryChipActive]}
+                  >
+                    {active ? (
+                      <LinearGradient
+                        colors={gradients.primarySoft}
+                        start={{ x: 1, y: 0 }}
+                        end={{ x: 0, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                        pointerEvents="none"
+                      />
+                    ) : null}
+                    <AppText variant="caption" color={active ? colors.text : colors.textSecondary}>
+                      {item.label}
+                    </AppText>
+                  </PressableScale>
                 );
               })}
             </View>
@@ -330,27 +347,12 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   container: { flex: 1, paddingHorizontal: space.lg },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
-  headerCopy: { flex: 1, gap: 2 },
-  eyebrow: { letterSpacing: 0.5 },
-  headerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.tealSoft,
-  },
+  headerCopy: { flex: 1, minWidth: 0, gap: 4, alignItems: 'flex-end' },
+  headerTitle: { maxWidth: '100%' },
   content: { paddingBottom: space.xxxl },
-  introCard: { marginBottom: space.md },
+  introCard: { marginBottom: space.md, overflow: 'hidden' },
+  introGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 90, opacity: 0.7 },
   introRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  introIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primarySoft,
-  },
   introCopy: { flex: 1, gap: 4 },
   introText: { lineHeight: 20 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
@@ -361,31 +363,55 @@ const styles = StyleSheet.create({
   emptyCard: { marginBottom: space.md },
   ticketCard: { marginBottom: space.sm },
   ticketTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  statusPill: { paddingHorizontal: space.sm, paddingVertical: 4, borderRadius: radius.sm, backgroundColor: colors.tealSoft },
+  ticketBody: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.sm },
+  ticketCopy: { flex: 1, minWidth: 0 },
+  statusPill: { paddingHorizontal: space.sm, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.tealSoft },
   statusResolved: { backgroundColor: colors.successSoft },
-  ticketSubject: { marginTop: space.sm },
+  ticketSubject: { marginTop: 0 },
   ticketPreview: { marginTop: space.xs, lineHeight: 20 },
   ticketCategory: { marginTop: space.sm },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   modal: {
     padding: space.lg,
+    paddingTop: space.sm,
     paddingBottom: space.xxxl,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+    backgroundColor: colors.sheet,
+    borderTopWidth: 1,
+    borderColor: colors.glassLine,
   },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 42,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.borderStrong,
+    marginBottom: space.md,
+  },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, marginBottom: space.md },
+  modalTitle: { flex: 1, minWidth: 0 },
   fieldLabel: { marginTop: space.sm, marginBottom: space.xs },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  categoryChip: {
+    minHeight: 40,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceGlass,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  categoryChipActive: { borderColor: colors.primary },
   modalInput: {
     minHeight: 46,
     paddingHorizontal: space.md,
     borderRadius: radius.md,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     color: colors.text,
     textAlign: 'right',
     fontSize: 13,

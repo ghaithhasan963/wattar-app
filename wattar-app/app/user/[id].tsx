@@ -12,8 +12,8 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
-  ArrowLeft,
   BadgeCheck,
+  ChevronRight,
   ImagePlus,
   LockKeyhole,
   MessageCircle,
@@ -25,15 +25,16 @@ import {
   UserRoundX,
   Users,
 } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { supabase, uploadPrivateMedia } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { colors, fonts, gradients, motion, radius, space } from '@/lib/theme';
 import { Screen } from '@/components/ui/Screen';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/Display';
-import { AppText, Avatar, EmptyState, Reveal, Skeleton } from '@/components/ui';
+import { AppText, Avatar, EmptyState, GlowBadge, IconButton, Reveal, Skeleton, StatPill } from '@/components/ui';
 
 const POST_BUCKET = 'wattar-posts';
 const IMAGE_LIMIT = 10 * 1024 * 1024;
@@ -332,16 +333,11 @@ export default function UserProfileScreen() {
     <Screen style={styles.screen}>
       <Animated.View style={[styles.container, entranceStyle]}>
         <View style={styles.header}>
-          <Button
-            label="رجوع"
-            variant="ghost"
-            size="sm"
-            onPress={() => router.back()}
-            accessibilityLabel="رجوع"
-            icon={<ArrowLeft size={20} color={colors.text} />}
-          />
-          <AppText variant="h1" style={styles.title}>الملف الشخصي</AppText>
-          <View style={{ width: 44 }} />
+          <IconButton size={40} onPress={() => router.back()} accessibilityLabel="رجوع">
+            <ChevronRight size={20} color={colors.text} />
+          </IconButton>
+          <AppText variant="h2" style={styles.title}>الملف الشخصي</AppText>
+          <View style={styles.headerSpacer} />
         </View>
 
         {loading ? (
@@ -368,25 +364,42 @@ export default function UserProfileScreen() {
         ) : (
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <Reveal index={0}>
-              <Card padded style={styles.profileCard}>
-                <Avatar uri={profile.avatar_url} name={profile.display_name || profile.username} size={96} />
+              <Card padded style={styles.profileCard} glowColor={colors.primaryGlow}>
+                <LinearGradient
+                  colors={gradients.cardGlow}
+                  start={{ x: 1, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                  style={styles.profileBanner}
+                  pointerEvents="none"
+                />
+                <Avatar
+                  uri={profile.avatar_url}
+                  name={profile.display_name || profile.username}
+                  size={96}
+                  ringColor={colors.primaryGlow}
+                  ringWidth={2}
+                />
                 <AppText variant="h2" color={colors.text} align="center" style={styles.displayName}>
                   {profile.display_name || profile.username}
                 </AppText>
                 <AppText variant="caption" color={colors.textSecondary} align="center">@{profile.username}</AppText>
 
                 {profile.is_verified_host ? (
-                  <View style={styles.hostBadge}>
-                    <BadgeCheck size={13} color={colors.gold} />
-                    <AppText variant="micro" color={colors.gold}>حساب موثّق</AppText>
-                  </View>
+                  <GlowBadge
+                    label="حساب موثّق"
+                    color={colors.gold}
+                    icon={<BadgeCheck size={12} color={colors.gold} />}
+                    style={styles.badgeGap}
+                  />
                 ) : null}
 
                 {profile.is_host_program_member ? (
-                  <View style={[styles.hostBadge, styles.hostProgramBadge]}>
-                    <Mic size={13} color={colors.primary} />
-                    <AppText variant="micro" color={colors.primary}>عضوة برنامج المضيفات</AppText>
-                  </View>
+                  <GlowBadge
+                    label="عضوة برنامج المضيفات"
+                    color={colors.primary}
+                    icon={<Mic size={12} color={colors.primary} />}
+                    style={styles.badgeGap}
+                  />
                 ) : null}
 
                 {!isOwnProfile ? (
@@ -415,10 +428,18 @@ export default function UserProfileScreen() {
                 ) : (
                   <>
                     <View style={styles.stats}>
-                      <Users size={16} color={colors.primary} />
-                      <AppText variant="caption" color={colors.textSecondary}>
-                        {progress?.follower_count ?? 0} متابع · {progress?.following_count ?? 0} يتابع
-                      </AppText>
+                      <StatPill
+                        icon={<Users size={14} color={colors.primary} />}
+                        value={String(progress?.follower_count ?? 0)}
+                        label="متابع"
+                        style={styles.statSlot}
+                      />
+                      <StatPill
+                        icon={<Users size={14} color={colors.teal} />}
+                        value={String(progress?.following_count ?? 0)}
+                        label="يتابع"
+                        style={styles.statSlot}
+                      />
                     </View>
 
                     {!isOwnProfile ? (
@@ -573,13 +594,16 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   container: { flex: 1, paddingHorizontal: space.lg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
-  title: { flex: 1, textAlign: 'center' },
+  headerSpacer: { width: 40 },
+  title: { flex: 1, minWidth: 0, textAlign: 'center' },
   content: { paddingBottom: space.xxxl },
   state: { flex: 1, justifyContent: 'center' },
   skeletonCard: { alignItems: 'center' },
   errorCard: { alignItems: 'center', gap: space.md },
-  profileCard: { alignItems: 'center', marginBottom: space.md },
+  profileCard: { alignItems: 'center', marginBottom: space.md, overflow: 'hidden' },
+  profileBanner: { position: 'absolute', top: 0, left: 0, right: 0, height: 120, opacity: 0.7 },
   displayName: { marginTop: space.md },
+  badgeGap: { marginTop: space.sm },
   hostBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -596,7 +620,8 @@ const styles = StyleSheet.create({
   messageButton: { marginTop: space.md },
   bio: { marginTop: space.md, lineHeight: 20, maxWidth: 320 },
   privateNotice: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md },
-  stats: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginTop: space.md },
+  stats: { flexDirection: 'row', gap: space.sm, marginTop: space.md, alignSelf: 'stretch' },
+  statSlot: { flex: 1, minWidth: 0 },
   actions: { flexDirection: 'row', gap: space.sm, marginTop: space.md, flexWrap: 'wrap', justifyContent: 'center' },
   blockButton: {
     flexDirection: 'row',

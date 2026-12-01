@@ -32,6 +32,24 @@
 | محادثة الدعم `app/support/[id].tsx` | `AmbientBackdrop variant="cool"`، رأس بـ`IconButton` (رجوع/تحديث) و`GlowBadge`، فقاعات بتدرّج (`primarySoft` للمستخدم و`glassPanel` للدعم) داخل `Reveal`، وفواصل/حقول زجاجية موحّدة. |
 | بطاقة الهدية `src/components/GiftEffectOverlay.tsx` | العرض صار نسبياً (`86%` / `94%` مع `maxWidth` 280/320) بدل عرض ثابت 280/320dp، فلم تعد تتجاوز 320dp ولا تُقصّ على الشاشات الضيقة. |
 
+### 2.2) دفعة الشاشات الثانوية (بعد `7b98d0a`)
+
+| الشاشة | الترقية |
+|---|---|
+| متجر الهدايا `app/store.tsx` | رأس `IconButton` 40dp + `ChevronRight`، بطاقة بطل بتدرّج `hero` و`GlowBadge` ذهبي، بطاقة كل هدية بحدود/هالة بلون الندرة وخلفية رسم متدرّجة، نافذة اختيار المستلم صارت لوحة سفلية `colors.sheet` بمقبض وزر إغلاق أيقوني. |
+| ملف المستخدم `app/user/[id].tsx` | غلاف ملف بتدرّج `cardGlow` فوق البطاقة، `Avatar` 96 بإطار وهالة، شارتا توثيق عبر `GlowBadge`، والمتابعون/يتابع عبر `StatPill` في خانتَين متساويتين بدل سطر نصي. |
+| تعديل الملف `app/profile/edit.tsx` | رأس موحّد، بطاقة صورة بغلاف متدرّج و`GlowBadge` للتوثيق، شرائح الجنس بتدرّج `primarySoft` عند الاختيار، حقول `surfaceGlass` + `borderStrong`، ورابط التوثيق `PressableScale` بسهم `ChevronRight`. |
+| مركز الدعم `app/support.tsx` | رأس بـ`IconTile` و`GlowBadge`، بطاقة تعريف بأيقونة زجاجية، بطاقات التذاكر `Card` قابلة للضغط بحدود دلالية (محلولة/مفتوحة) وسهم، شرائح تصنيف مخصّصة، ونافذة فتح الطلب لوحة سفلية بمقبض. |
+| القصص `app/stories.tsx` | بطاقات القصص `Card` + `Avatar` بإطار ملوّن حسب نوع الوسائط + هالة، عارض القصة برأس `Avatar` وأزرار `IconButton` وخلفية متدرّجة `screen`. |
+| المخالفات `app/moderation.tsx` | رأس `IconTile` danger + `GlowBadge`، ملخص بأيقونة زجاجية، بطاقات العقوبات بحدود/هالة خطر، وحقل الاعتراض زجاجي. |
+| طلب التوثيق `app/host-application.tsx` | بطل بتدرّج `heroWarm` + `GlowBadge`/`IconTile`، وبطاقات الحالة بحدود دلالية (نجاح/انتظار/رفض). |
+| مجموعة الوكيل `app/agent-group.tsx` | رأس بـ`IconTile`، رسائل بـ`Avatar` حقيقي وفقاعات `surfaceGlass`، حقل إدخال زجاجي، وإزالة `Image` غير المستخدم. |
+| كلمة المرور `app/password.tsx` | رأس موحّد، بطاقة بغلاف متدرّج و`GlowBadge`/`IconTile`، حقول زجاجية. |
+| استعادة كلمة المرور `app/recover-password.tsx` | بطاقتا الحالة برأس `IconTile` دلالي و`GlowBadge`، حقول زجاجية. |
+| المحفظة `app/(tabs)/wallet.tsx` | `Screen ambientVariant="warm"`، رأس بقسم مع `IconTile` ذهبي، بطاقة الأهلية بأيقونة زجاجية، صفوف المعاملات بأيقونة عملة ملوّنة (Coin/Diamond)، وحقول/إطار رفع الإثبات زجاجية. |
+| المجتمع `app/(tabs)/friends.tsx` | رفع شرائح الأقسام الفرعية إلى 44dp لهدف لمس مطابق. |
+| زر `src/components/ui/Button.tsx` | ارتفاع الحجم `sm` رُفع من 38 إلى 44dp، فصار كل زر في التطبيق مطابقاً لحد اللمس الأدنى. |
+
 ## 3) التجاوب
 
 - خانات رمز التحقق: صف `flex` بفجوة 6dp بدل عرض ثابت 48dp لكل خانة (كان يتجاوز 320dp).
@@ -46,12 +64,13 @@
 |---|---|
 | `npx tsc --noEmit` في `wattar-app` | نظيف بلا أخطاء (بعد كل ملف) |
 | `npx vitest run` في `wattar-app` | **181/181 ناجحة** في 14 ملف اختبار |
-| `npx expo export --platform android --no-bytecode` | نجح؛ حزمة أندرويد واحدة 7.8MB (بعد `npm ci`) |
+| `npx expo export --platform android --no-bytecode` | نجح؛ حزمة أندرويد واحدة 7.9MB (بعد دفعة §2.2) |
 | `git diff --check` | نظيف |
 | حساب النتائج/المبالغ | لا مسار جديد يحسب فوزاً أو رصيداً أو سعراً في العميل |
 | نصوص الواجهة | لا نصوص داخلية أو سياسات أو آليات خادم أُضيفت |
 | تدقيق DOM آلي (انظر §5) | 0 تجاوز أفقي، 0 نص مقصوص، 0 فشل تباين، 0 هدف لمس أقل من 44dp |
 | الدفعة الإضافية §2.1 | `tsc` نظيف، `vitest` 181/181، `expo export` ناجح 7.8MB بعد التعديلات الأربعة |
+| دفعة الشاشات الثانوية §2.2 | `tsc` نظيف، `vitest` 181/181، `expo export` ناجح 7.9MB، وفحص ثابت: لا عرض ثابت ≥300dp في `app` أو `components` |
 
 ## 5) تدقيق التخطيط الآلي عبر `react-native-web`
 
@@ -81,6 +100,6 @@
 
 - `presence`/`RPC`/الاشتراكات اللحظية في الغرفة والدردشة لم تُمَس؛ التغيير في طبقة العرض فقط.
 - `Screen` يطبّق `insets.top` افتراضياً؛ لا تُضاف يدوياً داخل شاشات تستخدمه.
-- الشاشات التي لم تُرحَّل بعد إلى نظام التصميم: `app/support.tsx`، `app/stories.tsx`، `app/store.tsx`، `app/user/[id].tsx`، `app/profile/edit.tsx`، `app/(tabs)/friends.tsx`، `app/(tabs)/wallet.tsx`، وبقية الشاشات الثانوية — تُنقل تدريجياً بنفس القواعد. (`app/soulmate.tsx` و`app/random-voice.tsx` و`app/support/[id].tsx` انتقلت في §2.1.)
+- الشاشات الثانوية انتقلت في §2.2 (`store`، `user/[id]`، `profile/edit`، `support`، `stories`، `moderation`، `host-application`، `agent-group`، `password`، `recover-password`، `(tabs)/wallet`، `(tabs)/friends`). المتبقي للتحقق البصري فقط (§6)، وليس لإعادة بناء.
 - أدوات المعاينة (`react-dom`/`react-native-web`/`@expo/metro-runtime`) ثُبّتت بـ`--no-save --no-package-lock` ثم أُعيدت `node_modules` بـ`npm ci`؛ `package.json` و`package-lock.json` لم يتغيّرا.
 - خادم المعاينة على `localhost:8081` أوقف، والمنفذ بلا مستمع.

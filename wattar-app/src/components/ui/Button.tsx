@@ -28,7 +28,7 @@ const VARIANTS: Record<ButtonVariant, VariantStyle> = {
 };
 
 const SIZES: Record<ButtonSize, { height: number; padding: number; fontSize: number; gap: number }> = {
-  sm: { height: 38, padding: 14, fontSize: 12, gap: 6 },
+  sm: { height: 44, padding: 14, fontSize: 12, gap: 6 },
   md: { height: 46, padding: 18, fontSize: 14, gap: 8 },
   lg: { height: 54, padding: 22, fontSize: 15, gap: 9 },
 };

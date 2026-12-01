@@ -1,18 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { BadgeCheck, Camera, ChevronLeft, Save } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BadgeCheck, Camera, ChevronRight, Save } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
 import { uploadImage } from '@/lib/supabase';
-import { colors, fonts, radius, space, motion } from '@/lib/theme';
+import { colors, fonts, gradients, radius, space, motion } from '@/lib/theme';
 import { useGenderVerification } from '@/lib/useGenderVerification';
 import { describeGenderVerification } from '@/lib/genderVerification';
 import { Screen } from '@/components/ui/Screen';
 import { SectionHeader } from '@/components/ui/Display';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { AppText, Avatar } from '@/components/ui';
+import { AppText, Avatar, GlowBadge, IconButton, PressableScale } from '@/components/ui';
 import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 
 const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,30}$/;
@@ -154,12 +155,28 @@ export default function EditProfileScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+        <View style={styles.header}>
+          <IconButton size={40} onPress={() => router.back()} accessibilityLabel="رجوع">
+            <ChevronRight size={20} color={colors.text} />
+          </IconButton>
+          <AppText variant="h2" style={styles.headerTitle}>تعديل الملف</AppText>
+          <View style={styles.headerSpacer} />
+        </View>
+
         <SectionHeader
           title="تعديل الملف الشخصي"
           caption="غيّر صورتك واسمك ونبذتك — تُحدّث فوراً."
+          padded={false}
         />
 
-        <Card padded style={[styles.avatarCard, containerStyle] as any}>
+        <Card padded style={[styles.avatarCard, containerStyle] as any} glowColor={colors.primaryGlow}>
+          <LinearGradient
+            colors={gradients.cardGlow}
+            start={{ x: 1, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={styles.avatarBanner}
+            pointerEvents="none"
+          />
           <View style={styles.avatarWrapper}>
             <TouchableOpacity
               onPress={pickAvatar}
@@ -172,7 +189,7 @@ export default function EditProfileScreen() {
                 uri={displayedAvatar}
                 name={displayName ?? username}
                 size={104}
-                ringColor={colors.primary}
+                ringColor={colors.primaryGlow}
                 ringWidth={2}
               />
               <View style={styles.cameraBadge}>
@@ -182,6 +199,13 @@ export default function EditProfileScreen() {
             <AppText variant="caption" color={colors.primary} style={styles.avatarHint}>
               تغيير الصورة
             </AppText>
+            {verificationView.tone === 'success' ? (
+              <GlowBadge
+                label="موثّق"
+                color={colors.teal}
+                icon={<BadgeCheck size={12} color={colors.teal} />}
+              />
+            ) : null}
           </View>
         </Card>
 
@@ -254,6 +278,15 @@ export default function EditProfileScreen() {
                       accessibilityRole="radio"
                       accessibilityState={{ selected }}
                     >
+                      {selected ? (
+                        <LinearGradient
+                          colors={gradients.primarySoft}
+                          start={{ x: 1, y: 0 }}
+                          end={{ x: 0, y: 1 }}
+                          style={StyleSheet.absoluteFill}
+                          pointerEvents="none"
+                        />
+                      ) : null}
                       <AppText variant="caption" color={selected ? colors.text : colors.textSecondary}>{option.label}</AppText>
                     </TouchableOpacity>
                   );
@@ -286,10 +319,9 @@ export default function EditProfileScreen() {
           </View>
         </Card>
 
-        <Pressable
+        <PressableScale
           style={[styles.verificationLink, containerStyle] as any}
           onPress={() => router.push('/profile/verification')}
-          accessibilityRole="button"
           accessibilityLabel="توثيق الحساب"
         >
           <View style={styles.verificationLinkIcon}>
@@ -305,8 +337,8 @@ export default function EditProfileScreen() {
               {verificationLoading ? 'جارٍ تحميل الحالة…' : verificationView.title}
             </AppText>
           </View>
-          <ChevronLeft size={17} color={colors.textSecondary} />
-        </Pressable>
+          <ChevronRight size={17} color={colors.textSecondary} />
+        </PressableScale>
 
         <Button
           label="حفظ التغييرات"
@@ -328,8 +360,19 @@ export default function EditProfileScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   container: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    paddingBottom: space.md,
+  },
+  headerTitle: { flex: 1, minWidth: 0, textAlign: 'center' },
+  headerSpacer: { width: 40 },
   content: { paddingHorizontal: space.lg, paddingBottom: space.xxl },
-  avatarCard: { marginTop: space.md, marginBottom: space.md },
+  avatarCard: { marginTop: space.md, marginBottom: space.md, overflow: 'hidden' },
+  avatarBanner: { position: 'absolute', top: 0, left: 0, right: 0, height: 110, opacity: 0.7 },
   avatarWrapper: { alignItems: 'center', gap: space.sm },
   avatarButton: { position: 'relative' },
   cameraBadge: {
@@ -359,8 +402,8 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 15,
     fontFamily: fonts.regular,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
+    backgroundColor: colors.surfaceGlass,
+    borderColor: colors.borderStrong,
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: space.md,
@@ -371,17 +414,18 @@ const styles = StyleSheet.create({
   optionRow: { flexDirection: 'row-reverse', gap: space.sm },
   optionRowWrap: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: space.sm },
   optionChip: {
-    minHeight: 42,
+    minHeight: 44,
     paddingHorizontal: space.md,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceGlass,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   zodiacChip: { minWidth: 58, paddingHorizontal: space.sm, flexShrink: 1 },
-  optionChipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  optionChipSelected: { borderColor: colors.primary },
   verificationLink: {
     flexDirection: 'row-reverse',
     alignItems: 'center',
@@ -389,7 +433,7 @@ const styles = StyleSheet.create({
     marginBottom: space.lg,
     padding: space.md,
     borderRadius: radius.lg,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
     borderColor: colors.goldLine,
   },

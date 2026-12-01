@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,14 +10,15 @@ import {
   Pressable,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Check, Clock3, Flag, Send, Shield, Users } from 'lucide-react-native';
+import { ChevronRight, Check, Clock3, Flag, Send, Shield, Users } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
-import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { colors, fonts, gradients, motion, radius, space } from '@/lib/theme';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { AppText, EmptyState, Reveal } from '@/components/ui';
+import { AppText, Avatar, EmptyState, GlowBadge, IconButton, IconTile, Reveal } from '@/components/ui';
 
 interface AgentGroup {
   group_id: string;
@@ -235,19 +235,16 @@ export default function AgentGroupScreen() {
     <Screen style={styles.screen}>
       <Animated.View style={[styles.container, entranceStyle]}>
         <View style={styles.header}>
-          <Button
-            label="رجوع"
-            variant="ghost"
-            size="sm"
-            onPress={() => router.back()}
-            accessibilityLabel="رجوع"
-            icon={<ArrowLeft size={20} color={colors.text} />}
-          />
+          <IconButton size={40} onPress={() => router.back()} accessibilityLabel="رجوع">
+            <ChevronRight size={20} color={colors.text} />
+          </IconButton>
           <View style={styles.headerCopy}>
-            <AppText variant="h1" align="right">مجموعة الوكيل</AppText>
-            <AppText variant="caption" color={colors.textSecondary} align="right">مجموعة خاصة ومحادثة بإشراف الوكيل</AppText>
+            <GlowBadge label="مجموعة الوكيل" color={colors.gold} />
+            <AppText variant="h2" align="right" style={styles.headerTitle}>مجموعة خاصة ومحادثة</AppText>
           </View>
-          <View style={styles.titleIcon}><Users size={20} color={colors.gold} /></View>
+          <IconTile color={colors.gold} size={40} radiusSize="sm">
+            <Users size={19} color={colors.gold} />
+          </IconTile>
         </View>
 
         <ScrollView
@@ -263,9 +260,18 @@ export default function AgentGroupScreen() {
 
           {selectedGroup && hasActiveGroup ? (
             <Reveal index={0}>
-              <Card padded style={styles.card}>
+              <Card padded style={styles.card} glowColor={colors.goldGlow}>
+                <LinearGradient
+                  colors={gradients.cardGlow}
+                  start={{ x: 1, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                  style={styles.cardGlow}
+                  pointerEvents="none"
+                />
                 <View style={styles.groupHeading}>
-                  <View style={styles.groupIcon}><Shield size={19} color={colors.gold} /></View>
+                  <IconTile color={colors.gold} size={40} radiusSize="sm">
+                    <Shield size={19} color={colors.gold} />
+                  </IconTile>
                   <View style={styles.headerCopy}>
                     <AppText variant="label" color={colors.text} align="right">{selectedGroup.group_name}</AppText>
                     <AppText variant="micro" color={colors.textSecondary} align="right">بإشراف {selectedGroup.agent_name}</AppText>
@@ -276,9 +282,7 @@ export default function AgentGroupScreen() {
                 <View style={styles.messageList}>
                   {messages.length ? messages.map((message) => (
                     <View key={message.message_id} style={styles.messageRow}>
-                      {message.sender_avatar
-                        ? <Image source={{ uri: message.sender_avatar }} style={styles.avatar} />
-                        : <View style={[styles.avatar, styles.avatarFallback]}><AppText variant="micro" color={colors.gold}>{message.sender_name.slice(0, 1)}</AppText></View>}
+                      <Avatar uri={message.sender_avatar} name={message.sender_name} size={34} ringColor={colors.goldLine} ringWidth={1} />
                       <View style={styles.messageBody}>
                         <View style={styles.messageTop}>
                           <AppText variant="micro" color={colors.gold}>{message.sender_name}</AppText>
@@ -431,36 +435,28 @@ const styles = StyleSheet.create({
   container: { flex: 1, paddingHorizontal: space.lg },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.md },
   headerCopy: { flex: 1, minWidth: 0 },
-  titleIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
+  headerTitle: { maxWidth: '100%' },
   content: { paddingBottom: space.xxxl, gap: space.md },
   errorCard: { backgroundColor: colors.dangerHaze, borderColor: colors.dangerLine },
-  card: { gap: 0 },
+  card: { gap: 0, overflow: 'hidden' },
+  cardGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 100, opacity: 0.6 },
   groupHeading: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: colors.border },
   groupIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
-  privateBadge: { backgroundColor: colors.goldSoft, borderRadius: radius.sm, paddingHorizontal: space.sm, paddingVertical: 5, borderWidth: 1, borderColor: colors.goldLine },
+  privateBadge: { backgroundColor: colors.goldHaze, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 5, borderWidth: 1, borderColor: colors.goldLine },
   messageList: { gap: space.md, paddingVertical: space.md },
   messageRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   avatar: { width: 34, height: 34, borderRadius: 17 },
   avatarFallback: { backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
-  messageBody: { flex: 1, backgroundColor: colors.surfaceMuted, borderRadius: radius.md, padding: space.sm, borderWidth: 1, borderColor: colors.borderSoft },
+  messageBody: { flex: 1, backgroundColor: colors.surfaceGlass, borderRadius: radius.md, padding: space.sm, borderWidth: 1, borderColor: colors.glassLine },
   messageTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
   messageText: { lineHeight: 20 },
   flagBtn: { padding: 6 },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space.md },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, borderTopWidth: 1, borderTopColor: colors.glassLine, paddingTop: space.md },
   input: {
     flex: 1,
     minHeight: 44,
     maxHeight: 100,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surfaceGlass,
     borderRadius: radius.md,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
@@ -469,7 +465,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: fonts.medium,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
   },
   statusCard: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   section: { gap: space.sm },

@@ -207,7 +207,7 @@ export default function WalletScreen() {
   };
 
   return (
-    <Screen style={styles.screen}>
+    <Screen ambientVariant="warm" style={styles.screen}>
       <Animated.View style={[styles.container, entranceStyle]}>
         <ScrollView
           showsVerticalScrollIndicator={false}
@@ -220,6 +220,11 @@ export default function WalletScreen() {
           accentColor={colors.gold}
           padded={false}
           style={styles.pageHeader}
+          action={(
+            <IconTile color={colors.gold} size={40} radiusSize="sm">
+              <Coins size={19} color={colors.gold} />
+            </IconTile>
+          )}
         />
 
         {error ? (
@@ -383,10 +388,12 @@ export default function WalletScreen() {
             </Reveal>
 
             <Reveal index={2}>
-              <Card padded style={styles.eligibilityCard}>
+              <Card padded style={styles.eligibilityCard} glowColor={colors.goldGlow}>
                 <View style={styles.eligibilityContent}>
-                  <View style={styles.eligibilityIcon}><Info size={18} color={colors.gold} /></View>
-                  <AppText variant="body">{eligibilityHint}</AppText>
+                  <IconTile color={colors.gold} size={38} radiusSize="sm">
+                    <Info size={18} color={colors.gold} />
+                  </IconTile>
+                  <AppText variant="body" style={styles.eligibilityText}>{eligibilityHint}</AppText>
                 </View>
               </Card>
             </Reveal>
@@ -478,24 +485,36 @@ export default function WalletScreen() {
                   action={<History size={17} color={colors.gold} />}
                 />
                 {transactions.length ? (
-                  transactions.map((item, idx) => (
-                    <View key={item.id} style={[styles.transactionRow, idx < transactions.length - 1 && styles.separator]}>
-                      <View style={styles.transactionInfo}>
-                        <AppText variant="label">{getTransactionLabel(item)}</AppText>
-                        <AppText variant="caption" color={colors.textSecondary}>
-                          {new Date(item.created_at).toLocaleString('ar')}
+                  transactions.map((item, idx) => {
+                    const isDiamond = item.currency === 'diamond' || item.currency === 'promo_dia';
+                    return (
+                      <View key={item.id} style={[styles.transactionRow, idx < transactions.length - 1 && styles.separator]}>
+                        <View
+                          style={[
+                            styles.transactionTile,
+                            isDiamond
+                              ? { backgroundColor: colors.tealHaze, borderColor: colors.tealLine }
+                              : { backgroundColor: colors.goldHaze, borderColor: colors.goldLine },
+                          ]}
+                        >
+                          <CurrencyIcon currency={isDiamond ? 'diamond' : 'coin'} size={16} />
+                        </View>
+                        <View style={styles.transactionInfo}>
+                          <AppText variant="label">{getTransactionLabel(item)}</AppText>
+                          <AppText variant="caption" color={colors.textSecondary}>
+                            {new Date(item.created_at).toLocaleString('ar')}
+                          </AppText>
+                        </View>
+                        <AppText
+                          variant="bodyStrong"
+                          color={Number(item.amount) > 0 ? colors.success : colors.danger}
+                          style={styles.transactionAmount}
+                        >
+                          {Number(item.amount) > 0 ? '+' : ''}{Number(item.amount).toLocaleString()}
                         </AppText>
                       </View>
-                      <AppText
-                        variant="bodyStrong"
-                        color={Number(item.amount) > 0 ? colors.success : colors.danger}
-                        style={styles.transactionAmount}
-                      >
-                        {Number(item.amount) > 0 ? '+' : ''}{Number(item.amount).toLocaleString()}{' '}
-                        {item.currency === 'diamond' || item.currency === 'promo_dia' ? 'Diamond' : 'Coin'}
-                      </AppText>
-                    </View>
-                  ))
+                    );
+                  })
                 ) : (
                   <EmptyState
                     icon={<History size={24} color={colors.textSecondary} />}
@@ -1302,8 +1321,8 @@ const styles = StyleSheet.create({
   quickContent: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   quickText: { flex: 1, minWidth: 0, alignItems: 'flex-end', gap: 2 },
   eligibilityCard: { marginBottom: space.lg },
-  eligibilityContent: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  eligibilityIcon: { marginTop: 2 },
+  eligibilityContent: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
+  eligibilityText: { flex: 1, minWidth: 0, lineHeight: 21 },
   conversionCard: { marginBottom: space.lg },
   conversionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.md },
   ratePill: {
@@ -1336,9 +1355,17 @@ const styles = StyleSheet.create({
   withdrawalRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space.md },
   withdrawalInfo: { alignItems: 'flex-end', gap: 2 },
   withdrawalAmounts: { alignItems: 'flex-end', gap: 2 },
-  transactionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.sm },
-  transactionInfo: { flex: 1, alignItems: 'flex-end', gap: 2 },
-  transactionAmount: { marginLeft: space.md, textAlign: 'right' },
+  transactionRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
+  transactionTile: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  transactionInfo: { flex: 1, minWidth: 0, alignItems: 'flex-end', gap: 2 },
+  transactionAmount: { textAlign: 'right' },
   separator: { height: 1, backgroundColor: colors.borderSoft, opacity: 0.5, marginHorizontal: space.md },
   sheetContent: { paddingTop: space.sm, gap: space.lg },
   compactBalance: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
@@ -1363,8 +1390,8 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 15,
     fontFamily: fonts.regular,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
+    backgroundColor: colors.surfaceGlass,
+    borderColor: colors.borderStrong,
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: space.md,
@@ -1381,7 +1408,7 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     borderRadius: radius.lg,
     borderWidth: 2,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     borderStyle: 'dashed',
     overflow: 'hidden',
     alignItems: 'center',

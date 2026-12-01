@@ -1196,7 +1196,7 @@ const styles = StyleSheet.create({
   sectionCountText: { color: colors.text, fontFamily: fonts.black, fontSize: 10, lineHeight: 14 },
   subTabs: { gap: space.sm, paddingTop: space.sm, paddingBottom: 2 },
   subTab: {
-    minHeight: 38,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, BadgeCheck, Mic } from 'lucide-react-native';
+import { ChevronRight, BadgeCheck, Mic } from 'lucide-react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts, motion, radius, space } from '@/lib/theme';
+import { colors, fonts, gradients, motion, radius, space } from '@/lib/theme';
 import { Screen } from '@/components/ui/Screen';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { AppText, Reveal, Skeleton, EmptyState } from '@/components/ui';
+import { AppText, GlowBadge, IconButton, IconTile, Reveal, Skeleton, EmptyState } from '@/components/ui';
 
 interface HostApplication {
   id: string;
@@ -105,16 +106,11 @@ export default function HostApplicationScreen() {
     <Screen style={styles.screen}>
       <Animated.View style={[styles.container, entranceStyle]}>
         <View style={styles.header}>
-          <Button
-            label="رجوع"
-            variant="ghost"
-            size="sm"
-            onPress={() => router.back()}
-            accessibilityLabel="رجوع"
-            icon={<ArrowLeft size={20} color={colors.text} />}
-          />
-          <AppText variant="h1" style={styles.title}>توثيق الحساب</AppText>
-          <View style={{ width: 44 }} />
+          <IconButton size={40} onPress={() => router.back()} accessibilityLabel="رجوع">
+            <ChevronRight size={20} color={colors.text} />
+          </IconButton>
+          <AppText variant="h2" style={styles.title}>توثيق الحساب</AppText>
+          <View style={styles.headerSpacer} />
         </View>
 
         {loading ? (
@@ -136,10 +132,18 @@ export default function HostApplicationScreen() {
         ) : (
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <Reveal index={0}>
-              <Card padded style={styles.hero}>
-                <View style={styles.heroIcon}>
+              <Card padded style={styles.hero} glowColor={colors.goldGlow}>
+                <LinearGradient
+                  colors={gradients.heroWarm}
+                  start={{ x: 1, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                  style={styles.heroGlow}
+                  pointerEvents="none"
+                />
+                <GlowBadge label="برنامج المضيفات" color={colors.gold} />
+                <IconTile color={colors.gold} size={48} radiusSize="sm">
                   <Mic size={24} color={colors.gold} />
-                </View>
+                </IconTile>
                 <AppText variant="h2" color={colors.text} align="center" style={styles.heroTitle}>
                   شارة موثوقية لحسابك
                 </AppText>
@@ -151,7 +155,7 @@ export default function HostApplicationScreen() {
 
             {isVerifiedHost ? (
               <Reveal index={1}>
-                <Card padded style={styles.statusCard}>
+                <Card padded style={styles.statusCard} glowColor={colors.tealGlow} borderColor={colors.teal}>
                   <View style={styles.statusRow}>
                     <View style={styles.statusIconSuccess}>
                       <BadgeCheck size={22} color={colors.teal} />
@@ -167,7 +171,7 @@ export default function HostApplicationScreen() {
               </Reveal>
             ) : application?.status === 'pending' ? (
               <Reveal index={1}>
-                <Card padded style={styles.statusCard}>
+                <Card padded style={styles.statusCard} glowColor={colors.goldGlow} borderColor={colors.gold}>
                   <View style={styles.statusRow}>
                     <ActivityIndicator color={colors.gold} />
                     <View style={styles.statusCopy}>
@@ -183,7 +187,7 @@ export default function HostApplicationScreen() {
               <>
                 {application?.status === 'rejected' ? (
                   <Reveal index={1}>
-                    <Card padded style={styles.rejectedCard}>
+                    <Card padded style={styles.rejectedCard} glowColor={colors.dangerGlow} borderColor={colors.danger}>
                       <AppText variant="bodyStrong" color={colors.danger} align="right">لم تتم الموافقة على الطلب السابق</AppText>
                       {application.review_note ? (
                         <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.statusText}>
@@ -238,22 +242,15 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   container: { flex: 1, paddingHorizontal: space.lg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
-  title: { flex: 1, textAlign: 'center' },
+  headerSpacer: { width: 40 },
+  title: { flex: 1, minWidth: 0, textAlign: 'center' },
   state: { flex: 1, justifyContent: 'center' },
   skeletonCard: { alignItems: 'center' },
   errorCard: { alignItems: 'center', gap: space.md },
   retryButton: { marginTop: space.xs },
   content: { paddingBottom: space.xxxl, gap: space.md },
-  hero: { alignItems: 'center' },
-  heroIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: colors.goldSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space.md,
-  },
+  hero: { alignItems: 'center', gap: space.sm, overflow: 'hidden' },
+  heroGlow: { position: 'absolute', top: 0, left: 0, right: 0, height: 120, opacity: 0.6 },
   heroTitle: { marginBottom: space.sm },
   heroCopy: { lineHeight: 20, maxWidth: 320 },
   statusCard: {},
@@ -275,8 +272,8 @@ const styles = StyleSheet.create({
     minHeight: 150,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.background,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceGlass,
     padding: space.md,
     color: colors.text,
     fontSize: 14,
