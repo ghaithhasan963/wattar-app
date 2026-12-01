@@ -23,6 +23,7 @@ export function SectionHeader({
   onAction,
   action,
   accentColor = colors.gold,
+  padded = true,
   style,
 }: {
   title: string;
@@ -31,10 +32,12 @@ export function SectionHeader({
   onAction?: () => void;
   action?: React.ReactNode;
   accentColor?: string;
+  /** اجعلها false عندما تكون داخل حاوية لها حشوة أفقية بالفعل. */
+  padded?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[styles.sectionHeader, style]}>
+    <View style={[styles.sectionHeader, !padded && styles.sectionHeaderBare, style]}>
       <View style={styles.sectionTitleWrap}>
         <View style={[styles.sectionAccent, { backgroundColor: accentColor }]} />
         <View style={{ flexShrink: 1 }}>
@@ -238,6 +241,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     gap: space.md,
   },
+  sectionHeaderBare: { paddingHorizontal: 0 },
   sectionTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 },
   sectionAccent: { width: 3, height: 22, borderRadius: 2 },
   sectionCaption: { marginTop: 2 },

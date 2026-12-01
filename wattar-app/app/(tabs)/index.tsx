@@ -2,14 +2,17 @@
  * Wattar App — الصفحة الرئيسية (M10.1)
  * غرف مباشرة + تصنيفات + اختصارات، على نظام التصميم الموحّد.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   FlatList,
   Image,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -29,17 +32,21 @@ import {
 import { supabase } from '@/lib/supabase';
 import { getPublicFeatureFlag } from '@/lib/featureFlags';
 import { useAuthStore } from '@/store/auth';
+import { usePreferencesStore } from '@/store/preferences';
 import { colors, fonts, gradients, radius, shadow, space } from '@/lib/theme';
 import { NotificationBell } from '@/components/NotificationBell';
 import { CurrencyIcon } from '@/components/CurrencyIcon';
 import {
+  AmbientBackdrop,
   AppText,
   Avatar,
   Button,
   Card,
   Chip,
   EmptyState,
+  GlowBadge,
   IconButton,
+  IconTile,
   LevelBadge,
   LiveDot,
   Reveal,
@@ -64,7 +71,9 @@ interface Room {
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { profile } = useAuthStore();
+  const narrow = width < 372;
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -139,12 +148,22 @@ export default function HomeScreen() {
         />
         <View pointerEvents="none" style={styles.heroOrb} />
         <View pointerEvents="none" style={styles.heroOrbSmall} />
+        <LinearGradient
+          colors={gradients.gloss}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0.6, y: 1 }}
+          style={styles.heroGloss}
+          pointerEvents="none"
+        />
         <Image source={require('../../assets/wattar-adaptive-icon.png')} style={styles.heroArt} />
 
         <View style={styles.heroTopRow}>
-          <View style={styles.livePill}>
-            <LiveDot size={6} />
-            <AppText variant="micro" color={colors.success}>مباشر الآن</AppText>
+          <View style={styles.heroLiveLine}>
+            <View style={styles.livePill}>
+              <LiveDot size={6} />
+              <AppText variant="micro" color={colors.success}>مباشر الآن</AppText>
+            </View>
+            <VoiceWave />
           </View>
           <AppText variant="micro" color={colors.textMuted}>
             {totals.live} غرفة · {totals.listeners} مستمع
@@ -172,6 +191,13 @@ export default function HomeScreen() {
 
       {/* Stats strip */}
       <View style={styles.statsStrip}>
+        <LinearGradient
+          colors={gradients.glassPanel}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
         <StatBlock value={totals.live} label="غرف مباشرة" color={colors.success} />
         <View style={styles.statDivider} />
         <StatBlock value={totals.speakers} label="على المنصة" color={colors.teal} />
@@ -245,19 +271,19 @@ export default function HomeScreen() {
       )}
 
       {/* Quick links */}
-      <View style={styles.featureRow}>
+      <View style={[styles.featureRow, narrow && styles.featureRowStacked]}>
         <FeatureLink
           title="متجر الهدايا"
           caption="أرسل دعمك للمجتمع"
           icon={<ShoppingBag size={18} color={colors.gold} />}
-          tint={colors.goldSoft}
+          color={colors.gold}
           onPress={() => router.push('/store')}
         />
         <FeatureLink
           title="مهمات اليوم"
           caption="اجمع Coin وXP"
           icon={<Target size={18} color={colors.primary} />}
-          tint={colors.primarySoft}
+          color={colors.primary}
           onPress={() => router.push('/missions')}
         />
       </View>
@@ -292,6 +318,7 @@ export default function HomeScreen() {
   return (
     <View style={styles.root}>
       <LinearGradient colors={gradients.screen} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
+      <AmbientBackdrop />
 
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
         <View style={styles.brandLine}>
@@ -372,6 +399,46 @@ export default function HomeScreen() {
   );
 }
 
+function VoiceWave() {
+  const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
+  const bars = useRef(Array.from({ length: 5 }, () => new Animated.Value(0.35))).current;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      bars.forEach((bar, index) => bar.setValue(0.35 + (index % 3) * 0.2));
+      return;
+    }
+    const loops = bars.map((bar, index) => Animated.loop(
+      Animated.sequence([
+        Animated.delay(index * 110),
+        Animated.timing(bar, {
+          toValue: 1,
+          duration: 360 + index * 55,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(bar, {
+          toValue: 0.3,
+          duration: 420 + (4 - index) * 45,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.delay((4 - index) * 70),
+      ]),
+    ));
+    loops.forEach((loop) => loop.start());
+    return () => loops.forEach((loop) => loop.stop());
+  }, [bars, reduceMotion]);
+
+  return (
+    <View style={styles.waveRow} importantForAccessibility="no-hide-descendants">
+      {bars.map((bar, index) => (
+        <Animated.View key={index} style={[styles.waveBar, { transform: [{ scaleY: bar }] }]} />
+      ))}
+    </View>
+  );
+}
+
 function StatBlock({ value, label, color }: { value: number; label: string; color: string }) {
   return (
     <View style={styles.statBlock}>
@@ -385,19 +452,19 @@ function FeatureLink({
   title,
   caption,
   icon,
-  tint,
+  color,
   onPress,
 }: {
   title: string;
   caption: string;
   icon: React.ReactNode;
-  tint: string;
+  color: string;
   onPress: () => void;
 }) {
   return (
-    <Card onPress={onPress} padded={false} radiusSize="lg" style={styles.featureCard}>
+    <Card onPress={onPress} padded={false} radiusSize="lg" style={styles.featureCard} glowColor={`${color}55`}>
       <View style={styles.featureInner}>
-        <View style={[styles.featureIcon, { backgroundColor: tint }]}>{icon}</View>
+        <IconTile color={color} size={38} radiusSize="sm">{icon}</IconTile>
         <View style={styles.featureCopy}>
           <AppText variant="bodyStrong" numberOfLines={1}>{title}</AppText>
           <AppText variant="micro" color={colors.textMuted} numberOfLines={1}>{caption}</AppText>
@@ -409,6 +476,8 @@ function FeatureLink({
 }
 
 function RoomCard({ room, onPress }: { room: Room; onPress: () => void }) {
+  const { width } = useWindowDimensions();
+  const coverSize = Math.round(Math.min(98, Math.max(76, width * 0.25)));
   const isLive = room.status === 'live';
   const ownerName = room.owner?.display_name ?? room.owner?.username ?? 'غرفة مجتمعية';
 
@@ -422,7 +491,7 @@ function RoomCard({ room, onPress }: { room: Room; onPress: () => void }) {
       accessibilityLabel={`دخول غرفة ${room.name}`}
     >
       <View style={styles.roomRow}>
-        <View style={styles.roomCover}>
+        <View style={[styles.roomCover, { width: coverSize, height: coverSize }]}>
           {room.cover_url ? (
             <Image source={{ uri: room.cover_url }} style={styles.coverImage} />
           ) : (
@@ -491,7 +560,7 @@ const styles = StyleSheet.create({
     padding: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadow.card,
+    ...shadow.primary,
   },
   brandIcon: { width: 43, height: 43, borderRadius: 14 },
   brandCopy: { flex: 1 },
@@ -547,6 +616,14 @@ const styles = StyleSheet.create({
     borderRadius: 85,
     backgroundColor: colors.tealHaze,
   },
+  heroGloss: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '46%',
+    opacity: 0.45,
+  },
   heroArt: {
     position: 'absolute',
     left: -26,
@@ -557,6 +634,9 @@ const styles = StyleSheet.create({
     borderRadius: 24,
   },
   heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heroLiveLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  waveRow: { flexDirection: 'row', alignItems: 'center', gap: 2.5, height: 16 },
+  waveBar: { width: 2.5, height: 15, borderRadius: 2, backgroundColor: colors.gold },
   livePill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -582,6 +662,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
     borderColor: colors.borderSoft,
+    overflow: 'hidden',
   },
   statBlock: { flex: 1, alignItems: 'center', gap: 1 },
   statDivider: { width: 1, height: 26, backgroundColor: colors.borderSoft },
@@ -604,10 +685,10 @@ const styles = StyleSheet.create({
   storiesCopy: { flex: 1 },
 
   featureRow: { flexDirection: 'row', gap: 10, marginHorizontal: space.lg, marginTop: 10 },
+  featureRowStacked: { flexDirection: 'column' },
   featureCard: { flex: 1 },
   featureInner: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12 },
-  featureIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  featureCopy: { flex: 1 },
+  featureCopy: { flex: 1, minWidth: 0 },
 
   sectionHeader: { marginTop: 22, marginBottom: 10 },
   categoryList: { flexDirection: 'row', gap: 8, paddingHorizontal: space.lg, paddingBottom: 10 },
@@ -616,8 +697,6 @@ const styles = StyleSheet.create({
   roomCardWrap: { paddingHorizontal: space.lg },
   roomRow: { flexDirection: 'row', alignItems: 'center', padding: 9, gap: 12 },
   roomCover: {
-    width: 94,
-    height: 94,
     borderRadius: radius.md,
     overflow: 'hidden',
     backgroundColor: colors.primarySoft,

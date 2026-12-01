@@ -12,5 +12,7 @@ export { ResponsiveGrid } from './Grid';
 export type { ResponsiveGridProps } from './Grid';
 export { AccountVerificationCard } from './AccountVerificationCard';
 export { EmptyState, Reveal, Skeleton } from './Feedback';
-export { Screen } from './Screen';
+export { Screen, AmbientBackdrop } from './Screen';
+export type { AmbientVariant } from './Screen';
+export { GlowBadge, GradientBorder, IconTile, PressableScale, StatPill } from './Decor';
 export { Sheet } from './Sheet';

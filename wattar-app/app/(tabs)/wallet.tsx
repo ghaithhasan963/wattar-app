@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Image, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowDownToLine, ArrowRightLeft, ArrowUpFromLine, Coins, Gem, History, Info, ShieldCheck, Users } from 'lucide-react-native';
+import { ArrowDownToLine, ArrowRightLeft, ArrowUpFromLine, ChevronLeft, Coins, Gem, History, Info, ShieldCheck, Users } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { supabase, callFunction, uploadPrivateMedia } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { CurrencyIcon } from '@/components/CurrencyIcon';
@@ -10,7 +10,7 @@ import { Screen } from '@/components/ui/Screen';
 import { SectionHeader } from '@/components/ui/Display';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { AppText, Avatar, LevelBadge, LiveDot, ProgressRing, EmptyState, Reveal, Skeleton } from '@/components/ui';
+import { AppText, Avatar, LevelBadge, LiveDot, ProgressRing, EmptyState, IconTile, Reveal, Skeleton } from '@/components/ui';
 import { Sheet } from '@/components/ui/Sheet';
 import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 import * as ImagePicker from 'expo-image-picker';
@@ -102,7 +102,6 @@ function getTransactionLabel(item: WalletTransaction): string {
 }
 
 export default function WalletScreen() {
-  const insets = useSafeAreaInsets();
   const { profile, loadProfile } = useAuthStore();
   const [access, setAccess] = useState<WalletAccess | null>(null);
   const [methods, setMethods] = useState<DepositMethod[]>([]);
@@ -217,8 +216,10 @@ export default function WalletScreen() {
         >
         <SectionHeader
           title="المحفظة"
-          caption="أرصدة واضحة، عمولات ظاهرة، وتحويلات سلسة"
+          caption="أرصدتك وتحويلاتك"
           accentColor={colors.gold}
+          padded={false}
+          style={styles.pageHeader}
         />
 
         {error ? (
@@ -269,22 +270,57 @@ export default function WalletScreen() {
 
             <View style={styles.balanceHero}>
               <Reveal index={0}>
-                <Card padded={false} style={styles.balanceCard} gradient={gradients.gold}>
+                <Card
+                  padded={false}
+                  radiusSize="xl"
+                  style={styles.balanceCard}
+                  glowColor={colors.goldGlow}
+                  borderColor={colors.goldLine}
+                >
+                  <LinearGradient
+                    colors={gradients.heroWarm}
+                    start={{ x: 0.9, y: 0 }}
+                    end={{ x: 0.1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                    pointerEvents="none"
+                  />
                   <View style={styles.balanceRow}>
                     <View style={styles.balanceItem}>
-                      <View style={styles.balanceIcon}><CurrencyIcon currency="coin" size={26} /></View>
-                      <AppText variant="label" color={colors.inkGold}>رصيد Coin</AppText>
-                      <AppText variant="numeric" color={colors.inkGold}>{coinBalance.toLocaleString()}</AppText>
-                      <AppText variant="caption" color={colors.inkGold} style={styles.balanceHint}>
-                        للشحن والهدايا والألعاب والرسائل المدفوعة
+                      <View style={[styles.balanceIcon, styles.balanceIconGold]}>
+                        <CurrencyIcon currency="coin" size={26} />
+                      </View>
+                      <AppText variant="micro" color={colors.textMuted}>رصيد Coin</AppText>
+                      <AppText
+                        variant="display"
+                        color={colors.gold}
+                        style={styles.balanceValue}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.55}
+                      >
+                        {coinBalance.toLocaleString()}
+                      </AppText>
+                      <AppText variant="caption" color={colors.textSecondary} style={styles.balanceHint} numberOfLines={2}>
+                        للشحن والهدايا والألعاب
                       </AppText>
                     </View>
                     <View style={styles.balanceDivider} />
                     <View style={styles.balanceItem}>
-                      <View style={styles.balanceIcon}><CurrencyIcon currency="diamond" size={26} /></View>
-                      <AppText variant="label" color={colors.inkTeal}>رصيد Diamond</AppText>
-                      <AppText variant="numeric" color={colors.inkTeal}>{diamondBalance.toLocaleString()}</AppText>
-                      <AppText variant="caption" color={colors.inkTeal} style={styles.balanceHint}>
+                      <View style={[styles.balanceIcon, styles.balanceIconTeal]}>
+                        <CurrencyIcon currency="diamond" size={26} />
+                      </View>
+                      <AppText variant="micro" color={colors.textMuted}>رصيد Diamond</AppText>
+                      <AppText
+                        variant="display"
+                        color={colors.teal}
+                        style={styles.balanceValue}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.55}
+                      >
+                        {diamondBalance.toLocaleString()}
+                      </AppText>
+                      <AppText variant="caption" color={colors.textSecondary} style={styles.balanceHint} numberOfLines={2}>
                         {coinPerDiamond > 0
                           ? `تعادل ${diamondCoinValue.toLocaleString()} Coin`
                           : 'أرباح الهدايا والمضيفات'}
@@ -297,41 +333,50 @@ export default function WalletScreen() {
 
             <Reveal index={1}>
               <View style={styles.quickActions}>
-                <Card padded onPress={methods.length ? () => setDepositVisible(true) : undefined} style={styles.quickAction}>
+                <Card padded onPress={methods.length ? () => setDepositVisible(true) : undefined} style={styles.quickAction} glowColor={colors.goldGlow}>
                   <View style={styles.quickContent}>
-                    <View style={styles.quickIconGold}><ArrowDownToLine size={20} color={colors.gold} /></View>
+                    <IconTile color={colors.gold} size={42} radiusSize="md">
+                      <ArrowDownToLine size={20} color={colors.gold} />
+                    </IconTile>
                     <View style={styles.quickText}>
                       <AppText variant="title">شحن Coin</AppText>
-                      <AppText variant="caption" color={colors.textSecondary}>
+                      <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
                         1$ = {Number(walletOptions?.coins_per_usd ?? 3000).toLocaleString()} Coin
                       </AppText>
                     </View>
+                    <ChevronLeft size={17} color={colors.textMuted} />
                   </View>
                 </Card>
 
-                <Card padded onPress={coinPerDiamond > 0 && diamondBalance > 0 ? () => setConversionVisible(true) : undefined} style={styles.quickAction}>
+                <Card padded onPress={coinPerDiamond > 0 && diamondBalance > 0 ? () => setConversionVisible(true) : undefined} style={styles.quickAction} glowColor={colors.tealGlow}>
                   <View style={styles.quickContent}>
-                    <View style={styles.quickIconTeal}><ArrowRightLeft size={20} color={colors.teal} /></View>
+                    <IconTile color={colors.teal} size={42} radiusSize="md">
+                      <ArrowRightLeft size={20} color={colors.teal} />
+                    </IconTile>
                     <View style={styles.quickText}>
                       <AppText variant="title">تحويل Diamond</AppText>
-                      <AppText variant="caption" color={colors.textSecondary}>
+                      <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
                         {coinPerDiamond > 0 ? `1 Diamond = ${coinPerDiamond.toLocaleString()} Coin` : 'غير مفعّل'}
                       </AppText>
                     </View>
+                    <ChevronLeft size={17} color={colors.textMuted} />
                   </View>
                 </Card>
 
-                <Card padded onPress={canWithdraw ? () => setWithdrawalVisible(true) : undefined} style={styles.quickAction}>
+                <Card padded onPress={canWithdraw ? () => setWithdrawalVisible(true) : undefined} style={styles.quickAction} glowColor={colors.primaryGlow}>
                   <View style={styles.quickContent}>
-                    <View style={styles.quickIconViolet}><ArrowUpFromLine size={20} color={colors.primary} /></View>
+                    <IconTile color={colors.primary} size={42} radiusSize="md">
+                      <ArrowUpFromLine size={20} color={colors.primary} />
+                    </IconTile>
                     <View style={styles.quickText}>
                       <AppText variant="title">سحب نقدي</AppText>
-                      <AppText variant="caption" color={colors.textSecondary}>
+                      <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
                         {canWithdraw
                           ? `الحد الأدنى $${minWithdrawalUsd.toFixed(0)}`
                           : isHost || isAgent ? 'غير مفعّل حاليًا' : 'للمضيفات والوكلاء'}
                       </AppText>
                     </View>
+                    <ChevronLeft size={17} color={colors.textMuted} />
                   </View>
                 </Card>
               </View>
@@ -381,15 +426,6 @@ export default function WalletScreen() {
               </Reveal>
             ) : null}
 
-            <Reveal index={4}>
-              <Card padded style={styles.noticeCard}>
-                <AppText variant="h2" color={colors.gold}>رصيدك داخل Wattar</AppText>
-                <AppText variant="body" style={styles.noticeCopy}>
-                  Coin للاستخدام داخل التطبيق. Diamond قابل للتحويل إلى Coin، مع خيارات السحب المتاحة لحسابك.
-                </AppText>
-              </Card>
-            </Reveal>
-
             {!methods.length ? (
               <Reveal index={5}>
                 <Card padded style={styles.emptyCard}>
@@ -408,6 +444,7 @@ export default function WalletScreen() {
                   <SectionHeader
                     title="طلبات السحب"
                     accentColor={colors.success}
+                    padded={false}
                     action={<ArrowUpFromLine size={17} color={colors.success} />}
                   />
                   {withdrawals.map((withdrawal) => (
@@ -437,6 +474,7 @@ export default function WalletScreen() {
                 <SectionHeader
                   title="سجل المعاملات"
                   accentColor={colors.gold}
+                  padded={false}
                   action={<History size={17} color={colors.gold} />}
                 />
                 {transactions.length ? (
@@ -1194,7 +1232,8 @@ function WithdrawalSheet({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   container: { flex: 1 },
-  scrollContent: { paddingHorizontal: space.lg, paddingBottom: space.xxl },
+  scrollContent: { paddingHorizontal: space.lg, paddingBottom: 118 },
+  pageHeader: { marginTop: space.sm, marginBottom: space.md },
   errorCard: { marginTop: space.md, marginBottom: space.md },
   errorContent: { alignItems: 'center', gap: space.md },
   retryButton: { marginTop: space.xs },
@@ -1222,56 +1261,46 @@ const styles = StyleSheet.create({
   },
   balanceRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    padding: space.xl,
-    gap: space.md,
+    alignItems: 'stretch',
+    paddingHorizontal: space.lg,
+    paddingVertical: space.xl,
+    gap: space.sm,
   },
-  balanceItem: { flex: 1, flexBasis: '46%', minWidth: 0, alignItems: 'center', gap: space.xs },
+  balanceItem: { flex: 1, flexBasis: 0, minWidth: 0, alignItems: 'center', gap: 2 },
   balanceIcon: {
     width: 52,
     height: 52,
     borderRadius: 18,
-    backgroundColor: colors.glassStrong,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: space.xs,
-  },
-  balanceDivider: { width: 1, backgroundColor: colors.glassEdge },
-  balanceHint: { marginTop: 2 },
-  quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.lg },
-  quickAction: { flexGrow: 1, flexBasis: '48%', minWidth: 0, alignItems: 'center', paddingVertical: space.lg, paddingHorizontal: space.md },
-  quickContent: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  quickIconGold: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.goldSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
     borderWidth: 1,
+  },
+  balanceIconGold: {
+    backgroundColor: colors.goldHaze,
     borderColor: colors.goldLine,
+    shadowColor: colors.gold,
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 6,
   },
-  quickIconTeal: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+  balanceIconTeal: {
     backgroundColor: colors.tealHaze,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.tealEdge,
+    borderColor: colors.tealLine,
+    shadowColor: colors.teal,
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 6,
   },
-  quickIconViolet: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.primaryHaze,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.primaryOrb,
-  },
-  quickText: { flex: 1, alignItems: 'flex-end', gap: 2 },
+  balanceValue: { marginTop: 3, lineHeight: 38 },
+  balanceDivider: { width: 1, alignSelf: 'stretch', marginVertical: space.sm, backgroundColor: colors.glassEdge },
+  balanceHint: { marginTop: 2, textAlign: 'center' },
+  quickActions: { gap: space.sm, marginBottom: space.lg },
+  quickAction: { width: '100%' },
+  quickContent: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  quickText: { flex: 1, minWidth: 0, alignItems: 'flex-end', gap: 2 },
   eligibilityCard: { marginBottom: space.lg },
   eligibilityContent: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   eligibilityIcon: { marginTop: 2 },

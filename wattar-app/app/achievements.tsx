@@ -138,6 +138,7 @@ export default function AchievementsScreen() {
                   title="المفتوحة"
                   caption={`${unlocked.length} إنجاز`}
                   accentColor={colors.gold}
+                  padded={false}
                 />
               </Reveal>
 
@@ -164,6 +165,7 @@ export default function AchievementsScreen() {
                   title="قيد التقدم"
                   caption={`${locked.length} إنجاز`}
                   accentColor={colors.primary}
+                  padded={false}
                   style={styles.sectionSpacing}
                 />
               </Reveal>

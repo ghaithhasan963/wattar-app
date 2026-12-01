@@ -169,7 +169,7 @@ export default function SettingsScreen() {
           </Reveal>
 
           <Reveal index={1}>
-            <SectionHeader title="توثيق الحساب" accentColor={colors.teal} />
+            <SectionHeader title="توثيق الحساب" accentColor={colors.teal} padded={false} />
             <AccountVerificationCard
               profileId={profile?.id}
               verifiedAt={profile?.gender_verified_at}
@@ -179,7 +179,7 @@ export default function SettingsScreen() {
           </Reveal>
 
           <Reveal index={2}>
-            <SectionHeader title="التخصيص" accentColor={colors.primary} />
+            <SectionHeader title="التخصيص" accentColor={colors.primary} padded={false} />
             <Card padded={false} style={styles.group}>
               <SettingToggle
                 icon={Sparkles}
@@ -255,7 +255,7 @@ export default function SettingsScreen() {
           </Reveal>
 
           <Reveal index={3}>
-            <SectionHeader title="الحساب والدعم" accentColor={colors.gold} style={styles.sectionSpacing} />
+            <SectionHeader title="الحساب والدعم" accentColor={colors.gold} padded={false} style={styles.sectionSpacing} />
             <Card padded={false} style={styles.group}>
               <SettingRow icon={Shield} label="إعدادات الخصوصية" value="إدارة" onPress={() => router.push('/privacy-settings')} />
               <View style={styles.separator} />

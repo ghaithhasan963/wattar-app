@@ -3,21 +3,44 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Image,
   Keyboard,
   RefreshControl,
+  ScrollView,
   StyleSheet,
-  Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Dices, MessageCircle, MoreHorizontal, Search, UserCheck, UserPlus, Users } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  ChevronLeft,
+  Dices,
+  MessageCircle,
+  MoreHorizontal,
+  Search,
+  UserCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts, radius, shadow } from '@/lib/theme';
+import { colors, fonts, gradients, radius, space } from '@/lib/theme';
+import {
+  AppText,
+  Avatar,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  GlowBadge,
+  IconButton,
+  IconTile,
+  PressableScale,
+  Reveal,
+  Screen,
+  SectionHeader,
+  StatPill,
+} from '@/components/ui';
 
 interface PublicUser {
   user_id: string;
@@ -72,19 +95,6 @@ interface DiceChallenge {
 type SocialTab = 'friends' | 'following' | 'messages' | 'requests' | 'invites' | 'challenges';
 type SocialSection = 'network' | 'inbox' | 'play';
 
-const socialPalette = {
-  background: colors.background,
-  surface: colors.surface,
-  elevated: colors.surfaceElevated,
-  border: colors.border,
-  text: colors.text,
-  muted: colors.textSecondary,
-  primary: colors.primary,
-  primaryDeep: colors.primaryPressed,
-  gold: colors.gold,
-  online: colors.success,
-} as const;
-
 function formatRelativeTime(iso: string | null): string {
   if (!iso) return '';
   const date = new Date(iso);
@@ -98,17 +108,7 @@ function formatRelativeTime(iso: string | null): string {
   return date.toLocaleDateString('ar', { day: 'numeric', month: 'short' });
 }
 
-function SectionHeading({ text, count }: { text: string; count?: number }) {
-  return (
-    <View style={styles.sectionHeading}>
-      <Text style={styles.sectionHeadingText}>{text}</Text>
-      {typeof count === 'number' ? <Text style={styles.sectionHeadingCount}>{count}</Text> : null}
-    </View>
-  );
-}
-
 export default function FriendsScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const currentUserId = useAuthStore((state) => state.user?.id);
   const [activeTab, setActiveTab] = useState<SocialTab>('friends');
@@ -440,216 +440,321 @@ export default function FriendsScreen() {
     : activeSection === 'inbox'
       ? 'رسائلك وطلبات التواصل ودعوات الغرف في مكان واحد.'
       : 'تحديات نرد مع أصدقائك.';
+  const sectionAccent = activeSection === 'network'
+    ? colors.gold
+    : activeSection === 'inbox'
+      ? colors.blue
+      : colors.teal;
 
   const renderUser = (person: PublicUser, action: 'add' | 'message' | 'follow') => {
     const isFollowing = following.some((item) => item.user_id === person.user_id);
+    const name = person.display_name || person.username;
     return (
-    <View key={person.user_id} style={styles.personRow}>
-      <View style={styles.avatar}>
-        {person.avatar_url
-          ? <Image source={{ uri: person.avatar_url }} style={styles.avatarImage} />
-          : <Text style={styles.avatarText}>{(person.display_name || person.username).slice(0, 1).toUpperCase()}</Text>}
-      </View>
-      <View style={styles.personDetails}>
-        <TouchableOpacity
-          onPress={() => router.push(`/user/${person.user_id}`)}
-          accessibilityRole="button"
-          accessibilityLabel={`عرض ملف ${person.display_name || person.username}`}
-        >
-          <Text style={styles.personName}>{person.display_name || person.username}</Text>
-          <Text style={styles.personMeta}>
-            @{person.username} · {person.is_online ? 'متصل الآن' : 'غير متصل'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-      <TouchableOpacity
-        style={styles.actionButton}
-        onPress={() => action === 'add'
-          ? sendRequest(person)
-          : action === 'message'
-            ? openConversation(person)
-            : toggleFollow(person)}
-        disabled={busyId === person.user_id}
-        accessibilityRole="button"
-        accessibilityLabel={action === 'add' ? 'إضافة صديق' : 'إرسال رسالة'}
+      <Card
+        key={person.user_id}
+        padded={false}
+        radiusSize="lg"
+        sheen={false}
+        style={styles.personCard}
+        borderColor={person.is_online ? colors.successLine : colors.borderSoft}
       >
-        {busyId === person.user_id
-          ? <ActivityIndicator size="small" color={socialPalette.primary} />
-          : action === 'add'
-            ? <UserPlus size={16} color={socialPalette.primary} />
-            : action === 'message'
-              ? <MessageCircle size={16} color={socialPalette.primary} />
-              : <UserCheck size={16} color={isFollowing ? socialPalette.gold : socialPalette.primary} />}
-        <Text style={styles.actionLabel}>
-          {action === 'add' ? 'إضافة' : action === 'message' ? 'مراسلة' : isFollowing ? 'متابَع' : 'متابعة'}
-        </Text>
-      </TouchableOpacity>
-      {action === 'add' ? (
-        <TouchableOpacity
-          style={styles.followButton}
-          onPress={() => toggleFollow(person)}
-          disabled={busyId === person.user_id}
-          accessibilityRole="button"
-          accessibilityLabel={isFollowing ? 'إلغاء المتابعة' : 'متابعة المستخدم'}
-        >
-          {isFollowing
-            ? <UserCheck size={16} color={socialPalette.gold} />
-            : <UserPlus size={16} color={socialPalette.primary} />}
-        </TouchableOpacity>
-      ) : null}
-      <TouchableOpacity
-        style={styles.moreButton}
-        onPress={() => moderateUser(person)}
-        accessibilityRole="button"
-        accessibilityLabel="خيارات الحظر والإبلاغ"
-      >
-        <MoreHorizontal size={19} color={socialPalette.muted} />
-      </TouchableOpacity>
-    </View>
+        <View style={styles.personRow}>
+          <Avatar
+            uri={person.avatar_url}
+            name={name}
+            size={48}
+            ringColor={person.is_online ? colors.success : undefined}
+            ringWidth={2}
+          />
+          <PressableScale
+            onPress={() => router.push(`/user/${person.user_id}`)}
+            accessibilityRole="link"
+            accessibilityLabel={`عرض ملف ${name}`}
+            style={styles.personDetails}
+          >
+            <View style={styles.personCopy}>
+              <AppText variant="bodyStrong" numberOfLines={1}>{name}</AppText>
+              <View style={styles.personMetaRow}>
+                <AppText variant="caption" color={colors.textMuted} numberOfLines={1} style={styles.personUsername}>
+                  @{person.username}
+                </AppText>
+                <View style={[styles.statusDot, { backgroundColor: person.is_online ? colors.success : colors.textMuted }]} />
+                <AppText variant="micro" color={person.is_online ? colors.success : colors.textMuted}>
+                  {person.is_online ? 'متصل الآن' : 'غير متصل'}
+                </AppText>
+              </View>
+            </View>
+          </PressableScale>
+          <IconButton
+            size={36}
+            active
+            onPress={() => action === 'add'
+              ? sendRequest(person)
+              : action === 'message'
+                ? openConversation(person)
+                : toggleFollow(person)}
+            accessibilityLabel={action === 'add' ? 'إضافة صديق' : action === 'message' ? 'إرسال رسالة' : isFollowing ? 'إلغاء المتابعة' : 'متابعة المستخدم'}
+          >
+            {busyId === person.user_id ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : action === 'add' ? (
+              <UserPlus size={17} color={colors.primary} />
+            ) : action === 'message' ? (
+              <MessageCircle size={17} color={colors.primary} />
+            ) : (
+              <UserCheck size={17} color={isFollowing ? colors.gold : colors.primary} />
+            )}
+          </IconButton>
+          {action === 'add' ? (
+            <IconButton
+              size={32}
+              onPress={() => toggleFollow(person)}
+              accessibilityLabel={isFollowing ? 'إلغاء المتابعة' : 'متابعة المستخدم'}
+            >
+              <UserCheck size={16} color={isFollowing ? colors.gold : colors.textSecondary} />
+            </IconButton>
+          ) : null}
+          <IconButton
+            size={32}
+            onPress={() => moderateUser(person)}
+            accessibilityLabel="خيارات الحظر والإبلاغ"
+          >
+            <MoreHorizontal size={18} color={colors.textMuted} />
+          </IconButton>
+        </View>
+      </Card>
     );
   };
 
   const renderContent = () => {
     if (activeTab === 'challenges') {
       return (
-          <View>
-            <View style={styles.challengeCreateCard}>
-              <View style={styles.challengeHeading}>
-                <Dices size={19} color={socialPalette.gold} />
-                <Text style={styles.challengeTitle}>تحدي النرد</Text>
+        <View>
+          <Card padded radiusSize="xl" style={styles.challengeCreateCard} glowColor={colors.goldGlow}>
+            <LinearGradient
+              colors={gradients.heroWarm}
+              start={{ x: 1, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+            <View style={styles.challengeHeading}>
+              <IconTile color={colors.gold} size={40} radiusSize="sm">
+                <Dices size={20} color={colors.gold} />
+              </IconTile>
+              <View style={styles.challengeHeadingCopy}>
+                <AppText variant="h2">تحدي النرد</AppText>
+                <AppText variant="caption" color={colors.textSecondary}>نرد اجتماعي مع أصدقائك، دون رهان.</AppText>
               </View>
-              <Text style={styles.challengeDescription}>نرد اجتماعي مع أصدقائك، دون رهان.</Text>
-              <View style={styles.playerCountRow}>
-                {([2, 4] as const).map((count) => (
-                  <TouchableOpacity
-                    key={count}
-                    style={[styles.playerCountButton, challengePlayers === count && styles.playerCountButtonActive]}
-                    onPress={() => { setChallengePlayers(count); setSelectedOpponents([]); }}
-                  >
-                    <Text style={[styles.playerCountText, challengePlayers === count && styles.playerCountTextActive]}>
-                      {count} لاعبين
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              {friends.map((friend) => {
-                const selected = selectedOpponents.includes(friend.user_id);
-                return (
-                  <TouchableOpacity
-                    key={friend.user_id}
-                    style={styles.opponentRow}
-                    onPress={() => toggleOpponent(friend.user_id)}
-                    disabled={!selected && selectedOpponents.length >= challengePlayers - 1}
-                  >
-                    <Text style={styles.personName}>{friend.display_name || friend.username}</Text>
-                    <View style={[styles.checkbox, selected && styles.checkboxActive]}>
-                      {selected && <Text style={styles.checkboxCheck}>✓</Text>}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-              <TouchableOpacity
-                style={[styles.createChallengeButton, (loading || !friends.length) && styles.disabledAction]}
-                onPress={createChallenge}
-                disabled={loading || !friends.length}
-              >
-                <Text style={styles.createChallengeText}>إرسال التحدي</Text>
-              </TouchableOpacity>
             </View>
-            {challenges.filter((challenge) => challenge.challenge_status !== 'cancelled').map((challenge) => (
-              <View key={challenge.challenge_id} style={styles.challengeCard}>
-                <View style={styles.challengeHeading}>
-                  <Dices size={18} color={socialPalette.gold} />
-                  <Text style={styles.challengeTitle}>{challenge.max_players} لاعبين · نرد</Text>
+            <View style={styles.playerCountRow}>
+              {([2, 4] as const).map((count) => (
+                <Chip
+                  key={count}
+                  label={`${count} لاعبين`}
+                  selected={challengePlayers === count}
+                  onPress={() => { setChallengePlayers(count); setSelectedOpponents([]); }}
+                  style={styles.playerCountChip}
+                />
+              ))}
+            </View>
+            {friends.length ? friends.map((friend) => {
+              const selected = selectedOpponents.includes(friend.user_id);
+              const locked = !selected && selectedOpponents.length >= challengePlayers - 1;
+              return (
+                <PressableScale
+                  key={friend.user_id}
+                  onPress={() => toggleOpponent(friend.user_id)}
+                  disabled={locked}
+                  accessibilityLabel={`${selected ? 'إزالة' : 'اختيار'} ${friend.display_name || friend.username}`}
+                  style={styles.opponentRow}
+                >
+                  <View style={[styles.opponentInner, locked && styles.opponentLocked]}>
+                    <Avatar uri={friend.avatar_url} name={friend.display_name || friend.username} size={34} />
+                    <AppText variant="label" numberOfLines={1} style={styles.flexText}>
+                      {friend.display_name || friend.username}
+                    </AppText>
+                    <View style={[styles.checkbox, selected && styles.checkboxActive]}>
+                      {selected ? <AppText style={styles.checkboxCheck}>✓</AppText> : null}
+                    </View>
+                  </View>
+                </PressableScale>
+              );
+            }) : (
+              <EmptyState
+                icon={<Users size={22} color={colors.gold} />}
+                title="أضف صديقًا أولًا"
+                caption="ستظهر قائمة أصدقائك هنا لاختيار منافس."
+              />
+            )}
+            <Button
+              label="إرسال التحدي"
+              icon={<Dices size={17} color={colors.text} />}
+              onPress={createChallenge}
+              disabled={!friends.length}
+              loading={loading}
+              fullWidth
+              style={styles.challengeSubmit}
+              accessibilityLabel="إرسال تحدي النرد"
+            />
+          </Card>
+
+          {challenges.filter((challenge) => challenge.challenge_status !== 'cancelled').map((challenge) => (
+            <Card key={challenge.challenge_id} padded radiusSize="lg" style={styles.challengeCard} sheen={false}>
+              <View style={styles.challengeHeading}>
+                <IconTile color={colors.teal} size={34} radiusSize="sm">
+                  <Dices size={17} color={colors.teal} />
+                </IconTile>
+                <View style={styles.challengeHeadingCopy}>
+                  <AppText variant="title">{challenge.max_players} لاعبين · نرد</AppText>
+                  <AppText variant="micro" color={colors.textMuted}>
+                    {challenge.challenge_status === 'completed'
+                      ? 'انتهى'
+                      : challenge.challenge_status === 'pending' ? 'بانتظار القبول' : 'جولة جارية'}
+                  </AppText>
                 </View>
+                <GlowBadge
+                  label={challenge.challenge_status === 'completed' ? 'مكتمل' : 'نشط'}
+                  color={challenge.challenge_status === 'completed' ? colors.success : colors.teal}
+                />
+              </View>
+              <View style={styles.participants}>
                 {challenge.participants.map((participant) => (
                   <View key={participant.user_id} style={styles.challengeParticipant}>
-                    <Text style={styles.personMeta}>
+                    <AppText variant="caption" numberOfLines={1} style={styles.flexText}>
                       {participant.display_name}{participant.user_id === challenge.winner_id ? ' · الفائز' : ''}
-                    </Text>
-                    <Text style={styles.challengeScore}>
+                    </AppText>
+                    <AppText variant="micro" color={colors.gold} style={styles.challengeScore}>
                       {challenge.challenge_status === 'completed'
                         ? participant.dice_roll ?? 'تعادل'
                         : participant.status === 'accepted' && participant.user_id === currentUserId
                           ? challenge.my_roll ? `رميت ${challenge.my_roll}` : 'دورك'
                           : participant.status === 'pending' ? 'بانتظار القبول' : 'مستعد'}
-                    </Text>
+                    </AppText>
                   </View>
                 ))}
-                {challenge.my_status === 'pending' && challenge.challenge_status === 'pending' ? (
-                  <View style={styles.inviteActions}>
-                    <TouchableOpacity style={styles.acceptInviteButton} onPress={() => respondToChallenge(challenge, true)} disabled={busyId === challenge.challenge_id}>
-                      <Text style={styles.acceptInviteText}>قبول</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.declineInviteButton} onPress={() => respondToChallenge(challenge, false)} disabled={busyId === challenge.challenge_id}>
-                      <Text style={styles.declineText}>رفض</Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : null}
-                {['ready', 'playing'].includes(challenge.challenge_status) && challenge.my_status === 'accepted' && challenge.my_roll === null ? (
-                  <TouchableOpacity style={styles.rollButton} onPress={() => rollChallenge(challenge)} disabled={busyId === challenge.challenge_id}>
-                    {busyId === challenge.challenge_id ? <ActivityIndicator color={colors.text} /> : <Text style={styles.acceptInviteText}>ارمِ النرد</Text>}
-                  </TouchableOpacity>
-                ) : null}
-                {challenge.my_roll !== null && challenge.challenge_status !== 'completed' ? (
-                  <Text style={styles.challengeDescription}>ظهرت لك {challenge.my_roll} · بانتظار بقية اللاعبين</Text>
-                ) : null}
-                {challenge.challenge_status === 'completed' ? (
-                  <Text style={styles.challengeResult}>
-                    {challenge.winner_id ? 'انتهى التحدي! الفائز صاحب أعلى نتيجة.' : 'انتهى التحدي بالتعادل.'}
-                  </Text>
-                ) : null}
               </View>
-            ))}
-            {!challenges.length && <EmptyState text="أرسل تحدي نرد إلى أصدقائك." />}
-          </View>
+              {challenge.my_status === 'pending' && challenge.challenge_status === 'pending' ? (
+                <View style={styles.inviteActions}>
+                  <Button
+                    label="قبول"
+                    size="sm"
+                    variant="primary"
+                    onPress={() => respondToChallenge(challenge, true)}
+                    disabled={busyId === challenge.challenge_id}
+                    style={styles.flexButton}
+                  />
+                  <Button
+                    label="رفض"
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => respondToChallenge(challenge, false)}
+                    disabled={busyId === challenge.challenge_id}
+                    style={styles.flexButton}
+                  />
+                </View>
+              ) : null}
+              {['ready', 'playing'].includes(challenge.challenge_status) && challenge.my_status === 'accepted' && challenge.my_roll === null ? (
+                <Button
+                  label="ارمِ النرد"
+                  icon={<Dices size={17} color={colors.text} />}
+                  onPress={() => rollChallenge(challenge)}
+                  loading={busyId === challenge.challenge_id}
+                  fullWidth
+                  style={styles.rollButton}
+                />
+              ) : null}
+              {challenge.my_roll !== null && challenge.challenge_status !== 'completed' ? (
+                <AppText variant="caption" color={colors.textSecondary} style={styles.challengeNote}>
+                  ظهرت لك {challenge.my_roll} · بانتظار بقية اللاعبين
+                </AppText>
+              ) : null}
+              {challenge.challenge_status === 'completed' ? (
+                <AppText variant="caption" color={colors.success} style={styles.challengeNote}>
+                  {challenge.winner_id ? 'انتهى التحدي! الفائز صاحب أعلى نتيجة.' : 'انتهى التحدي بالتعادل.'}
+                </AppText>
+              ) : null}
+            </Card>
+          ))}
+          {!challenges.length ? (
+            <EmptyState
+              icon={<Dices size={24} color={colors.gold} />}
+              title="لا تحديات بعد"
+              caption="أرسل تحدي نرد إلى أصدقائك."
+            />
+          ) : null}
+        </View>
       );
     }
     if (activeTab === 'friends') {
       return (
         <View>
-          <View style={styles.searchRow}>
-            <Search size={18} color={socialPalette.muted} />
-            <TextInput
-              style={styles.searchInput}
-              value={query}
-              onChangeText={setQuery}
-              placeholder="ابحث بالاسم أو اسم المستخدم"
-              placeholderTextColor={socialPalette.muted}
-              autoCapitalize="none"
-              returnKeyType="search"
-              onSubmitEditing={searchUsers}
-            />
-            {query.length > 0 && (
-              <TouchableOpacity
-                onPress={() => {
-                  setQuery('');
-                  setSearchResults([]);
-                  setHasSearched(false);
-                  Keyboard.dismiss();
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="مسح البحث"
-              >
-                <Text style={styles.clearSearchText}>مسح</Text>
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity onPress={searchUsers} disabled={searching} style={styles.searchButton}>
-              {searching ? <ActivityIndicator size="small" color={colors.text} /> : <Text style={styles.searchButtonText}>بحث</Text>}
-            </TouchableOpacity>
-          </View>
-          {query.trim().length < 2 && (
-            <Text style={styles.searchHint}>اكتب اسمًا أو اسم مستخدم من حرفين على الأقل، ثم اضغط بحث.</Text>
-          )}
+          <Card padded={false} radiusSize="lg" sheen={false} style={styles.searchCard}>
+            <View style={styles.searchRow}>
+              <Search size={18} color={colors.textMuted} />
+              <TextInput
+                style={styles.searchInput}
+                value={query}
+                onChangeText={setQuery}
+                placeholder="ابحث بالاسم أو اسم المستخدم"
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="none"
+                returnKeyType="search"
+                onSubmitEditing={searchUsers}
+              />
+              {query.length > 0 ? (
+                <PressableScale
+                  onPress={() => {
+                    setQuery('');
+                    setSearchResults([]);
+                    setHasSearched(false);
+                    Keyboard.dismiss();
+                  }}
+                  accessibilityLabel="مسح البحث"
+                >
+                  <AppText variant="label" color={colors.textMuted}>مسح</AppText>
+                </PressableScale>
+              ) : null}
+              <Button
+                label="بحث"
+                size="sm"
+                onPress={searchUsers}
+                loading={searching}
+                accessibilityLabel="بحث عن مستخدم"
+              />
+            </View>
+          </Card>
+          {query.trim().length < 2 ? (
+            <AppText variant="caption" color={colors.textMuted} style={styles.searchHint}>
+              اكتب اسمًا أو اسم مستخدم من حرفين على الأقل، ثم اضغط بحث.
+            </AppText>
+          ) : null}
           {searchResults.map((person) => renderUser(person, 'add'))}
-          {hasSearched && !searching && searchResults.length === 0 && (
-            <EmptyState text="ما لقينا حسابًا مطابقًا. تأكد من الاسم وجرب مرة ثانية." />
-          )}
-          {searchResults.length > 0 && <View style={styles.divider} />}
-          <SectionHeading text="أصدقائي" count={friends.length} />
+          {hasSearched && !searching && searchResults.length === 0 ? (
+            <EmptyState
+              icon={<Search size={24} color={colors.blue} />}
+              title="لا نتائج"
+              caption="ما لقينا حسابًا مطابقًا. تأكد من الاسم وجرب مرة ثانية."
+            />
+          ) : null}
+          {searchResults.length > 0 ? <View style={styles.divider} /> : null}
+          <SectionHeader
+            title="أصدقائي"
+            caption="محادثاتك المباشرة مع من تعرفهم"
+            accentColor={colors.primary}
+            padded={false}
+            style={styles.sectionHeading}
+            action={<AppText variant="micro" color={colors.gold}>{friends.length}</AppText>}
+          />
           {friends.length
             ? friends.map((person) => renderUser(person, 'message'))
-            : <EmptyState text="أضف أصدقاء لتبدأ المحادثة وتدعوهم إلى الغرف." />}
+            : (
+              <EmptyState
+                icon={<UserPlus size={24} color={colors.primary} />}
+                title="لا أصدقاء بعد"
+                caption="ابحث عن حساب وأرسل طلب صداقة لتبدأ المحادثة."
+              />
+            )}
         </View>
       );
     }
@@ -661,39 +766,61 @@ export default function FriendsScreen() {
       });
       return (
         <View>
-          {ordered.length ? ordered.map((conversation) => (
-            <TouchableOpacity
-              key={conversation.conversation_id}
-              style={[styles.personRow, conversation.unread_count > 0 && styles.unreadRow]}
-              onPress={() => router.push(`/messages/${conversation.conversation_id}`)}
-              accessibilityRole="button"
-              accessibilityLabel={`فتح محادثة ${conversation.display_name || conversation.username}`}
-            >
-              <View style={styles.avatar}>
-                {conversation.avatar_url
-                  ? <Image source={{ uri: conversation.avatar_url }} style={styles.avatarImage} />
-                  : <Text style={styles.avatarText}>{(conversation.display_name || conversation.username).slice(0, 1).toUpperCase()}</Text>}
-                {conversation.is_online ? <View style={styles.onlineDot} /> : null}
-              </View>
-              <View style={styles.personDetails}>
-                <View style={styles.conversationTitleRow}>
-                  <Text style={styles.personName} numberOfLines={1}>{conversation.display_name || conversation.username}</Text>
-                  <Text style={styles.conversationTime}>{formatRelativeTime(conversation.last_message_at)}</Text>
+          {ordered.length ? ordered.map((conversation) => {
+            const name = conversation.display_name || conversation.username;
+            return (
+              <Card
+                key={conversation.conversation_id}
+                padded={false}
+                radiusSize="lg"
+                sheen={false}
+                style={styles.personCard}
+                borderColor={conversation.unread_count > 0 ? colors.borderStrong : colors.borderSoft}
+                glowColor={conversation.unread_count > 0 ? colors.primaryGlow : undefined}
+                onPress={() => router.push(`/messages/${conversation.conversation_id}`)}
+                accessibilityLabel={`فتح محادثة ${name}`}
+              >
+                <View style={styles.personRow}>
+                  <View>
+                    <Avatar
+                      uri={conversation.avatar_url}
+                      name={name}
+                      size={48}
+                      ringColor={conversation.is_online ? colors.success : undefined}
+                      ringWidth={2}
+                    />
+                    {conversation.is_online ? <View style={styles.onlineDot} /> : null}
+                  </View>
+                  <View style={styles.personDetails}>
+                    <View style={styles.conversationTitleRow}>
+                      <AppText variant="bodyStrong" numberOfLines={1} style={styles.flexText}>{name}</AppText>
+                      <AppText variant="micro" color={colors.textMuted}>{formatRelativeTime(conversation.last_message_at)}</AppText>
+                    </View>
+                    <AppText
+                      variant="caption"
+                      color={conversation.unread_count > 0 ? colors.text : colors.textMuted}
+                      numberOfLines={1}
+                    >
+                      {conversation.last_message || 'ابدأ المحادثة'}
+                    </AppText>
+                  </View>
+                  {conversation.unread_count > 0 ? (
+                    <View style={styles.unreadBadge}>
+                      <AppText style={styles.unreadText}>{conversation.unread_count > 99 ? '99+' : conversation.unread_count}</AppText>
+                    </View>
+                  ) : (
+                    <ChevronLeft size={16} color={colors.textMuted} />
+                  )}
                 </View>
-                <Text
-                  style={[styles.personMeta, conversation.unread_count > 0 && styles.unreadPreview]}
-                  numberOfLines={1}
-                >
-                  {conversation.last_message || 'ابدأ المحادثة'}
-                </Text>
-              </View>
-              {conversation.unread_count > 0 && (
-                <View style={styles.unreadBadge}>
-                  <Text style={styles.unreadText}>{conversation.unread_count > 99 ? '99+' : conversation.unread_count}</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          )) : <EmptyState text="لا توجد محادثات بعد. ابدأ محادثة من قائمة الأصدقاء." />}
+              </Card>
+            );
+          }) : (
+            <EmptyState
+              icon={<MessageCircle size={24} color={colors.blue} />}
+              title="لا محادثات بعد"
+              caption="ابدأ محادثة من قائمة الأصدقاء."
+            />
+          )}
         </View>
       );
     }
@@ -702,7 +829,13 @@ export default function FriendsScreen() {
         <View>
           {following.length
             ? following.map((person) => renderUser(person, 'follow'))
-            : <EmptyState text="لا تتابع أحدًا بعد. ابحث عن حساب في تبويب الأصدقاء واضغط متابعة." />}
+            : (
+              <EmptyState
+                icon={<UserCheck size={24} color={colors.primary} />}
+                title="لا متابعات بعد"
+                caption="ابحث عن حساب في تبويب الأصدقاء واضغط متابعة."
+              />
+            )}
         </View>
       );
     }
@@ -713,331 +846,387 @@ export default function FriendsScreen() {
         <View>
           {incoming.length ? (
             <View>
-              <SectionHeading text="طلبات واردة" count={incoming.length} />
-              {incoming.map((request) => (
-                <View key={request.request_id} style={styles.personRow}>
-                  <View style={styles.avatar}>
-                    {request.avatar_url
-                      ? <Image source={{ uri: request.avatar_url }} style={styles.avatarImage} />
-                      : <Text style={styles.avatarText}>{(request.display_name || request.username).slice(0, 1).toUpperCase()}</Text>}
-                  </View>
-                  <View style={styles.personDetails}>
-                    <TouchableOpacity
-                      onPress={() => router.push(`/user/${request.user_id}`)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`عرض ملف ${request.display_name || request.username}`}
-                    >
-                      <Text style={styles.personName}>{request.display_name || request.username}</Text>
-                      <Text style={styles.personMeta}>@{request.username} أرسل طلب صداقة</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <TouchableOpacity style={styles.acceptButton} onPress={() => respondToRequest(request, true)} disabled={busyId === request.request_id} accessibilityLabel="قبول طلب الصداقة">
-                    {busyId === request.request_id
-                      ? <ActivityIndicator size="small" color={colors.text} />
-                      : <UserCheck size={17} color={colors.text} />}
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.declineButton} onPress={() => respondToRequest(request, false)} disabled={busyId === request.request_id} accessibilityLabel="رفض طلب الصداقة">
-                    <Text style={styles.declineText}>رفض</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
+              <SectionHeader
+                title="طلبات واردة"
+                accentColor={colors.success}
+                padded={false}
+                style={styles.sectionHeading}
+                action={<AppText variant="micro" color={colors.gold}>{incoming.length}</AppText>}
+              />
+              {incoming.map((request) => {
+                const name = request.display_name || request.username;
+                return (
+                  <Card key={request.request_id} padded={false} radiusSize="lg" sheen={false} style={styles.personCard}>
+                    <View style={styles.personRow}>
+                      <Avatar uri={request.avatar_url} name={name} size={46} />
+                      <PressableScale
+                        onPress={() => router.push(`/user/${request.user_id}`)}
+                        accessibilityRole="link"
+                        accessibilityLabel={`عرض ملف ${name}`}
+                        style={styles.personDetails}
+                      >
+                        <View style={styles.personCopy}>
+                          <AppText variant="bodyStrong" numberOfLines={1}>{name}</AppText>
+                          <AppText variant="caption" color={colors.textMuted} numberOfLines={1}>
+                            @{request.username} أرسل طلب صداقة
+                          </AppText>
+                        </View>
+                      </PressableScale>
+                      <IconButton
+                        size={36}
+                        active
+                        onPress={() => respondToRequest(request, true)}
+                        accessibilityLabel="قبول طلب الصداقة"
+                      >
+                        {busyId === request.request_id
+                          ? <ActivityIndicator size="small" color={colors.success} />
+                          : <UserCheck size={17} color={colors.success} />}
+                      </IconButton>
+                      <IconButton
+                        size={32}
+                        onPress={() => respondToRequest(request, false)}
+                        accessibilityLabel="رفض طلب الصداقة"
+                      >
+                        <AppText variant="micro" color={colors.danger}>رفض</AppText>
+                      </IconButton>
+                    </View>
+                  </Card>
+                );
+              })}
             </View>
           ) : null}
           {outgoing.length ? (
             <View>
-              <SectionHeading text="طلبات مرسلة" count={outgoing.length} />
-              {outgoing.map((request) => (
-                <View key={request.request_id} style={styles.personRow}>
-                  <View style={styles.avatar}>
-                    {request.avatar_url
-                      ? <Image source={{ uri: request.avatar_url }} style={styles.avatarImage} />
-                      : <Text style={styles.avatarText}>{(request.display_name || request.username).slice(0, 1).toUpperCase()}</Text>}
-                  </View>
-                  <View style={styles.personDetails}>
-                    <Text style={styles.personName}>{request.display_name || request.username}</Text>
-                    <Text style={styles.personMeta}>@{request.username} · بانتظار الرد</Text>
-                  </View>
-                  <View style={styles.pendingChip}>
-                    <Text style={styles.pendingChipText}>قيد الانتظار</Text>
-                  </View>
-                </View>
-              ))}
+              <SectionHeader
+                title="طلبات مرسلة"
+                accentColor={colors.blue}
+                padded={false}
+                style={styles.sectionHeading}
+                action={<AppText variant="micro" color={colors.gold}>{outgoing.length}</AppText>}
+              />
+              {outgoing.map((request) => {
+                const name = request.display_name || request.username;
+                return (
+                  <Card key={request.request_id} padded={false} radiusSize="lg" sheen={false} style={styles.personCard}>
+                    <View style={styles.personRow}>
+                      <Avatar uri={request.avatar_url} name={name} size={46} />
+                      <View style={styles.personDetails}>
+                        <View style={styles.personCopy}>
+                          <AppText variant="bodyStrong" numberOfLines={1}>{name}</AppText>
+                          <AppText variant="caption" color={colors.textMuted} numberOfLines={1}>
+                            @{request.username} · بانتظار الرد
+                          </AppText>
+                        </View>
+                      </View>
+                      <View style={styles.pendingChip}>
+                        <AppText variant="micro" color={colors.textSecondary}>قيد الانتظار</AppText>
+                      </View>
+                    </View>
+                  </Card>
+                );
+              })}
             </View>
           ) : null}
-          {incoming.length === 0 && outgoing.length === 0
-            ? <EmptyState text="ما عندك طلبات صداقة جديدة." />
-            : null}
+          {incoming.length === 0 && outgoing.length === 0 ? (
+            <EmptyState
+              icon={<UserPlus size={24} color={colors.primary} />}
+              title="لا طلبات صداقة"
+              caption="ما عندك طلبات صداقة جديدة."
+            />
+          ) : null}
         </View>
       );
     }
     return (
       <View>
         {invitations.length ? invitations.map((invitation) => (
-          <View key={invitation.invitation_id} style={styles.invitationCard}>
-            <Text style={styles.personName}>{invitation.sender_name} دعاك إلى غرفة</Text>
-            <Text style={styles.personMeta}>{invitation.room_name}</Text>
-            <View style={styles.inviteActions}>
-              <TouchableOpacity style={styles.acceptInviteButton} onPress={() => respondToInvitation(invitation, true)} disabled={busyId === invitation.invitation_id}>
-                <Text style={styles.acceptInviteText}>انضمام</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.declineInviteButton} onPress={() => respondToInvitation(invitation, false)} disabled={busyId === invitation.invitation_id}>
-                <Text style={styles.declineText}>تجاهل</Text>
-              </TouchableOpacity>
+          <Card key={invitation.invitation_id} padded radiusSize="lg" sheen={false} style={styles.invitationCard}>
+            <View style={styles.inviteHeader}>
+              <Avatar uri={invitation.sender_avatar} name={invitation.sender_name} size={42} />
+              <View style={styles.inviteCopy}>
+                <AppText variant="bodyStrong" numberOfLines={1}>{invitation.sender_name} دعاك إلى غرفة</AppText>
+                <AppText variant="caption" color={colors.textMuted} numberOfLines={1}>{invitation.room_name}</AppText>
+              </View>
+              <GlowBadge label="دعوة" color={colors.teal} />
             </View>
-          </View>
-        )) : <EmptyState text="ما عندك دعوات غرف حاليًا." />}
+            <View style={styles.inviteActions}>
+              <Button
+                label="انضمام"
+                size="sm"
+                variant="primary"
+                onPress={() => respondToInvitation(invitation, true)}
+                disabled={busyId === invitation.invitation_id}
+                style={styles.flexButton}
+              />
+              <Button
+                label="تجاهل"
+                size="sm"
+                variant="ghost"
+                onPress={() => respondToInvitation(invitation, false)}
+                disabled={busyId === invitation.invitation_id}
+                style={styles.flexButton}
+              />
+            </View>
+          </Card>
+        )) : (
+          <EmptyState
+            icon={<Users size={24} color={colors.teal} />}
+            title="لا دعوات غرف"
+            caption="ما عندك دعوات غرف حاليًا."
+          />
+        )}
       </View>
     );
   };
 
   return (
-    <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.titleRow}>
-          <View style={styles.titleIcon}><Users size={20} color={socialPalette.gold} /></View>
-          <View>
-            <Text style={styles.title}>المجتمع</Text>
-            <Text style={styles.subtitle}>أصدقاؤك ومتابعاتك ومحادثاتك</Text>
-          </View>
-        </View>
-        <TouchableOpacity
-          style={styles.agentGroupButton}
-          onPress={() => router.push('/agent-group')}
-          accessibilityRole="button"
-        >
-          <Users size={16} color={socialPalette.gold} />
-          <Text style={styles.agentGroupButtonText}>مجموعة الوكيل</Text>
-        </TouchableOpacity>
-      </View>
-      <View style={styles.sectionTabs}>
-        {sectionTabs.map((section) => (
-          <TouchableOpacity
-            key={section.key}
-            style={[styles.sectionTab, activeSection === section.key && styles.activeSectionTab]}
-            onPress={() => selectSection(section.key)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeSection === section.key }}
-          >
-            <Text style={[styles.sectionTabText, activeSection === section.key && styles.activeSectionTabText]}>
-              {section.label}
-            </Text>
-            {section.count ? (
-              <View style={[styles.sectionCount, activeSection === section.key && styles.activeSectionCount]}>
-                <Text style={styles.sectionCountText}>{section.count > 99 ? '99+' : section.count}</Text>
-              </View>
-            ) : null}
-          </TouchableOpacity>
-        ))}
-      </View>
-      <View style={styles.subTabs}>
-        {tabs.map((tab) => (
-          <TouchableOpacity
-            key={tab.key}
-            style={[styles.subTab, activeTab === tab.key && styles.activeSubTab]}
-            onPress={() => {
-              setActiveTab(tab.key);
-              setQuery('');
-              setSearchResults([]);
-              setHasSearched(false);
-              Keyboard.dismiss();
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === tab.key }}
-          >
-            <Text style={[styles.subTabText, activeTab === tab.key && styles.activeSubTabText]}>{tab.label}</Text>
-            {tab.count ? <Text style={styles.subTabCount}>{tab.count > 99 ? '99+' : tab.count}</Text> : null}
-          </TouchableOpacity>
-        ))}
-      </View>
+    <Screen ambientVariant="cool">
       <FlatList
         data={[{ key: activeTab }]}
         keyExtractor={(item) => item.key}
         renderItem={renderContent}
         ListHeaderComponent={(
-          <View style={styles.listIntro}>
-            <View style={styles.listIntroCopy}>
-              <Text style={styles.listIntroTitle}>{activeTabLabel}</Text>
-              <Text style={styles.listIntroText}>{sectionDescription}</Text>
-            </View>
-            {activeSection === 'network' ? (
-              <View style={styles.networkStats}>
-                <View style={styles.networkStat}>
-                  <Text style={styles.networkStatValue}>{friends.length}</Text>
-                  <Text style={styles.networkStatLabel}>أصدقاء</Text>
+          <View style={styles.listHeader}>
+            <Reveal index={0}>
+              <Card padded={false} radiusSize="xl" glowColor={colors.primaryGlow} style={styles.hero}>
+                <LinearGradient
+                  colors={gradients.aurora}
+                  start={{ x: 1, y: 0 }}
+                  end={{ x: 0, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                  pointerEvents="none"
+                />
+                <View style={styles.heroInner}>
+                  <View style={styles.heroTop}>
+                    <IconTile color={colors.gold} size={50} radiusSize="md">
+                      <Users size={24} color={colors.gold} />
+                    </IconTile>
+                    <View style={styles.heroCopy}>
+                      <GlowBadge label="شبكتك" color={colors.teal} />
+                      <AppText variant="h1" numberOfLines={1}>المجتمع</AppText>
+                      <AppText variant="caption" color={colors.textSecondary} numberOfLines={2}>
+                        أصدقاؤك ومتابعاتك ومحادثاتك
+                      </AppText>
+                    </View>
+                  </View>
+                  <PressableScale
+                    onPress={() => router.push('/agent-group')}
+                    accessibilityLabel="فتح مجموعة الوكيل"
+                    style={styles.agentGroupButton}
+                  >
+                    <LinearGradient colors={gradients.glassPanel} style={styles.agentGroupInner}>
+                      <IconTile color={colors.gold} size={30} radiusSize="sm">
+                        <Users size={15} color={colors.gold} />
+                      </IconTile>
+                      <AppText variant="label" color={colors.gold} style={styles.flexText}>مجموعة الوكيل</AppText>
+                      <ChevronLeft size={15} color={colors.gold} />
+                    </LinearGradient>
+                  </PressableScale>
                 </View>
-                <View style={styles.networkStatDivider} />
-                <View style={styles.networkStat}>
-                  <Text style={styles.networkStatValue}>{following.length}</Text>
-                  <Text style={styles.networkStatLabel}>متابعة</Text>
-                </View>
+              </Card>
+            </Reveal>
+
+            <Reveal index={1}>
+              <View style={styles.sectionTabs}>
+                {sectionTabs.map((section) => {
+                  const active = activeSection === section.key;
+                  const content = (
+                    <>
+                      <AppText
+                        variant="label"
+                        color={active ? colors.text : colors.textSecondary}
+                        numberOfLines={1}
+                        style={styles.sectionTabLabel}
+                      >
+                        {section.label}
+                      </AppText>
+                      {section.count ? (
+                        <View style={[styles.sectionCount, active && styles.sectionCountActive]}>
+                          <AppText style={styles.sectionCountText}>{section.count > 99 ? '99+' : section.count}</AppText>
+                        </View>
+                      ) : null}
+                    </>
+                  );
+                  return (
+                    <PressableScale
+                      key={section.key}
+                      onPress={() => selectSection(section.key)}
+                      accessibilityLabel={section.label}
+                      style={styles.sectionTabSlot}
+                    >
+                      {active ? (
+                        <LinearGradient
+                          colors={gradients.primary}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
+                          style={styles.sectionTab}
+                        >
+                          {content}
+                        </LinearGradient>
+                      ) : (
+                        <View style={[styles.sectionTab, styles.sectionTabIdle]}>{content}</View>
+                      )}
+                    </PressableScale>
+                  );
+                })}
               </View>
-            ) : null}
+            </Reveal>
+
+            <Reveal index={2}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.subTabs}
+                keyboardShouldPersistTaps="handled"
+              >
+                {tabs.map((tab) => {
+                  const active = activeTab === tab.key;
+                  return (
+                    <PressableScale
+                      key={tab.key}
+                      onPress={() => {
+                        setActiveTab(tab.key);
+                        setQuery('');
+                        setSearchResults([]);
+                        setHasSearched(false);
+                        Keyboard.dismiss();
+                      }}
+                      accessibilityLabel={tab.label}
+                    >
+                      <View style={[styles.subTab, active && styles.subTabActive]}>
+                        <AppText variant="label" color={active ? colors.text : colors.textSecondary}>
+                          {tab.label}
+                        </AppText>
+                        {tab.count ? (
+                          <AppText variant="micro" color={active ? colors.gold : colors.textMuted}>
+                            {tab.count > 99 ? '99+' : tab.count}
+                          </AppText>
+                        ) : null}
+                      </View>
+                    </PressableScale>
+                  );
+                })}
+              </ScrollView>
+            </Reveal>
+
+            <Reveal index={3}>
+              <SectionHeader
+                title={activeTabLabel}
+                caption={sectionDescription}
+                accentColor={sectionAccent}
+                padded={false}
+                style={styles.sectionHeading}
+              />
+              {activeSection === 'network' ? (
+                <Card padded={false} radiusSize="lg" sheen={false} style={styles.statsCard}>
+                  <StatPill
+                    icon={<Users size={16} color={colors.gold} />}
+                    value={String(friends.length)}
+                    label="أصدقاء"
+                    color={colors.gold}
+                  />
+                  <View style={styles.networkStatDivider} />
+                  <StatPill
+                    icon={<UserCheck size={16} color={colors.primary} />}
+                    value={String(following.length)}
+                    label="متابعة"
+                    color={colors.primaryLight}
+                  />
+                </Card>
+              ) : null}
+            </Reveal>
           </View>
         )}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={loadSocialData} tintColor={socialPalette.gold} />}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={loadSocialData} tintColor={colors.gold} />}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       />
-    </View>
-  );
-}
-
-function EmptyState({ text }: { text: string }) {
-  return (
-    <View style={styles.emptyState}>
-      <Users size={25} color={socialPalette.gold} />
-      <Text style={styles.emptyText}>{text}</Text>
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: socialPalette.background },
-  header: { paddingHorizontal: 18, paddingTop: 54, paddingBottom: 18 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  titleIcon: {
-    width: 48,
-    height: 48,
+  flexText: { flex: 1, minWidth: 0 },
+  flexButton: { flex: 1 },
+  listHeader: { gap: space.sm },
+  list: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: 118 },
+  hero: { overflow: 'hidden' },
+  heroInner: { padding: space.lg, gap: space.md },
+  heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  heroCopy: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 3 },
+  agentGroupButton: { borderRadius: radius.md, overflow: 'hidden' },
+  agentGroupInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: 10,
     borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    ...shadow.card,
+    borderColor: colors.goldLine,
   },
-  title: { color: socialPalette.text, fontSize: 26, fontFamily: fonts.bold },
-  subtitle: { color: socialPalette.muted, fontSize: 13, marginTop: 4 },
-  agentGroupButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 14,
-    minHeight: 44,
-    borderRadius: 14,
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  agentGroupButtonText: { color: socialPalette.gold, fontSize: 12, fontFamily: fonts.semibold },
-  sectionTabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingBottom: 10 },
+  sectionTabs: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
+  sectionTabSlot: { flex: 1, minWidth: 0 },
   sectionTab: {
-    flex: 1,
-    minHeight: 46,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
-    borderRadius: 15,
-    backgroundColor: socialPalette.surface,
-    borderWidth: 1,
-    borderColor: socialPalette.border,
+    gap: 4,
+    paddingHorizontal: 6,
+    borderRadius: radius.md,
   },
-  activeSectionTab: { backgroundColor: colors.primarySoft, borderColor: colors.primary, ...shadow.card },
-  sectionTabText: { color: socialPalette.muted, fontSize: 12, fontFamily: fonts.semibold },
-  activeSectionTabText: { color: socialPalette.text },
+  sectionTabIdle: {
+    backgroundColor: colors.surfaceGlass,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+  },
+  sectionTabLabel: { flexShrink: 1, fontSize: 11, lineHeight: 16 },
   sectionCount: {
     minWidth: 20,
     height: 20,
     paddingHorizontal: 5,
     borderRadius: 10,
-    backgroundColor: socialPalette.elevated,
+    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  activeSectionCount: { backgroundColor: socialPalette.primaryDeep },
-  sectionCountText: { color: socialPalette.text, fontSize: 10, fontFamily: fonts.bold },
-  subTabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingBottom: 12 },
+  sectionCountActive: { backgroundColor: colors.inkShadow },
+  sectionCountText: { color: colors.text, fontFamily: fonts.black, fontSize: 10, lineHeight: 14 },
+  subTabs: { gap: space.sm, paddingTop: space.sm, paddingBottom: 2 },
   subTab: {
     minHeight: 38,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 14,
-    borderRadius: 12,
-    backgroundColor: 'transparent',
-    borderWidth: 1,
-    borderColor: socialPalette.border,
-  },
-  activeSubTab: { backgroundColor: socialPalette.primaryDeep, borderColor: socialPalette.primaryDeep },
-  subTabText: { color: socialPalette.muted, fontSize: 11, fontFamily: fonts.semibold },
-  activeSubTabText: { color: colors.text },
-  subTabCount: { color: socialPalette.gold, fontSize: 10, fontFamily: fonts.bold },
-  listIntro: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    padding: 16,
-    marginBottom: 12,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: socialPalette.border,
-    backgroundColor: socialPalette.surface,
-    ...shadow.card,
-  },
-  listIntroCopy: { flex: 1 },
-  listIntroTitle: { color: socialPalette.text, fontSize: 16, fontFamily: fonts.bold, textAlign: 'right' },
-  listIntroText: { color: socialPalette.muted, fontSize: 11.5, lineHeight: 18, textAlign: 'right', marginTop: 4 },
-  networkStats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 14,
-    backgroundColor: socialPalette.elevated,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.borderSoft,
+    backgroundColor: colors.surfaceGlass,
   },
-  networkStat: { alignItems: 'center', minWidth: 40 },
-  networkStatValue: { color: socialPalette.gold, fontSize: 15, fontFamily: fonts.bold },
-  networkStatLabel: { color: socialPalette.muted, fontSize: 9.5, marginTop: 2 },
-  networkStatDivider: { width: 1, height: 28, backgroundColor: socialPalette.border },
-  list: { paddingHorizontal: 14, paddingBottom: 104 },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    minHeight: 54,
-    paddingHorizontal: 14,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: socialPalette.border,
-    borderRadius: 18,
-    backgroundColor: socialPalette.surface,
-  },
-  searchInput: { flex: 1, color: socialPalette.text, fontSize: 14, fontFamily: fonts.medium, paddingVertical: 9, textAlign: 'right' },
-  searchHint: { color: socialPalette.muted, fontSize: 12, lineHeight: 19, marginHorizontal: 4, marginBottom: 12, textAlign: 'right' },
-  clearSearchText: { color: socialPalette.muted, fontSize: 12, paddingHorizontal: 4, fontFamily: fonts.semibold },
-  searchButton: { minWidth: 60, alignItems: 'center', backgroundColor: socialPalette.primaryDeep, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
-  searchButtonText: { color: colors.text, fontSize: 12, fontFamily: fonts.semibold },
-  personRow: {
-    minHeight: 76,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: socialPalette.border,
-    borderRadius: 18,
-    backgroundColor: socialPalette.surface,
-  },
-  unreadRow: { borderColor: colors.borderStrong, backgroundColor: colors.surfaceMuted },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
+  subTabActive: {
+    borderColor: colors.primary,
     backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    overflow: 'hidden',
   },
+  sectionHeading: { marginTop: space.md, marginBottom: space.xs },
+  statsCard: { flexDirection: 'row', alignItems: 'center', marginBottom: space.sm },
+  networkStatDivider: { width: 1, alignSelf: 'stretch', marginVertical: 10, backgroundColor: colors.glassEdge },
+  personCard: { marginBottom: space.sm, overflow: 'hidden' },
+  personRow: {
+    minHeight: 72,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: 10,
+  },
+  personDetails: { flex: 1, minWidth: 0 },
+  personCopy: { gap: 2 },
+  personMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  personUsername: { flexShrink: 1 },
+  statusDot: { width: 5, height: 5, borderRadius: 3 },
   onlineDot: {
     position: 'absolute',
     bottom: 0,
@@ -1045,71 +1234,95 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: socialPalette.online,
+    backgroundColor: colors.success,
     borderWidth: 2,
-    borderColor: socialPalette.background,
+    borderColor: colors.background,
   },
-  avatarImage: { width: '100%', height: '100%' },
-  avatarText: { color: socialPalette.gold, fontSize: 16, fontFamily: fonts.bold },
-  personDetails: { flex: 1 },
-  personName: { color: socialPalette.text, fontSize: 14, fontFamily: fonts.semibold, textAlign: 'right' },
-  personMeta: { color: socialPalette.muted, fontSize: 11, marginTop: 4, textAlign: 'right' },
-  actionButton: {
-    minWidth: 70,
-    height: 42,
+  moreButton: { width: 32 },
+  searchCard: { marginBottom: space.xs, overflow: 'hidden' },
+  searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: space.sm,
+    minHeight: 56,
+    paddingHorizontal: space.md,
+    paddingVertical: 6,
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    color: colors.text,
+    fontSize: 13,
+    fontFamily: fonts.medium,
+    paddingVertical: 8,
+    textAlign: 'right',
+  },
+  searchHint: { marginHorizontal: 2, marginBottom: space.sm },
+  divider: { height: 1, backgroundColor: colors.borderSoft, marginVertical: space.md },
+  conversationTitleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  unreadBadge: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 6,
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    borderRadius: 13,
+    backgroundColor: colors.primary,
+  },
+  unreadText: { color: colors.text, fontFamily: fonts.black, fontSize: 11, lineHeight: 14 },
+  pendingChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.sm,
     backgroundColor: colors.primarySoft,
     borderWidth: 1,
     borderColor: colors.borderStrong,
   },
-  followButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft, borderRadius: 12 },
-  actionLabel: { color: socialPalette.text, fontSize: 11, fontFamily: fonts.semibold },
-  moreButton: { width: 30, height: 38, alignItems: 'center', justifyContent: 'center' },
-  acceptButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: colors.successSoft },
-  declineButton: { paddingHorizontal: 11, paddingVertical: 9, borderRadius: 11, backgroundColor: colors.dangerSoft },
-  declineText: { color: colors.danger, fontSize: 11, fontFamily: fonts.semibold },
-  divider: { height: 1, backgroundColor: socialPalette.border, marginVertical: 12 },
-  unreadBadge: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: socialPalette.primaryDeep },
-  unreadText: { color: colors.text, fontSize: 11, fontFamily: fonts.bold },
-  conversationTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  conversationTime: { color: socialPalette.muted, fontSize: 10 },
-  unreadPreview: { color: socialPalette.text, fontFamily: fonts.semibold },
-  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 10, paddingHorizontal: 2 },
-  sectionHeadingText: { color: socialPalette.text, fontSize: 13, fontFamily: fonts.bold },
-  sectionHeadingCount: { color: socialPalette.gold, fontSize: 11, fontFamily: fonts.bold, minWidth: 20, textAlign: 'center' },
-  pendingChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 11, backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.borderStrong },
-  pendingChipText: { color: socialPalette.muted, fontSize: 10, fontFamily: fonts.semibold },
-  invitationCard: { padding: 16, marginBottom: 10, borderWidth: 1, borderColor: socialPalette.border, borderRadius: 18, backgroundColor: socialPalette.surface },
-  inviteActions: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  acceptInviteButton: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, backgroundColor: socialPalette.primaryDeep },
-  acceptInviteText: { color: colors.text, fontSize: 12, fontFamily: fonts.semibold },
-  declineInviteButton: { flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 12, backgroundColor: colors.dangerSoft },
-  emptyState: { alignItems: 'center', gap: 12, paddingHorizontal: 28, paddingVertical: 48, borderWidth: 1, borderColor: socialPalette.border, borderRadius: 20, backgroundColor: socialPalette.surface },
-  emptyText: { color: socialPalette.muted, fontSize: 13, lineHeight: 21, textAlign: 'center' },
-  challengeCreateCard: { padding: 16, marginBottom: 12, borderWidth: 1, borderColor: socialPalette.border, borderRadius: 20, backgroundColor: socialPalette.surface, ...shadow.card },
-  challengeCard: { padding: 16, marginBottom: 10, borderWidth: 1, borderColor: socialPalette.border, borderRadius: 18, backgroundColor: socialPalette.surface },
-  challengeHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
-  challengeTitle: { color: socialPalette.text, fontSize: 14, fontFamily: fonts.semibold },
-  challengeDescription: { color: socialPalette.muted, fontSize: 11.5, lineHeight: 18, marginBottom: 10 },
-  playerCountRow: { flexDirection: 'row', gap: 8, marginVertical: 8 },
-  playerCountButton: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 11, backgroundColor: socialPalette.elevated, borderWidth: 1, borderColor: colors.borderSoft },
-  playerCountButtonActive: { backgroundColor: socialPalette.primaryDeep, borderColor: socialPalette.primaryDeep },
-  playerCountText: { color: socialPalette.muted, fontSize: 12, fontFamily: fonts.medium },
-  playerCountTextActive: { color: colors.text },
-  opponentRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: socialPalette.border },
-  checkbox: { width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: socialPalette.muted },
-  checkboxActive: { backgroundColor: socialPalette.primaryDeep, borderColor: socialPalette.primaryDeep },
-  checkboxCheck: { color: colors.text, fontSize: 13, fontFamily: fonts.bold },
-  createChallengeButton: { alignItems: 'center', paddingVertical: 12, marginTop: 12, borderRadius: 12, backgroundColor: socialPalette.primaryDeep },
-  createChallengeText: { color: colors.text, fontSize: 13, fontFamily: fonts.semibold },
-  disabledAction: { opacity: 0.55 },
-  challengeParticipant: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: socialPalette.border },
-  challengeScore: { color: socialPalette.gold, fontSize: 11, fontFamily: fonts.medium },
-  rollButton: { alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 12, borderRadius: 12, backgroundColor: socialPalette.primaryDeep },
-  challengeResult: { color: socialPalette.online, fontSize: 12, fontFamily: fonts.semibold, marginTop: 10 },
+  invitationCard: { marginBottom: space.sm },
+  inviteHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  inviteCopy: { flex: 1, minWidth: 0, gap: 1 },
+  inviteActions: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
+  challengeCreateCard: { marginBottom: space.md, overflow: 'hidden' },
+  challengeHeading: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.sm },
+  challengeHeadingCopy: { flex: 1, minWidth: 0, gap: 1 },
+  playerCountRow: { flexDirection: 'row', gap: space.sm, marginVertical: space.xs },
+  playerCountChip: { flex: 1 },
+  opponentRow: { marginTop: 2 },
+  opponentInner: {
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceGlass,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+  },
+  opponentLocked: { opacity: 0.45 },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.textMuted,
+  },
+  checkboxActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  checkboxCheck: { color: colors.text, fontFamily: fonts.black, fontSize: 12, lineHeight: 16 },
+  challengeSubmit: { marginTop: space.md },
+  challengeCard: { marginBottom: space.sm },
+  participants: { gap: 2 },
+  challengeParticipant: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingVertical: 7,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderSoft,
+  },
+  challengeScore: { flexShrink: 0 },
+  challengeNote: { marginTop: space.sm },
+  rollButton: { marginTop: space.md },
 });

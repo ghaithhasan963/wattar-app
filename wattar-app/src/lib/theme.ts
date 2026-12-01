@@ -75,6 +75,19 @@ export const colors = {
   tealEdge: 'rgba(88, 214, 193, 0.55)',
   successLine: 'rgba(70, 212, 154, 0.26)',
 
+  /* — أزرق عميق وإضاءة محيطية (M10.4) — */
+  blue: '#6FA8FF',
+  blueSoft: '#132541',
+  blueGlow: 'rgba(111, 168, 255, 0.34)',
+  blueHaze: 'rgba(111, 168, 255, 0.12)',
+  blueLine: 'rgba(111, 168, 255, 0.30)',
+  violetDeep: '#5A2AA8',
+  obsidian: '#05030A',
+  /** لمعة زجاجية علوية — تُستخدم بطبقة واحدة رقيقة فقط. */
+  sheen: 'rgba(255, 255, 255, 0.20)',
+  sheenFaint: 'rgba(255, 255, 255, 0.07)',
+  vignette: 'rgba(0, 0, 0, 0.55)',
+
   /* — أحبار فوق الأسطح الفاتحة — */
   inkDark: '#0B0714',
   inkGold: '#25140A',
@@ -157,6 +170,16 @@ export const gradients = {
   spotlight: ['rgba(244, 189, 85, 0.26)', 'rgba(169, 71, 245, 0.10)', 'rgba(0, 0, 0, 0)'] as const,
   ticker: ['rgba(244, 189, 85, 0.20)', 'rgba(169, 71, 245, 0.10)'] as const,
   stageFade: ['rgba(169, 71, 245, 0.10)', 'rgba(88, 214, 193, 0.03)', 'rgba(10, 7, 18, 0)'] as const,
+  /* — تدرجات M10.4 — */
+  aurora: ['rgba(169, 71, 245, 0.30)', 'rgba(111, 168, 255, 0.14)', 'rgba(88, 214, 193, 0.10)', 'rgba(10, 7, 18, 0)'] as const,
+  heroWarm: ['rgba(244, 189, 85, 0.22)', 'rgba(169, 71, 245, 0.26)', 'rgba(10, 7, 18, 0)'] as const,
+  glassPanel: ['rgba(255, 255, 255, 0.075)', 'rgba(255, 255, 255, 0.02)', 'rgba(255, 255, 255, 0.045)'] as const,
+  rimGold: ['rgba(255, 217, 138, 0.85)', 'rgba(244, 189, 85, 0.22)', 'rgba(255, 255, 255, 0.06)'] as const,
+  rimPrimary: ['rgba(200, 107, 255, 0.80)', 'rgba(169, 71, 245, 0.20)', 'rgba(255, 255, 255, 0.05)'] as const,
+  rimTeal: ['rgba(111, 240, 213, 0.75)', 'rgba(88, 214, 193, 0.20)', 'rgba(255, 255, 255, 0.05)'] as const,
+  gloss: ['rgba(255, 255, 255, 0.30)', 'rgba(255, 255, 255, 0.06)', 'rgba(255, 255, 255, 0)'] as const,
+  vignette: ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.14)', 'rgba(0, 0, 0, 0.52)'] as const,
+  bar: ['rgba(28, 19, 48, 0.94)', 'rgba(14, 9, 24, 0.96)'] as const,
 } as const;
 
 export const radius = {
@@ -214,6 +237,9 @@ export const motion = {
   spring: { damping: 18, stiffness: 240, mass: 0.7 },
   springSoft: { damping: 20, stiffness: 140, mass: 0.9 },
   press: 0.965,
+  /** إيقاع الحركات المحيطية الهادئة (هالات/نبض) — لا تُستخدم في كل عنصر. */
+  ambient: 2600,
+  glowPulse: 1800,
 } as const;
 
 export const shadow = {
@@ -230,6 +256,34 @@ export const shadow = {
     shadowRadius: 26,
     shadowOffset: { width: 0, height: 16 },
     elevation: 14,
+  },
+  float: {
+    shadowColor: '#000000',
+    shadowOpacity: 0.46,
+    shadowRadius: 34,
+    shadowOffset: { width: 0, height: 20 },
+    elevation: 20,
+  },
+  gold: {
+    shadowColor: '#F4BD55',
+    shadowOpacity: 0.34,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 12,
+  },
+  primary: {
+    shadowColor: '#A947F5',
+    shadowOpacity: 0.38,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 14,
+  },
+  bar: {
+    shadowColor: '#000000',
+    shadowOpacity: 0.55,
+    shadowRadius: 30,
+    shadowOffset: { width: 0, height: -6 },
+    elevation: 24,
   },
 } as const;
 

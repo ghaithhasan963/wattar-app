@@ -286,6 +286,7 @@ export default function StoreScreen() {
             title="الهدايا المتاحة"
             caption="السعر يظهر لكل هدية ويُخصم عند الإرسال"
             accentColor={colors.gold}
+            padded={false}
           />
         </Reveal>
 

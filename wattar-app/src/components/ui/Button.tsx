@@ -132,6 +132,14 @@ export function Button({
               },
             ]}
           >
+            <LinearGradient
+              colors={gradients.gloss}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0.4, y: 1 }}
+              style={styles.gloss}
+              pointerEvents="none"
+            />
+            <View style={styles.bottomShade} pointerEvents="none" />
             {content}
           </LinearGradient>
         ) : (
@@ -166,5 +174,22 @@ const styles = StyleSheet.create({
   },
   ghost: { backgroundColor: colors.surfaceGlass },
   content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  gloss: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '52%',
+    opacity: 0.7,
+  },
+  bottomShade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '34%',
+    backgroundColor: colors.inkShadow,
+    opacity: 0.18,
+  },
   inactive: { opacity: 0.45 },
 });
