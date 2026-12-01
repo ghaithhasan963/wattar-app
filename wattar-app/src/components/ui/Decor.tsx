@@ -16,6 +16,7 @@ export function PressableScale({
   style,
   accessibilityLabel,
   accessibilityRole = 'button',
+  hitSlop,
 }: {
   children: React.ReactNode;
   onPress?: () => void;
@@ -23,6 +24,8 @@ export function PressableScale({
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   accessibilityRole?: 'button' | 'link' | 'none';
+  /** توسيع منطقة اللمس دون تغيير الحجم المرئي — للروابط النصية والأيقونات الصغيرة. */
+  hitSlop?: number;
 }) {
   const scale = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
@@ -33,6 +36,7 @@ export function PressableScale({
       disabled={disabled}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
+      hitSlop={hitSlop}
       onPressIn={() => {
         scale.value = withSpring(0.965, motion.spring);
       }}

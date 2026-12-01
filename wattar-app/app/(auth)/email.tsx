@@ -275,6 +275,8 @@ export default function EmailAuthScreen() {
               <PressableScale
                 onPress={() => setPasswordVisible((visible) => !visible)}
                 accessibilityLabel={passwordVisible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                style={styles.eyeToggle}
+                hitSlop={8}
               >
                 {passwordVisible
                   ? <EyeOff size={18} color={colors.textSecondary} />
@@ -342,6 +344,8 @@ export default function EmailAuthScreen() {
                 onPress={() => switchMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')}
                 disabled={loading}
                 accessibilityLabel={mode === 'sign-in' ? 'إنشاء حساب' : 'تسجيل الدخول'}
+                style={styles.footerLink}
+                hitSlop={8}
               >
                 <AppText variant="caption" color={colors.primaryLight}>
                   {mode === 'sign-in' ? 'إنشاء حساب' : 'تسجيل الدخول'}
@@ -396,7 +400,7 @@ const styles = StyleSheet.create({
   },
   modeChip: { flex: 1, minWidth: 0 },
   modeTab: {
-    minHeight: 42,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.sm,
@@ -426,14 +430,27 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   error: { marginBottom: space.sm },
-  forgotPassword: { alignSelf: 'flex-start', paddingVertical: 6 },
+  eyeToggle: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -space.sm,
+  },
+  forgotPassword: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
   submitButton: { marginTop: space.xs },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
     gap: 6,
-    paddingTop: space.lg,
+    paddingTop: space.sm,
   },
+  footerLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 2 },
   terms: { maxWidth: 320, alignSelf: 'center', marginTop: space.lg },
 });

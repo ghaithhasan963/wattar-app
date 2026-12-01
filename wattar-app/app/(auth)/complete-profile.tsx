@@ -139,7 +139,6 @@ export default function CompleteProfileScreen() {
                         variant="caption"
                         color={selected ? colors.text : colors.textSecondary}
                         align="center"
-                        numberOfLines={1}
                       >
                         {option.label}
                       </AppText>
@@ -262,13 +261,15 @@ const styles = StyleSheet.create({
   subtitle: { marginTop: 2 },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 },
   label: { marginTop: space.lg, marginBottom: 9 },
-  optionRow: { flexDirection: 'row-reverse', gap: 7 },
-  optionSlot: { flex: 1, minWidth: 0 },
+  optionRow: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7 },
+  // أساس نسبي: ثلاث شرائح في صف واحد على 320dp، والتسمية الطويلة تنزل لسطرين داخل الشريحة.
+  optionSlot: { flexGrow: 1, flexBasis: '30%', minWidth: 72 },
   option: {
     minHeight: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderSoft,

@@ -39,7 +39,7 @@ export const colors = {
   surfaceGlass: 'rgba(255, 255, 255, 0.04)',
   borderSoft: '#261C38',
   borderStrong: '#3E2C58',
-  textMuted: '#7D6E93',
+  textMuted: '#8B7DA3',
   primaryGlow: 'rgba(169, 71, 245, 0.38)',
   tealGlow: 'rgba(88, 214, 193, 0.32)',
   goldGlow: 'rgba(244, 189, 85, 0.34)',

@@ -195,6 +195,8 @@ export default function VerifyScreen() {
                 onPress={() => void handleResend()}
                 disabled={resending || loading}
                 accessibilityLabel="إعادة إرسال الرمز"
+                style={styles.resendLink}
+                hitSlop={8}
               >
                 <AppText variant="caption" color={colors.primaryLight}>
                   {resending ? 'جارٍ الإرسال…' : 'إعادة الإرسال'}
@@ -256,6 +258,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 6,
-    paddingTop: space.lg,
+    paddingTop: space.sm,
   },
+  resendLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 2 },
 });
