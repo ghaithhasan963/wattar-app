@@ -111,6 +111,22 @@ describe('حالة اللودو للعرض', () => {
   it('يرفض حالة لعبة أخرى', () => {
     expect(toLudoState({ engine: 'tictactoe' })).toBeNull();
   });
+
+  it('يقبل الحالة العامة كما يحفظها الخادم (بلا حقل engine)', () => {
+    const state = toLudoState({
+      seats: [0, 2],
+      turn: 0,
+      phase: 'roll',
+      die: null,
+      sixStreak: 0,
+      tokens: { '0': [-1, -1, -1, -1], '2': [-1, -1, -1, -1] },
+      winner: null,
+      message: '',
+    });
+    expect(state).not.toBeNull();
+    expect(state?.phase).toBe('roll');
+    expect(state?.sixStreak).toBe(0);
+  });
 });
 
 describe('حالة إكس-أو للعرض', () => {
@@ -130,6 +146,22 @@ describe('حالة إكس-أو للعرض', () => {
     expect(state?.board).toEqual([0, null, 1, null, null, null, null, null, null]);
     expect(state?.turn).toBe(1);
     expect(state?.moveCount).toBe(2);
+  });
+
+  it('يقبل الحالة العامة كما يحفظها الخادم (بلا حقل engine)', () => {
+    const state = toTicTacToeState({
+      seats: [0, 1],
+      turn: 0,
+      phase: 'playing',
+      board: [null, null, null, null, null, null, null, null, null],
+      winner: null,
+      winningLine: null,
+      draw: false,
+      moveCount: 0,
+      message: '',
+    });
+    expect(state).not.toBeNull();
+    expect(state?.board).toHaveLength(9);
   });
 
   it('يميّز الفوز والتعادل', () => {

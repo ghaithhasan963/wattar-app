@@ -293,6 +293,7 @@ export function ludoPublicState(state: LudoState) {
     turn: state.turn,
     phase: state.phase,
     die: state.die,
+    sixStreak: state.sixStreak,
     tokens: state.tokens,
     winner: state.winner,
     message: state.message,
@@ -459,7 +460,9 @@ export function parsePartyState(game: PartyGameType, raw: unknown): PartyState {
     throw new EngineError('INVALID_STATE', 'حالة المباراة غير صالحة');
   }
   const record = raw as Record<string, unknown>;
-  if (record.engine !== game) {
+  // الحالة المحفوظة في القاعدة هي الحالة العامة (بلا حقل engine)؛ نوع اللعبة
+  // يأتي من صف المباراة نفسه، ولا نرفض إلا إذا حملت الحالة نوعاً مخالفاً صراحةً.
+  if (record.engine !== undefined && record.engine !== game) {
     throw new EngineError('INVALID_STATE', 'نوع الحالة لا يطابق اللعبة');
   }
   const seats = Array.isArray(record.seats) ? record.seats.map(Number) : [];

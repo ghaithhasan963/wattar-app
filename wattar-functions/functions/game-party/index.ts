@@ -455,6 +455,10 @@ async function handleState(
 ) {
   const matchId = requireUuid(body.match_id, 'match_id');
   const match = await loadPlayerMatch(supabase, ctx, matchId);
+  // مباراة في الانتظار (أو ملغاة) لا تحمل حالة محرك بعد؛ لا نحلّلها حتى لا يفشل الفتح.
+  if (match.status !== 'playing' && match.status !== 'completed') {
+    return jsonResponse({ success: true, match, legal_moves: [] });
+  }
   const state = parsePartyState(match.game_type, match.state);
   return jsonResponse({
     success: true,

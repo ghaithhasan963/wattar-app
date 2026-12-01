@@ -128,13 +128,16 @@ export interface LudoPublicState {
   turn: number;
   phase: 'roll' | 'move' | 'finished';
   die: number | null;
+  sixStreak: number;
   tokens: Record<string, number[]>;
   winner: number | null;
   message: string;
 }
 
 export function toLudoState(raw: Record<string, unknown>): LudoPublicState | null {
-  if (raw.engine !== 'ludo') return null;
+  // الخادم يحفظ الحالة العامة بلا حقل engine (النوع معروف من صف المباراة)،
+  // فنقبل غيابه ونرفض فقط النوع المخالف الصريح.
+  if (raw.engine !== undefined && raw.engine !== 'ludo') return null;
   const tokens = asRecord(raw.tokens);
   const seats = Array.isArray(raw.seats) ? raw.seats.map((value) => asNumber(value, 0)) : [];
   const phase = raw.phase === 'move' || raw.phase === 'finished' ? raw.phase : 'roll';
@@ -147,6 +150,7 @@ export function toLudoState(raw: Record<string, unknown>): LudoPublicState | nul
     turn: asNumber(raw.turn, 0),
     phase,
     die: raw.die === null || raw.die === undefined ? null : asNumber(raw.die, 0),
+    sixStreak: asNumber(raw.sixStreak, 0),
     tokens: tokensTyped,
     winner: raw.winner === null || raw.winner === undefined ? null : asNumber(raw.winner, 0),
     message: asString(raw.message),
@@ -167,7 +171,7 @@ export interface TicTacToePublicState {
 }
 
 export function toTicTacToeState(raw: Record<string, unknown>): TicTacToePublicState | null {
-  if (raw.engine !== 'tictactoe') return null;
+  if (raw.engine !== undefined && raw.engine !== 'tictactoe') return null;
   const seats = Array.isArray(raw.seats) ? raw.seats.map((value) => asNumber(value, 0)) : [];
   const board = Array.isArray(raw.board)
     ? raw.board.map((cell) => (cell === null || cell === undefined ? null : asNumber(cell, 0)))
