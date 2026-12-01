@@ -23,6 +23,7 @@ import { GameBetControl, parseValidGameBet } from '@/components/GameBetControl';
 import { GameHistoryCard, GameOddsCard, GameTestModeRow } from '@/components/GamePanels';
 import { usePublicGames } from '@/hooks/usePublicGames';
 import { formatPercent, newIdempotencyKey, toPlinkoTable } from '@/lib/gameConfig';
+import { plinkoLayout, plinkoPathPoints } from '@/lib/gameVisuals';
 
 type RiskLevel = 'low' | 'medium' | 'high';
 
@@ -89,7 +90,9 @@ export default function PlinkoGame() {
   const rows = table.rows;
   const slotCount = multipliers.length;
   const width = Math.max(boardWidth, 200);
-  const slotWidth = width / Math.max(1, slotCount);
+  const rowPitch = 22;
+  const boardHeight = rows * rowPitch + 14;
+  const layout = useMemo(() => plinkoLayout(rows, slotCount), [rows, slotCount]);
 
   const play = async () => {
     const bet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
@@ -134,29 +137,25 @@ export default function PlinkoGame() {
       setLoading(false);
       setDropping(true);
 
-      const stepX = slotWidth / 2;
       const stepDuration = reduceMotion ? 45 : 135;
-      let offset = 0;
-      const horizontalSteps = path.map((step) => {
-        offset += step === 'R' ? stepX : -stepX;
-        return Animated.timing(ballX, {
-          toValue: offset,
+      const points = plinkoPathPoints(rows, path);
+      const steps = points.slice(1).map((point) => Animated.parallel([
+        Animated.timing(ballX, {
+          toValue: (point.x - 0.5) * width,
           duration: stepDuration,
           easing: Easing.inOut(Easing.quad),
           useNativeDriver: true,
-        });
-      });
+        }),
+        Animated.timing(ballY, {
+          toValue: Math.min(point.y, rows) * rowPitch,
+          duration: stepDuration,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ]));
 
       await new Promise<void>((resolve) => {
-        Animated.parallel([
-          Animated.sequence(horizontalSteps),
-          Animated.timing(ballY, {
-            toValue: 1,
-            duration: stepDuration * path.length,
-            easing: Easing.in(Easing.quad),
-            useNativeDriver: true,
-          }),
-        ]).start(() => resolve());
+        Animated.sequence(steps).start(() => resolve());
       });
       setDropping(false);
       setResult({
@@ -177,11 +176,6 @@ export default function PlinkoGame() {
       setLoading(false);
     }
   };
-
-  const ballTranslateY = ballY.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, Math.max(120, rows * 19)],
-  });
 
   return (
     <Screen>
@@ -219,25 +213,22 @@ export default function PlinkoGame() {
           >
             <View style={styles.boardContainer}>
               <View
-                style={styles.pegsBoard}
+                style={[styles.pegsBoard, { height: boardHeight }]}
                 onLayout={(event) => setBoardWidth(event.nativeEvent.layout.width)}
               >
-                {Array.from({ length: rows }).map((_, row) => {
-                  const gap = width / (row + 3);
-                  return (
-                    <View
-                      key={row}
-                      style={[
-                        styles.pegRow,
-                        { top: 10 + row * 19, gap: Math.max(5, Math.min(22, gap)) },
-                      ]}
-                    >
-                      {Array.from({ length: row + 2 }).map((__, index) => (
-                        <View key={index} style={styles.peg} />
-                      ))}
-                    </View>
-                  );
-                })}
+                {layout.pegs.map((peg, index) => (
+                  <View
+                    key={`peg-${index}`}
+                    style={[
+                      styles.peg,
+                      {
+                        left: peg.x * width - 2.5,
+                        top: (peg.row + 0.5) * rowPitch - 2.5,
+                        opacity: 0.65 + (peg.row / Math.max(1, rows)) * 0.35,
+                      },
+                    ]}
+                  />
+                ))}
 
                 {dropping && (
                   <Animated.View
@@ -246,7 +237,7 @@ export default function PlinkoGame() {
                       styles.ball,
                       {
                         left: width / 2 - 7,
-                        transform: [{ translateX: ballX }, { translateY: ballTranslateY }],
+                        transform: [{ translateX: ballX }, { translateY: ballY }],
                       },
                     ]}
                   />
@@ -266,6 +257,8 @@ export default function PlinkoGame() {
                           backgroundColor: isHit ? colors.primarySoft : colors.surfaceGlass,
                           borderColor: color,
                           borderWidth: isHit ? 2 : 1,
+                          shadowColor: isHit ? color : 'transparent',
+                          shadowOpacity: isHit ? 0.8 : 0,
                         },
                       ]}
                     >
@@ -367,19 +360,12 @@ const styles = StyleSheet.create({
   pegsBoard: {
     position: 'relative',
     width: '100%',
-    height: 246,
-    alignItems: 'center',
-  },
-  pegRow: {
-    position: 'absolute',
-    flexDirection: 'row',
-    width: '100%',
-    justifyContent: 'center',
   },
   peg: {
+    position: 'absolute',
     width: 5,
     height: 5,
-    borderRadius: radius.xs / 2,
+    borderRadius: 3,
     backgroundColor: colors.primaryLight,
     shadowColor: colors.primaryGlow,
     shadowOpacity: 0.6,
@@ -413,6 +399,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.xs / 2,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowRadius: space.sm,
+    elevation: 2,
   },
   slotText: { fontSize: 9, textAlign: 'center' },
   sectionCard: { gap: space.md },

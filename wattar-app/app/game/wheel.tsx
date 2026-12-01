@@ -15,7 +15,8 @@ import { usePublicGames } from '@/hooks/usePublicGames';
 import { callFunction } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { formatPercent, GameSegment, newIdempotencyKey, toWheelSegments } from '@/lib/gameConfig';
-import { colors, fonts, radius, shadow, space } from '@/lib/theme';
+import { wheelTargetRotation } from '@/lib/gameVisuals';
+import { colors, fonts, shadow, space } from '@/lib/theme';
 import { usePreferencesStore } from '@/store/preferences';
 
 interface WheelResponse {
@@ -82,10 +83,12 @@ export default function WheelGame() {
 
       setLoading(false);
       setSpinning(true);
-      const targetAngle = (360 - (winningSegment * segmentAngle + segmentAngle / 2)) % 360;
-      const currentAngle = ((currentRotation.current % 360) + 360) % 360;
-      const angleToTarget = (targetAngle - currentAngle + 360) % 360;
-      const newRotation = currentRotation.current + 360 * 6 + angleToTarget;
+      const newRotation = wheelTargetRotation(
+        currentRotation.current,
+        winningSegment,
+        segments.length,
+        reduceMotion ? 1 : 6,
+      );
 
       Animated.timing(rotation, {
         toValue: newRotation,
@@ -134,6 +137,10 @@ export default function WheelGame() {
         <Reveal index={1}>
           <GameStage title="العجلة" caption="الخانة الفائزة تُحدّد من الخادم بعد كل جولة." accent={colors.gold}>
             <View style={styles.wheelWrap}>
+              <View
+                style={[styles.wheelGlow, { width: wheelSize, height: wheelSize, borderRadius: wheelSize / 2 }]}
+                pointerEvents="none"
+              />
               <View style={styles.pointer} />
               <Animated.View style={[styles.wheel, { width: wheelSize, height: wheelSize, borderRadius: wheelSize / 2, transform: [{ rotate: spinDeg }] }]}>
                 <Svg width={wheelSize} height={wheelSize} viewBox={`0 0 ${wheelSize} ${wheelSize}`}>
@@ -141,16 +148,31 @@ export default function WheelGame() {
                     const labelAngle = (index * segmentAngle + segmentAngle / 2 - 90) * Math.PI / 180;
                     const labelX = wheelCenter + (wheelRadius - 46) * Math.cos(labelAngle);
                     const labelY = wheelCenter + (wheelRadius - 46) * Math.sin(labelAngle);
+                    const isSelected = index === selectedIndex;
                     return (
                       <React.Fragment key={`${segment.label}-${index}`}>
-                        <Path d={sectorPath(index)} fill={segment.color} stroke={colors.backgroundDeep} strokeWidth={2} />
+                        <Path
+                          d={sectorPath(index)}
+                          fill={segment.color}
+                          fillOpacity={isSelected ? 1 : 0.8}
+                          stroke={isSelected ? colors.text : colors.backgroundDeep}
+                          strokeWidth={isSelected ? 2.5 : 1.5}
+                        />
                         <SvgText x={labelX} y={labelY} fill={colors.text} fontSize={segments.length > 6 ? 11 : 14} fontFamily={fonts.bold} textAnchor="middle" alignmentBaseline="middle">
                           {segment.label}
                         </SvgText>
                       </React.Fragment>
                     );
                   })}
-                  <Circle cx={wheelCenter} cy={wheelCenter} r={30} fill={colors.backgroundDeep} stroke={colors.gold} strokeWidth={4} />
+                  {segments.map((_, index) => {
+                    const pegAngle = (index * segmentAngle - 90) * Math.PI / 180;
+                    const pegX = wheelCenter + (wheelRadius - 9) * Math.cos(pegAngle);
+                    const pegY = wheelCenter + (wheelRadius - 9) * Math.sin(pegAngle);
+                    return <Circle key={`peg-${index}`} cx={pegX} cy={pegY} r={2.6} fill={colors.gold} />;
+                  })}
+                  <Circle cx={wheelCenter} cy={wheelCenter} r={wheelRadius} fill="none" stroke={colors.goldDeep} strokeWidth={3} />
+                  <Circle cx={wheelCenter} cy={wheelCenter} r={34} fill={colors.backgroundDeep} stroke={colors.gold} strokeWidth={4} />
+                  <Circle cx={wheelCenter} cy={wheelCenter} r={25} fill="none" stroke={colors.goldLine} strokeWidth={1.5} />
                   <SvgText x={wheelCenter} y={wheelCenter + 7} fill={colors.gold} fontSize={20} fontFamily={fonts.bold} textAnchor="middle">W</SvgText>
                 </Svg>
               </Animated.View>
@@ -224,6 +246,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: space.lg, paddingBottom: space.xxxl, gap: space.md },
   wheelWrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: space.sm },
+  wheelGlow: { position: 'absolute', backgroundColor: colors.goldHaze },
   pointer: {
     position: 'absolute',
     top: -2,
@@ -238,10 +261,8 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   wheel: {
-    borderWidth: 4,
-    borderColor: colors.gold,
     overflow: 'hidden',
-    backgroundColor: colors.background,
+    backgroundColor: colors.backgroundDeep,
     ...shadow.card,
   },
   controlCard: { gap: space.md },

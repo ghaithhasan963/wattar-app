@@ -3,13 +3,14 @@
  * المستخدم يحدد مضاعف السحب، والخادم يحدد نقطة الانهيار:
  *   P(crash > x) = RTP ÷ x  →  E[x · 1(crash>x)] = RTP
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, TextInput, StyleSheet, Animated, Easing, Alert, ScrollView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { Plane } from 'lucide-react-native';
+import { Circle, Path, Svg } from 'react-native-svg';
 import { callFunction } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
@@ -24,6 +25,7 @@ import { AppText, Button, Card, Reveal, ResponsiveGrid } from '@/components/ui';
 import { Screen } from '@/components/ui/Screen';
 import { usePublicGames } from '@/hooks/usePublicGames';
 import { aviatorWinProbability, formatPercent, newIdempotencyKey } from '@/lib/gameConfig';
+import { flightPoint } from '@/lib/gameVisuals';
 
 interface AviatorResponse {
   crash_point: number;
@@ -49,15 +51,45 @@ export default function AviatorGame() {
   const [historyKey, setHistoryKey] = useState(0);
   const [result, setResult] = useState<{ crash: number; won: boolean; payout: number } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [skySize, setSkySize] = useState({ width: 0, height: 236 });
   const multAnim = useRef(new Animated.Value(1)).current;
   const flightAnim = useRef(new Animated.Value(0)).current;
   const resultFade = useRef(new Animated.Value(0)).current;
   const lastRendered = useRef(1);
+  const lastProgress = useRef(0);
   const validBet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
   const targetValue = Number(cashoutMult);
   const targetProbability = Number.isFinite(targetValue) && targetValue > 1
     ? aviatorWinProbability(targetValue, rtp)
     : 0;
+
+  // مسار الرحلة للعرض فقط: منحنى متسارع يُشتق من التقدم، ولا يمس أي حساب مالي.
+  const plot = useMemo(() => {
+    const pad = 16;
+    const w = Math.max(120, skySize.width - pad * 2);
+    const h = Math.max(120, skySize.height - pad * 2);
+    const points = Array.from({ length: 25 }, (_, index) => {
+      const point = flightPoint(index / 24);
+      return { x: pad + point.x * w, y: pad + point.y * h };
+    });
+    return {
+      pad,
+      w,
+      h,
+      points,
+      fullPath: points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' '),
+    };
+  }, [skySize]);
+
+  const flownCount = Math.min(plot.points.length, Math.max(1, Math.round(progress * (plot.points.length - 1)) + 1));
+  const flownPath = plot.points
+    .slice(0, flownCount)
+    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
+    .join(' ');
+  const head = plot.points[flownCount - 1] ?? plot.points[0];
+  const prev = plot.points[Math.max(0, flownCount - 2)] ?? head;
+  const heading = Math.atan2(head.y - prev.y, head.x - prev.x) * (180 / Math.PI);
 
   useEffect(() => {
     const listenerId = multAnim.addListener(({ value }) => {
@@ -71,6 +103,19 @@ export default function AviatorGame() {
       multAnim.stopAnimation();
     };
   }, [multAnim]);
+
+  useEffect(() => {
+    const listenerId = flightAnim.addListener(({ value }) => {
+      if (Math.abs(value - lastProgress.current) >= 0.01 || value === 0 || value === 1) {
+        lastProgress.current = value;
+        setProgress(value);
+      }
+    });
+    return () => {
+      flightAnim.removeListener(listenerId);
+      flightAnim.stopAnimation();
+    };
+  }, [flightAnim]);
 
   useEffect(() => {
     resultFade.setValue(0);
@@ -104,6 +149,8 @@ export default function AviatorGame() {
     lastRendered.current = 1;
     multAnim.setValue(1);
     flightAnim.setValue(0);
+    lastProgress.current = 0;
+    setProgress(0);
 
     try {
       const response = await callFunction<AviatorResponse>('game-aviator', {
@@ -138,7 +185,7 @@ export default function AviatorGame() {
         Animated.timing(flightAnim, {
           toValue: 1,
           duration,
-          useNativeDriver: true,
+          useNativeDriver: false,
           easing: Easing.out(Easing.quad),
         }),
       ]).start(({ finished }) => {
@@ -162,9 +209,6 @@ export default function AviatorGame() {
     }
   };
 
-  const planeX = flightAnim.interpolate({ inputRange: [0, 1], outputRange: [-110, 110] });
-  const planeY = flightAnim.interpolate({ inputRange: [0, 1], outputRange: [70, -62] });
-  const planeRotation = flightAnim.interpolate({ inputRange: [0, 1], outputRange: ['-8deg', '-32deg'] });
   const crashed = result !== null && !result.won;
 
   return (
@@ -201,26 +245,68 @@ export default function AviatorGame() {
             badge={isFlying ? 'جارية' : result ? (result.won ? 'سحب' : 'انهيار') : 'جاهزة'}
             accent={crashed ? colors.danger : colors.teal}
           >
-            <View style={styles.sky}>
+            <View
+              style={styles.sky}
+              onLayout={(event) => {
+                const { width, height } = event.nativeEvent.layout;
+                setSkySize((current) => (
+                  Math.abs(current.width - width) < 1 && Math.abs(current.height - height) < 1
+                    ? current
+                    : { width, height }
+                ));
+              }}
+            >
               <LinearGradient colors={gradients.stageGlow} style={StyleSheet.absoluteFill} pointerEvents="none" />
               <View style={StyleSheet.absoluteFill} pointerEvents="none">
-                {[0, 1, 2].map((line) => (
-                  <View key={`h-${line}`} style={[styles.gridLine, { top: 48 + line * 44 }]} />
+                {[0, 1, 2, 3].map((line) => (
+                  <View key={`h-${line}`} style={[styles.gridLine, { top: 32 + line * 52 }]} />
                 ))}
                 {[1, 2, 3].map((line) => (
                   <View key={`v-${line}`} style={[styles.gridVertical, { left: `${line * 25}%` }]} />
                 ))}
               </View>
+
+              <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+                <Path
+                  d={plot.fullPath}
+                  stroke={colors.glassEdge}
+                  strokeWidth={1.5}
+                  strokeDasharray="5 7"
+                  fill="none"
+                />
+                <Path
+                  d={flownPath}
+                  stroke={crashed ? colors.danger : colors.teal}
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                {flownCount > 1 ? (
+                  <Circle
+                    cx={head.x}
+                    cy={head.y}
+                    r={crashed ? 9 : 5}
+                    fill={crashed ? colors.dangerGlow : colors.tealGlow}
+                    stroke={crashed ? colors.danger : colors.teal}
+                    strokeWidth={2}
+                  />
+                ) : null}
+              </Svg>
+
               {(isFlying || result) && (
-                <Animated.View
+                <View
                   pointerEvents="none"
                   style={[
                     styles.plane,
-                    { transform: [{ translateX: planeX }, { translateY: planeY }, { rotate: planeRotation }] },
+                    {
+                      left: head.x - 15,
+                      top: head.y - 15,
+                      transform: [{ rotate: `${heading}deg` }],
+                    },
                   ]}
                 >
                   <Plane size={30} color={crashed ? colors.danger : colors.teal} />
-                </Animated.View>
+                </View>
               )}
               <View style={styles.readout}>
                 <AppText variant="micro" color={colors.textSecondary} align="center">المضاعف الحالي</AppText>
@@ -360,7 +446,7 @@ const styles = StyleSheet.create({
   },
   gridLine: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: colors.glassLine },
   gridVertical: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: colors.glassLine },
-  plane: { position: 'absolute', left: '50%', bottom: 58, marginLeft: -15, zIndex: 2 },
+  plane: { position: 'absolute', zIndex: 2 },
   readout: { alignItems: 'center', gap: space.xs, zIndex: 3 },
   readoutCaption: { maxWidth: 240 },
   multiplier: { fontSize: 52, lineHeight: 60, textShadowColor: colors.tealEdge, textShadowRadius: 18 },

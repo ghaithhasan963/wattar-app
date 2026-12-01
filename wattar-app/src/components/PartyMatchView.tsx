@@ -26,17 +26,11 @@ import {
   type PartyPlayer,
 } from '@/lib/partyMatch';
 import { LUDO_SEAT_COLORS, LUDO_SEAT_LABELS } from '@/lib/ludoBoard';
+import { Die } from '@/components/game/Die';
 
 const GAME_TITLES: Record<string, string> = {
   ludo: 'لودو',
   tictactoe: 'إكس-أو',
-};
-
-const SEAT_COLORS: Record<number, string> = {
-  0: '#F4BD55',
-  1: '#58D6B8',
-  2: '#B06BFF',
-  3: '#FF8AA0',
 };
 
 export function PartyMatchView({ matchId }: { matchId: string }) {
@@ -195,7 +189,7 @@ export function PartyMatchView({ matchId }: { matchId: string }) {
   };
 
   const title = match ? (GAME_TITLES[match.game_type] ?? 'مباراة') : 'مباراة';
-  const accent = mySeat !== null ? SEAT_COLORS[mySeat] ?? colors.gold : colors.gold;
+  const accent = mySeat !== null ? LUDO_SEAT_COLORS[mySeat] ?? colors.gold : colors.gold;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -267,7 +261,7 @@ export function PartyMatchView({ matchId }: { matchId: string }) {
                       key={player.user_id}
                       player={player}
                       isMe={player.user_id === user?.id}
-                      seatColor={SEAT_COLORS[player.seat] ?? colors.gold}
+                      seatColor={LUDO_SEAT_COLORS[player.seat] ?? colors.gold}
                       seatLabel={LUDO_SEAT_LABELS[player.seat] ?? `مقعد ${player.seat}`}
                     />
                   ))}
@@ -290,7 +284,7 @@ export function PartyMatchView({ matchId }: { matchId: string }) {
                       key={player.user_id}
                       player={player}
                       isMe={player.user_id === user?.id}
-                      seatColor={SEAT_COLORS[player.seat] ?? colors.gold}
+                      seatColor={LUDO_SEAT_COLORS[player.seat] ?? colors.gold}
                       seatLabel={LUDO_SEAT_LABELS[player.seat] ?? `مقعد ${player.seat}`}
                       active={match.turn_user_id === player.user_id}
                     />
@@ -436,7 +430,7 @@ function PlayingStage({
           {ludo ? (
             <View style={styles.stageBody}>
               <View style={styles.dieRow}>
-                <DieFace value={ludo.die} active={isMyTurn && ludo.phase === 'roll'} />
+                <LudoDie value={ludo.die} active={isMyTurn && ludo.phase === 'roll'} rolling={busy === 'roll'} />
                 <View style={styles.dieCopy}>
                   <AppText variant="caption" color={colors.textSecondary}>
                     {ludo.message || (ludo.phase === 'move' ? 'اختر قطعة للتحريك.' : 'ارمِ النرد لبدء دورك.')}
@@ -533,7 +527,7 @@ function FinishedStage({ match, userId }: { match: PartyMatch; userId: string | 
         <View style={styles.players}>
           {match.players.map((player) => (
             <View key={player.user_id} style={styles.playerRow}>
-              <View style={[styles.playerDot, { backgroundColor: SEAT_COLORS[player.seat] ?? colors.gold }]} />
+              <View style={[styles.playerDot, { backgroundColor: LUDO_SEAT_COLORS[player.seat] ?? colors.gold }]} />
               <AppText variant="caption" color={colors.text} style={styles.playerName}>
                 {player.display_name ?? 'لاعب'}{player.user_id === userId ? ' (أنت)' : ''}
               </AppText>
@@ -576,15 +570,22 @@ function PlayerRow({
   );
 }
 
-function DieFace({ value, active }: { value: number | null; active: boolean }) {
-  const dots = value ?? 0;
+function LudoDie({ value, active, rolling }: { value: number | null; active: boolean; rolling: boolean }) {
+  const [face, setFace] = useState<number>(value ?? 1);
+
+  useEffect(() => {
+    if (!rolling) {
+      setFace(value ?? 1);
+      return;
+    }
+    const timer = setInterval(() => setFace((current) => (current % 6) + 1), 90);
+    return () => clearInterval(timer);
+  }, [rolling, value]);
+
+  const tone = rolling || active ? 'rolling' : 'idle';
   return (
-    <View style={[styles.die, active && styles.dieActive]}>
-      {value === null ? (
-        <AppText variant="title" color={colors.textMuted}>—</AppText>
-      ) : (
-        <AppText variant="display" color={colors.text} style={styles.dieText}>{dots}</AppText>
-      )}
+    <View style={[styles.dieWrap, active && styles.dieWrapActive, !rolling && value === null && styles.dieWrapIdle]}>
+      <Die value={rolling ? face : value} size={58} tone={tone} />
     </View>
   );
 }
@@ -608,7 +609,7 @@ function TicTacToeGrid({
       {Array.from({ length: 9 }).map((_, index) => {
         const owner = board[index] ?? null;
         const isWin = winningLine?.includes(index) ?? false;
-        const seatColor = owner === null ? colors.surfaceMuted : SEAT_COLORS[owner] ?? colors.primary;
+        const seatColor = owner === null ? colors.surfaceMuted : LUDO_SEAT_COLORS[owner] ?? colors.primary;
         const canPress = !disabled && owner === null;
         return (
           <Pressable
@@ -620,11 +621,16 @@ function TicTacToeGrid({
             style={[
               styles.tttCell,
               { backgroundColor: owner === null ? colors.backgroundDeep : `${seatColor}26` },
-              isWin && { borderColor: colors.gold, borderWidth: 2 },
+              canPress && styles.tttCellOpen,
+              isWin && { borderColor: colors.gold, borderWidth: 2, backgroundColor: colors.goldSoft },
             ]}
           >
             {owner === null ? null : (
-              <AppText variant="display" color={seatColor} style={styles.tttMark}>
+              <AppText
+                variant="display"
+                color={seatColor}
+                style={[styles.tttMark, { textShadowColor: seatColor }]}
+              >
                 {owner === firstSeat ? '✕' : '◯'}
               </AppText>
             )}
@@ -680,18 +686,16 @@ const styles = StyleSheet.create({
   stageBody: { gap: space.md },
   dieRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   dieCopy: { flex: 1, minWidth: 0, gap: 3 },
-  die: {
-    width: 58,
-    height: 58,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
+  dieWrap: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
+  dieWrapActive: {
+    backgroundColor: colors.goldHaze,
+    shadowColor: colors.goldGlow,
+    shadowOpacity: 0.7,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 4,
   },
-  dieActive: { borderColor: colors.gold, backgroundColor: colors.goldSoft },
-  dieText: { lineHeight: 40 },
+  dieWrapIdle: { opacity: 0.5 },
   tttCell: {
     aspectRatio: 1,
     borderRadius: radius.md,
@@ -700,5 +704,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tttMark: { lineHeight: 40 },
+  tttCellOpen: { borderColor: colors.primaryGlow, backgroundColor: colors.surfaceGlass },
+  tttMark: { lineHeight: 40, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 10 },
 });

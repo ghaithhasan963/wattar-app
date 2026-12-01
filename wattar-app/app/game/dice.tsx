@@ -3,19 +3,19 @@
  * حد التوقع واتجاهه من المستخدم، والنتيجة والمضاعف من الخادم.
  * المضاعف المعروض = (1 ÷ احتمال الفوز) × RTP المعلن.
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Pressable, StyleSheet, Alert, ScrollView, Animated, Easing,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import { Dice5, Minus, Plus, TrendingUp, TrendingDown } from 'lucide-react-native';
+import { Minus, Plus, TrendingUp, TrendingDown } from 'lucide-react-native';
 import { callFunction } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
-import { colors, gradients, radius, space } from '@/lib/theme';
+import { colors, radius, space } from '@/lib/theme';
 import { Screen } from '@/components/ui/Screen';
 import { AppText, Button, Card, Reveal, ResponsiveGrid } from '@/components/ui';
+import { Die } from '@/components/game/Die';
 import {
   GameStage, GameResultBanner, GameMetric, GameActionButton,
 } from '@/components/GameStage';
@@ -51,9 +51,29 @@ export default function DiceGame() {
   const dieRotation = useRef(new Animated.Value(0)).current;
   const dieBounce = useRef(new Animated.Value(0)).current;
   const resultScale = useRef(new Animated.Value(0)).current;
+  const [rollingFace, setRollingFace] = useState(1);
+  const [barWidth, setBarWidth] = useState(0);
   const validBet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
 
+  // وجوه متتابعة أثناء الدوران فقط (مؤثر بصري، لا علاقة له بالنتيجة).
+  useEffect(() => {
+    if (!rolling || reduceMotion) return;
+    const timer = setInterval(() => setRollingFace((face) => (face % 6) + 1), 75);
+    return () => clearInterval(timer);
+  }, [reduceMotion, rolling]);
+
   const quote = diceQuote(Number(target), direction, rtp);
+  const targetPercent = Math.min(100, Math.max(0, Number(target)));
+  const underWins = direction === 'under';
+  const winLeftPercent = underWins ? 0 : targetPercent;
+  const winWidthPercent = underWins ? Math.max(0, targetPercent - 1) : Math.max(0, 100 - targetPercent);
+  const rollPercent = result ? Math.min(100, Math.max(0, result.roll - 1)) : 0;
+
+  const setTargetFromBar = (locationX: number) => {
+    if (!barWidth || loading || rolling) return;
+    const ratio = Math.min(1, Math.max(0, locationX / barWidth));
+    setTarget(String(Math.min(98, Math.max(2, Math.round(ratio * 100)))));
+  };
 
   const changeTarget = (amount: number) => {
     const nextTarget = Math.min(98, Math.max(2, Number(target) + amount));
@@ -186,6 +206,7 @@ export default function DiceGame() {
             accent={colors.teal}
           >
             <View style={styles.diceArea}>
+              <View style={styles.dieGlow} pointerEvents="none" />
               {rolling ? (
                 <Animated.View style={{
                   transform: [
@@ -194,35 +215,62 @@ export default function DiceGame() {
                     { rotate: dieRotation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) },
                   ],
                 }}>
-                  <View style={[styles.dieFace, { borderColor: colors.borderStrong }]}>
-                    <LinearGradient colors={gradients.primarySoft} style={StyleSheet.absoluteFill} pointerEvents="none" />
-                    <Dice5 size={64} color={colors.teal} />
-                  </View>
+                  <Die value={rollingFace} size={104} tone="rolling" />
                 </Animated.View>
               ) : result ? (
                 <Animated.View style={{ transform: [{ scale: resultScale }] }}>
-                  <View style={[
-                    styles.dieFace,
-                    {
-                      borderColor: result.won ? colors.tealLine : colors.dangerLine,
-                      backgroundColor: result.won ? colors.tealSoft : colors.dangerSoft,
-                    },
-                  ]}>
-                    <LinearGradient
-                      colors={result.won ? gradients.teal : gradients.danger}
-                      style={StyleSheet.absoluteFill}
-                      pointerEvents="none"
-                    />
-                    <AppText variant="display" align="center" color={colors.text}>{result.roll}</AppText>
-                  </View>
+                  <Die value={result.roll} size={104} tone={result.won ? 'win' : 'lose'} />
                 </Animated.View>
               ) : (
-                <View style={styles.dieFace}>
-                  <LinearGradient colors={gradients.card} style={StyleSheet.absoluteFill} pointerEvents="none" />
-                  <Dice5 size={64} color={colors.textMuted} />
-                </View>
+                <Die value={null} size={104} tone="idle" />
               )}
+              {result ? (
+                <View style={[styles.rollChip, { borderColor: result.won ? colors.tealLine : colors.dangerLine }]}>
+                  <AppText variant="micro" color={result.won ? colors.teal : colors.danger}>
+                    النتيجة {result.roll}
+                  </AppText>
+                </View>
+              ) : null}
             </View>
+
+            <Pressable
+              style={styles.distribution}
+              onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
+              onPress={(event) => setTargetFromBar(event.nativeEvent.locationX)}
+              disabled={loading || rolling}
+              accessibilityRole="adjustable"
+              accessibilityLabel="شريط توزيع النتيجة"
+              accessibilityValue={{ min: 2, max: 98, now: Number(target) }}
+            >
+              <View style={styles.distributionTrack}>
+                <View
+                  style={[
+                    styles.distributionZone,
+                    { left: `${winLeftPercent}%`, width: `${winWidthPercent}%` },
+                  ]}
+                />
+                <View style={[styles.distributionTarget, { left: `${targetPercent}%` }]} />
+                {result ? (
+                  <View
+                    style={[
+                      styles.distributionMarker,
+                      {
+                        left: `${rollPercent}%`,
+                        borderColor: result.won ? colors.teal : colors.danger,
+                        backgroundColor: result.won ? colors.teal : colors.danger,
+                      },
+                    ]}
+                  />
+                ) : null}
+              </View>
+              <View style={styles.distributionLabels}>
+                <AppText variant="micro" color={colors.textMuted}>1</AppText>
+                <AppText variant="micro" color={colors.textMuted}>
+                  {direction === 'under' ? `تحت ${Number(target)}` : `فوق ${Number(target)}`}
+                </AppText>
+                <AppText variant="micro" color={colors.textMuted}>100</AppText>
+              </View>
+            </Pressable>
 
             <View style={styles.metricsRow}>
               <GameMetric label="احتمال الفوز" value={formatPercent(quote.pWin * 100)} accent={colors.teal} />
@@ -358,15 +406,57 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: space.lg * 8,
+    gap: space.sm,
   },
-  dieFace: {
-    width: 96,
-    height: 96,
-    borderRadius: radius.xl,
+  dieGlow: {
+    position: 'absolute',
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: colors.tealHaze,
+  },
+  rollChip: {
+    paddingHorizontal: space.sm,
+    paddingVertical: 4,
+    borderRadius: radius.sm,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: colors.surfaceGlass,
+  },
+  distribution: { gap: space.xs },
+  distributionTrack: {
+    height: 14,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceMuted,
     overflow: 'hidden',
+    justifyContent: 'center',
+  },
+  distributionZone: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    backgroundColor: colors.tealDeep,
+    opacity: 0.75,
+  },
+  distributionTarget: {
+    position: 'absolute',
+    top: -2,
+    bottom: -2,
+    width: 2,
+    marginLeft: -1,
+    backgroundColor: colors.gold,
+  },
+  distributionMarker: {
+    position: 'absolute',
+    width: 10,
+    height: 10,
+    marginLeft: -5,
+    borderRadius: 5,
+    borderWidth: 2,
+  },
+  distributionLabels: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   metricsRow: { flexDirection: 'row', gap: space.sm },
   sectionCard: { gap: space.md },

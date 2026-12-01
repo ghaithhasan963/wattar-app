@@ -4,6 +4,7 @@
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Zap } from 'lucide-react-native';
 import { AppText, Button, Card, Reveal, Screen } from '@/components/ui';
 import { GameBetControl, parseValidGameBet } from '@/components/GameBetControl';
@@ -16,6 +17,7 @@ import { useAuthStore } from '@/store/auth';
 import { formatPercent, newIdempotencyKey, toSlotsConfig } from '@/lib/gameConfig';
 import { colors, fonts, radius, shadow, space } from '@/lib/theme';
 import { usePreferencesStore } from '@/store/preferences';
+import { buildReelStrip } from '@/lib/gameVisuals';
 
 interface SlotsResponse {
   grid: string[][];
@@ -73,13 +75,6 @@ export default function SlotsGame() {
   const actualCost = baseBet ? baseBet * costMultiplier : 0;
   const canAfford = baseBet !== null && actualCost <= (profile?.balance_gold ?? 0);
 
-  const buildStrip = (finalCol: string[]) => {
-    const strip: string[] = [];
-    for (let i = 0; i < STRIP_LEN - ROWS; i++) strip.push(pool[i % pool.length]);
-    strip.push(...finalCol);
-    return strip;
-  };
-
   const spin = async () => {
     const bet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
     if (bet === null || loading || spinning) return;
@@ -107,7 +102,7 @@ export default function SlotsGame() {
         void loadProfile().catch(() => {}); return;
       }
 
-      setStrips(res.grid.map(buildStrip));
+      setStrips(res.grid.map((column) => buildReelStrip(pool, column, STRIP_LEN)));
       setSpinning(true);
       await new Promise<void>((resolve) => {
         Animated.stagger(90, reelAnim.map((v, i) => Animated.timing(v, {
@@ -164,17 +159,18 @@ export default function SlotsGame() {
         <Reveal index={1}>
           <GameStage title="الشبكة" caption="الرموز وخطوط الفوز تُعرض كما تعود من الخادم." accent={colors.gold}>
             <Animated.View style={[styles.gridFrame, { transform: [{ scale: winScale }] }]}>
+              {result?.is_win ? <View style={styles.winGlow} pointerEvents="none" /> : null}
               <View style={styles.grid}>
                 {Array.from({ length: COLS }).map((_, colIdx) => {
                   const strip = strips[colIdx];
                   const anim = reelAnim[colIdx];
                   const translateY = anim.interpolate({ inputRange: [0, 1], outputRange: [-(STRIP_LEN - ROWS) * (cell + GAP), 0] });
                   return (
-                    <View key={colIdx} style={{ width: cell, height: (cell + GAP) * ROWS - GAP, overflow: 'hidden' }}>
+                    <View key={colIdx} style={[styles.reel, { width: cell, height: (cell + GAP) * ROWS - GAP }]}>
                       {strip ? (
                         <Animated.View style={{ transform: [{ translateY }] }}>
                           {strip.map((sym, i) => (
-                            <View key={`${colIdx}-${i}`} style={[styles.cell, { width: cell, height: cell }]}><AppText variant="h2" align="center" style={{ fontSize: Math.round(cell * 0.46), lineHeight: Math.round(cell * 0.56) }}>{sym}</AppText></View>
+                            <View key={`${colIdx}-${i}`} style={[styles.cell, { width: cell, height: cell }]}><AppText variant="h2" align="center" style={[styles.symbol, { fontSize: Math.round(cell * 0.46), lineHeight: Math.round(cell * 0.56) }]}>{sym}</AppText></View>
                           ))}
                         </Animated.View>
                       ) : (
@@ -183,12 +179,19 @@ export default function SlotsGame() {
                             const hit = winningCells.has(`${colIdx}:${rowIdx}`);
                             return (
                               <View key={`${colIdx}-${rowIdx}`} style={[styles.cell, { width: cell, height: cell }, hit && styles.cellWin]}>
-                                <AppText variant="h2" align="center" style={{ fontSize: Math.round(cell * 0.46), lineHeight: Math.round(cell * 0.56) }}>{sym}</AppText>
+                                <AppText variant="h2" align="center" style={[styles.symbol, { fontSize: Math.round(cell * 0.46), lineHeight: Math.round(cell * 0.56) }]}>{sym}</AppText>
                               </View>
                             );
                           })}
                         </View>
                       )}
+                      {spinning ? (
+                        <LinearGradient
+                          colors={[colors.backgroundDeep, 'transparent']}
+                          style={[styles.reelFade, styles.reelFadeTop]}
+                          pointerEvents="none"
+                        />
+                      ) : null}
                     </View>
                   );
                 })}
@@ -273,7 +276,21 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: space.lg, paddingBottom: space.xxxl, gap: space.md },
   gridFrame: { alignItems: 'center', paddingVertical: space.xs },
+  winGlow: {
+    position: 'absolute',
+    top: -6,
+    bottom: -6,
+    left: -6,
+    right: -6,
+    borderRadius: radius.xl,
+    backgroundColor: colors.goldGlow,
+    opacity: 0.55,
+  },
   grid: { flexDirection: 'row-reverse', gap: GAP, padding: space.sm, backgroundColor: colors.backgroundDeep, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, ...shadow.card },
+  reel: { overflow: 'hidden', borderRadius: radius.md },
+  symbol: { textShadowColor: colors.textShadow, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 },
+  reelFade: { position: 'absolute', left: 0, right: 0, height: 22 },
+  reelFadeTop: { top: 0 },
   cell: { marginBottom: GAP, borderRadius: radius.md, backgroundColor: colors.surfaceElevated, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
   cellWin: { borderColor: colors.gold, backgroundColor: colors.goldSoft },
   controlCard: { gap: space.md },
