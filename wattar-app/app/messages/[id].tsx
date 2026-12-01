@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronRight, Coins, Gift, Send, Smile, Sticker, UserRound } from 'lucide-react-native';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,7 +29,8 @@ import {
   type MessageQuote as PrivateMessageQuote,
 } from '@/lib/messagePricing';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts, radius, shadow, space } from '@/lib/theme';
+import { colors, fonts, gradients, radius, shadow, space } from '@/lib/theme';
+import { AmbientBackdrop, AppText, Avatar, GlowBadge, IconButton } from '@/components/ui';
 
 interface PrivateMessage {
   message_id: string;
@@ -476,12 +478,12 @@ export default function PrivateMessageScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={0}
     >
-      <View style={styles.glowTop} />
-      <View style={styles.glowBottom} />
+      <LinearGradient colors={gradients.screen} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <AmbientBackdrop variant="cool" />
 
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton} accessibilityLabel="رجوع">
-          <ChevronRight size={22} color={palette.text} />
+          <ChevronRight size={22} color={colors.text} />
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.partnerHeaderAction}
@@ -489,40 +491,50 @@ export default function PrivateMessageScreen() {
           disabled={!partnerUserId}
           accessibilityRole="button"
           accessibilityLabel="فتح الملف الشخصي"
+          activeOpacity={0.8}
         >
-          <View style={styles.avatarRing}>
-            <View style={styles.partnerAvatar}>
-              {partnerAvatar
-                ? <Image source={{ uri: partnerAvatar }} style={styles.partnerAvatarImage} />
-                : <Text style={styles.partnerAvatarText}>{title.slice(0, 1).toUpperCase()}</Text>}
-            </View>
+          <View>
+            <Avatar
+              uri={partnerAvatar}
+              name={title}
+              size={44}
+              ringColor={partnerOnline ? colors.success : colors.goldLine}
+              ringWidth={2}
+            />
             {partnerOnline ? <View style={styles.onlineDot} /> : null}
           </View>
           <View style={styles.headerCopy}>
             <View style={styles.titleRow}>
-              <Text style={styles.title} numberOfLines={1}>{title}</Text>
-              <View style={styles.chatBadge}><Text style={styles.chatBadgeText}>خاص</Text></View>
+              <AppText variant="title" numberOfLines={1} style={styles.title}>{title}</AppText>
             </View>
-            <Text style={[styles.subtitle, partnerTyping && styles.typingText]} numberOfLines={1}>
-              {partnerTyping ? 'يكتب الآن…' : partnerOnline ? 'متصل الآن' : getConversationSubtitle(quote)}
-            </Text>
+            <View style={styles.subtitleRow}>
+              <GlowBadge label="خاص" color={colors.teal} />
+              <AppText
+                variant="micro"
+                color={partnerTyping ? colors.teal : colors.textMuted}
+                numberOfLines={1}
+                style={styles.subtitle}
+              >
+                {partnerTyping ? 'يكتب الآن…' : partnerOnline ? 'متصل الآن' : getConversationSubtitle(quote)}
+              </AppText>
+            </View>
           </View>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.headerAction}
+        <IconButton
+          size={38}
+          active={panel === 'gifts'}
           onPress={() => { setPanel(panel === 'gifts' ? 'none' : 'gifts'); setShowEmojiPicker(false); }}
           accessibilityLabel="إرسال هدية"
         >
-          <Gift size={18} color={panel === 'gifts' ? palette.gold : palette.muted} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.headerAction}
+          <Gift size={18} color={panel === 'gifts' ? colors.gold : colors.textSecondary} />
+        </IconButton>
+        <IconButton
+          size={38}
           onPress={() => partnerUserId && router.push(`/user/${partnerUserId}`)}
-          disabled={!partnerUserId}
           accessibilityLabel="معلومات الحساب"
         >
-          <UserRound size={18} color={palette.muted} />
-        </TouchableOpacity>
+          <UserRound size={18} color={colors.textSecondary} />
+        </IconButton>
       </View>
 
       {loading && messages.length === 0 ? (
@@ -601,6 +613,23 @@ export default function PrivateMessageScreen() {
                     ownMessage ? styles.ownBubble : styles.otherBubble,
                     (isGift || isSticker) && styles.mediaBubble,
                   ]}>
+                    {ownMessage ? (
+                      <LinearGradient
+                        colors={gradients.primarySoft}
+                        start={{ x: 1, y: 0 }}
+                        end={{ x: 0, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                        pointerEvents="none"
+                      />
+                    ) : (
+                      <LinearGradient
+                        colors={gradients.glassPanel}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={StyleSheet.absoluteFill}
+                        pointerEvents="none"
+                      />
+                    )}
                     {!ownMessage && !sameSender && <Text style={styles.senderName}>{senderLabel}</Text>}
 
                     {isGift ? (
@@ -798,13 +827,23 @@ export default function PrivateMessageScreen() {
           </TouchableOpacity>
         </View>
         <TouchableOpacity
-          style={[styles.sendButton, (!message.trim() || sending) && styles.sendDisabled]}
+          style={[styles.sendButtonShell, (!message.trim() || sending || quote === null) && styles.sendDisabled]}
           onPress={send}
           disabled={!message.trim() || sending || quote === null}
           accessibilityRole="button"
           accessibilityLabel="إرسال الرسالة"
+          activeOpacity={0.85}
         >
-          {sending ? <ActivityIndicator color={colors.text} size="small" /> : <Send size={19} color={colors.text} />}
+          <LinearGradient
+            colors={gradients.primary}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.sendButton}
+          >
+            {sending
+              ? <ActivityIndicator color={colors.text} size="small" />
+              : <Send size={19} color={colors.text} />}
+          </LinearGradient>
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -813,8 +852,6 @@ export default function PrivateMessageScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.background },
-  glowTop: { position: 'absolute', top: -120, right: -80, width: 280, height: 280, borderRadius: 140, backgroundColor: colors.primaryHaze, opacity: 0.95 },
-  glowBottom: { position: 'absolute', bottom: 80, left: -110, width: 260, height: 260, borderRadius: 130, backgroundColor: colors.tealHaze, opacity: 0.75 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -822,7 +859,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderSoft,
+    borderBottomColor: colors.glassLine,
     backgroundColor: colors.bar,
   },
   backButton: {
@@ -831,43 +868,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: palette.surface,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: palette.border,
+    borderColor: colors.borderSoft,
   },
-  partnerHeaderAction: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatarRing: {
-    padding: 2,
-    borderRadius: 26,
-    borderWidth: 1.5,
-    borderColor: colors.goldLine,
-    backgroundColor: colors.surface,
-  },
-  partnerAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primarySoft,
-    overflow: 'hidden',
-  },
-  partnerAvatarImage: { width: '100%', height: '100%' },
-  partnerAvatarText: { color: palette.gold, fontSize: 16, fontFamily: fonts.bold },
-  headerCopy: { flex: 1 },
+  partnerHeaderAction: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerCopy: { flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'flex-end' },
-  title: { color: palette.text, fontSize: 16, fontFamily: fonts.bold, textAlign: 'right', flexShrink: 1 },
-  chatBadge: {
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 8,
-    backgroundColor: colors.goldSoft,
-    borderWidth: 1,
-    borderColor: colors.goldLine,
-  },
-  chatBadgeText: { color: palette.gold, fontSize: 9, fontFamily: fonts.black },
-  subtitle: { color: palette.muted, fontSize: 11, marginTop: 3, textAlign: 'right' },
-  typingText: { color: palette.teal, fontFamily: fonts.semibold },
+  title: { flexShrink: 1, textAlign: 'right' },
+  subtitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'flex-end', marginTop: 1 },
+  subtitle: { flexShrink: 1 },
   onlineDot: {
     position: 'absolute',
     bottom: 0,
@@ -878,16 +888,6 @@ const styles = StyleSheet.create({
     backgroundColor: palette.success,
     borderWidth: 2,
     borderColor: palette.background,
-  },
-  headerAction: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: palette.surface,
-    borderWidth: 1,
-    borderColor: palette.border,
   },
   messageList: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 14, paddingVertical: 16 },
   messageRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, maxWidth: '94%', marginBottom: 8 },
@@ -915,20 +915,21 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: radius.lg,
     borderWidth: 1,
-    ...shadow.card,
   },
   mediaBubble: { paddingHorizontal: 10, paddingVertical: 10 },
   ownBubble: {
     alignSelf: 'flex-end',
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
+    backgroundColor: 'rgba(169, 71, 245, 0.08)',
+    borderColor: 'rgba(169, 71, 245, 0.55)',
     borderBottomRightRadius: 6,
+    overflow: 'hidden',
   },
   otherBubble: {
     alignSelf: 'flex-start',
-    backgroundColor: palette.surface,
-    borderColor: palette.border,
+    backgroundColor: colors.surfaceGlass,
+    borderColor: colors.borderSoft,
     borderBottomLeftRadius: 6,
+    overflow: 'hidden',
   },
   senderName: { color: palette.gold, fontSize: 11, fontFamily: fonts.bold, marginBottom: 4, textAlign: 'right' },
   messageText: { color: palette.text, fontSize: 14.5, lineHeight: 22, textAlign: 'right' },
@@ -970,9 +971,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 5,
     borderRadius: 20,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: palette.border,
+    borderColor: colors.glassEdge,
   },
   dayLabel: { color: palette.muted, fontSize: 10.5, fontFamily: fonts.bold },
   typingBubbleRow: { alignSelf: 'flex-start', marginTop: 4, marginBottom: 8 },
@@ -983,9 +984,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
     borderRadius: 18,
-    backgroundColor: palette.surface,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: palette.border,
+    borderColor: colors.glassEdge,
   },
   typingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palette.teal },
   typingDotMid: { opacity: 0.55 },
@@ -1019,10 +1020,13 @@ const styles = StyleSheet.create({
   startOfChat: { color: palette.muted, fontSize: 10.5, textAlign: 'center', marginVertical: 10 },
   panel: {
     maxHeight: 310,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.sheet,
     borderTopWidth: 1,
-    borderTopColor: palette.border,
+    borderTopColor: colors.glassEdge,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
     paddingTop: 12,
+    overflow: 'hidden',
   },
   panelHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 10 },
   panelTitle: { color: palette.text, fontSize: 15, fontFamily: fonts.bold },
@@ -1035,9 +1039,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: palette.elevated,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: palette.border,
+    borderColor: colors.borderSoft,
   },
   packTabActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   packTabEmoji: { fontSize: 15 },
@@ -1050,9 +1054,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 18,
-    backgroundColor: palette.elevated,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: palette.border,
+    borderColor: colors.borderSoft,
   },
   stickerCellEmoji: { fontSize: 32 },
   stickerCellImage: { width: 46, height: 46 },
@@ -1062,9 +1066,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
     borderRadius: 18,
-    backgroundColor: palette.elevated,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: palette.border,
+    borderColor: colors.borderSoft,
   },
   giftCellDisabled: { opacity: 0.45 },
   giftCellName: { color: palette.text, fontSize: 10.5, fontFamily: fonts.semibold, marginTop: 6, maxWidth: 78, textAlign: 'center' },
@@ -1074,9 +1078,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 8,
-    backgroundColor: palette.surface,
+    backgroundColor: colors.sheet,
     borderTopWidth: 1,
-    borderTopColor: palette.border,
+    borderTopColor: colors.glassEdge,
   },
   emojiTrayTitle: { color: palette.muted, fontSize: 10.5, fontFamily: fonts.bold, marginBottom: 10, textAlign: 'right' },
   emojiGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6 },
@@ -1107,9 +1111,9 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surfaceGlass,
     borderTopWidth: 1,
-    borderTopColor: palette.border,
+    borderTopColor: colors.glassLine,
   },
   pricingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palette.gold },
   pricingText: { flex: 1, color: palette.gold, fontSize: 11, textAlign: 'right', fontFamily: fonts.semibold },
@@ -1119,9 +1123,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 22,
-    backgroundColor: palette.surface,
+    backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: palette.border,
+    borderColor: colors.borderSoft,
   },
   toolButtonActive: { borderColor: colors.goldLine, backgroundColor: colors.goldSoft },
   inputShell: {
@@ -1130,9 +1134,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: palette.border,
-    backgroundColor: palette.surface,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceGlass,
     paddingLeft: 4,
+    overflow: 'hidden',
   },
   input: {
     flex: 1,
@@ -1146,14 +1151,19 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     backgroundColor: 'transparent',
   },
-  sendButton: {
+  sendButtonShell: {
     width: 48,
     height: 48,
+    borderRadius: 24,
+    ...shadow.primary,
+  },
+  sendButton: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 24,
-    backgroundColor: palette.primary,
-    ...shadow.card,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
   },
   sendDisabled: { opacity: 0.45 },
   emojiToggle: { width: 42, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 21 },
