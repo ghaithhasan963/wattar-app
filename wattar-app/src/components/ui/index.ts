@@ -15,4 +15,20 @@ export { EmptyState, Reveal, Skeleton } from './Feedback';
 export { Screen, AmbientBackdrop } from './Screen';
 export type { AmbientVariant } from './Screen';
 export { GlowBadge, GradientBorder, IconTile, PressableScale, StatPill } from './Decor';
+export { Icon3D } from './Icon3D';
+export type { Icon3DName } from './Icon3D';
+export {
+  IconChatGlow,
+  IconFlameGlow,
+  IconGamepad,
+  IconGemGlow,
+  IconGift,
+  IconHeadphonesGlow,
+  IconHeartWings,
+  IconLiveGlow,
+  IconMicGlow,
+  IconStarGlow,
+  IconTasks,
+  IconUsersGlow,
+} from './BrandIcons';
 export { Sheet } from './Sheet';

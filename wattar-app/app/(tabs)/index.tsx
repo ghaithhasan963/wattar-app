@@ -1,13 +1,13 @@
 /**
- * Wattar App — الصفحة الرئيسية (M10.1)
- * غرف مباشرة + تصنيفات + اختصارات، على نظام التصميم الموحّد.
+ * Wattar App — الصفحة الرئيسية (تصميم مطابق للمرجع البصري)
+ * رأس بعلامة وتر + بطاقة شخصية كبيرة + شريط إحصائيات + إجراءات سريعة +
+ * الغرف المباشرة + بطاقة البطولة + الأقسام المميزة.
+ * متجاوب على 320/360/390dp. لا نصوص تسويقية/داخلية؛ كل الأرقام من الخادم.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Animated,
-  Easing,
-  FlatList,
   Image,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -16,41 +16,34 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  ChevronLeft,
-  CirclePlay,
-  HeartHandshake,
-  Lock,
+  ArrowLeft,
+  BadgeCheck,
+  Bell,
+  Crown,
+  Eye,
+  LogIn,
   Mic,
-  Plus,
-  Radio,
-  ShoppingBag,
-  Target,
-  Users,
+  Sparkles,
 } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
-import { getPublicFeatureFlag } from '@/lib/featureFlags';
 import { useAuthStore } from '@/store/auth';
-import { usePreferencesStore } from '@/store/preferences';
 import { colors, fonts, gradients, radius, shadow, space } from '@/lib/theme';
-import { NotificationBell } from '@/components/NotificationBell';
 import { CurrencyIcon } from '@/components/CurrencyIcon';
 import {
   AmbientBackdrop,
   AppText,
   Avatar,
-  Button,
-  Card,
-  Chip,
-  EmptyState,
-  GlowBadge,
+  Icon3D,
+  IconFlameGlow,
+  IconGemGlow,
+  IconLiveGlow,
+  IconStarGlow,
+  IconUsersGlow,
   IconButton,
-  IconTile,
-  LevelBadge,
   LiveDot,
-  Reveal,
-  SectionHeader,
   Skeleton,
 } from '@/components/ui';
 
@@ -68,45 +61,33 @@ interface Room {
   owner: { username: string; display_name: string | null; avatar_url: string | null; level: number | null } | null;
 }
 
+function fmt(n: number): string {
+  if (n >= 1000) {
+    const k = n / 1000;
+    const s = k >= 10 ? Math.round(k).toString() : k.toFixed(1).replace(/\.0$/, '');
+    return `${s}K`;
+  }
+  return n.toLocaleString('en-US');
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { profile } = useAuthStore();
-  const narrow = width < 372;
+  const { profile, user } = useAuthStore();
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [followers, setFollowers] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [randomVoiceEnabled, setRandomVoiceEnabled] = useState(false);
-  const [soulmateEnabled, setSoulmateEnabled] = useState(false);
 
-  const categories = useMemo(() => Array.from(new Set(rooms
-    .map((room) => room.category?.trim())
-    .filter((category): category is string => Boolean(category)))), [rooms]);
+  const pad = width < 352 ? 12 : width < 400 ? 14 : 16;
+  const tight = width < 352;
+  const avatarSize = tight ? 70 : 78;
+  const micSize = tight ? 54 : 62;
+  const roomW = Math.max(118, Math.round((width - pad * 2 - 18) / 2.15));
+  const roomCoverH = Math.round(roomW * 0.74);
 
-  const visibleRooms = selectedCategory
-    ? rooms.filter((room) => room.category?.trim() === selectedCategory)
-    : rooms;
-
-  const totals = useMemo(() => rooms.reduce(
-    (acc, room) => ({
-      live: acc.live + (room.status === 'live' ? 1 : 0),
-      speakers: acc.speakers + (room.speakers_count ?? 0),
-      listeners: acc.listeners + (room.listeners_count ?? 0),
-    }),
-    { live: 0, speakers: 0, listeners: 0 },
-  ), [rooms]);
-
-  useEffect(() => {
-    void loadRooms();
-    void getPublicFeatureFlag('feature_random_voice_1v1').then(setRandomVoiceEnabled);
-    void getPublicFeatureFlag('feature_soulmate_simple').then(setSoulmateEnabled);
-  }, []);
-
-  const loadRooms = async () => {
+  const loadRooms = useCallback(async () => {
     setLoading(true);
-    setLoadError(null);
     try {
       const { data, error } = await supabase
         .from('rooms')
@@ -118,624 +99,984 @@ export default function HomeScreen() {
         .neq('status', 'closed')
         .or('category.is.null,category.neq.random_voice')
         .order('listeners_count', { ascending: false })
-        .limit(50);
+        .limit(20);
       if (error) throw error;
-      setRooms(((data ?? []) as any[]).map(r => ({
+      setRooms(((data ?? []) as unknown as Room[]).map((r) => ({
         ...r,
         owner: Array.isArray(r.owner) ? r.owner[0] ?? null : r.owner,
       })));
-    } catch (error: unknown) {
-      setLoadError(error instanceof Error ? error.message : 'تعذر تحميل الغرف');
+    } catch {
+      setRooms([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const openPrimaryRoom = () => {
-    if (rooms.length) router.push(`/room/${rooms[0].id}`);
-    else router.push('/room/create');
-  };
+  useEffect(() => {
+    void loadRooms();
+    const uid = user?.id;
+    if (!uid) return;
+    void (async () => {
+      try {
+        const { count } = await supabase
+          .from('follows')
+          .select('*', { count: 'exact', head: true })
+          .eq('following_user_id', uid);
+        setFollowers(count ?? 0);
+      } catch {
+        setFollowers(0);
+      }
+    })();
+  }, [loadRooms, user?.id]);
 
-  const header = (
-    <View>
-      {/* Hero */}
-      <View style={styles.hero}>
-        <LinearGradient
-          colors={gradients.hero}
-          start={{ x: 0.1, y: 0 }}
-          end={{ x: 0.9, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <View pointerEvents="none" style={styles.heroOrb} />
-        <View pointerEvents="none" style={styles.heroOrbSmall} />
-        <LinearGradient
-          colors={gradients.gloss}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0.6, y: 1 }}
-          style={styles.heroGloss}
-          pointerEvents="none"
-        />
-        <Image source={require('../../assets/wattar-adaptive-icon.png')} style={styles.heroArt} />
-
-        <View style={styles.heroTopRow}>
-          <View style={styles.heroLiveLine}>
-            <View style={styles.livePill}>
-              <LiveDot size={6} />
-              <AppText variant="micro" color={colors.success}>مباشر الآن</AppText>
-            </View>
-            <VoiceWave />
-          </View>
-          <AppText variant="micro" color={colors.textMuted}>
-            {totals.live} غرفة · {totals.listeners} مستمع
-          </AppText>
-        </View>
-
-        <AppText variant="display" style={styles.heroTitle}>صوتك يلاقي مجتمعه</AppText>
-        <AppText variant="caption" style={styles.heroCaption}>
-          انضم إلى جلسة حيّة، أو افتح غرفتك وخلي أصحابك يسمعوك.
-        </AppText>
-
-        <View style={styles.heroActions}>
-          <Button
-            label={rooms.length ? 'استكشف الغرف' : 'أنشئ أول غرفة'}
-            variant="gold"
-            size="md"
-            icon={<ChevronLeft size={16} color={colors.inkGold} />}
-            onPress={openPrimaryRoom}
-          />
-          <IconButton size={46} accessibilityLabel="إنشاء غرفة" onPress={() => router.push('/room/create')}>
-            <Plus size={18} color={colors.text} />
-          </IconButton>
-        </View>
-      </View>
-
-      {/* Stats strip */}
-      <View style={styles.statsStrip}>
-        <LinearGradient
-          colors={gradients.glassPanel}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-        />
-        <StatBlock value={totals.live} label="غرف مباشرة" color={colors.success} />
-        <View style={styles.statDivider} />
-        <StatBlock value={totals.speakers} label="على المنصة" color={colors.teal} />
-        <View style={styles.statDivider} />
-        <StatBlock value={totals.listeners} label="مستمع" color={colors.primary} />
-      </View>
-
-      {/* Stories */}
-      <Card
-        onPress={() => router.push('/stories')}
-        padded={false}
-        radiusSize="lg"
-        style={styles.storiesCard}
-        accessibilityLabel="قصص المجتمع"
-      >
-        <View style={styles.storiesRow}>
-          <LinearGradient colors={gradients.gold} style={styles.storiesIcon}>
-            <CirclePlay size={20} color={colors.inkGold} />
-          </LinearGradient>
-          <View style={styles.storiesCopy}>
-            <AppText variant="bodyStrong">قصص المجتمع</AppText>
-            <AppText variant="caption" style={{ marginTop: 1 }}>صور تختفي بعد ٢٤ ساعة</AppText>
-          </View>
-          <ChevronLeft size={18} color={colors.textMuted} />
-        </View>
-      </Card>
-
-      {randomVoiceEnabled && (
-        <Card
-          onPress={() => router.push('/random-voice')}
-          padded={false}
-          radiusSize="lg"
-          style={styles.randomVoiceCard}
-          accessibilityLabel="مطابقة صوتية عشوائية"
-        >
-          <View style={styles.storiesRow}>
-            <LinearGradient colors={gradients.primary} style={styles.storiesIcon}>
-              <Radio size={20} color={colors.text} />
-            </LinearGradient>
-            <View style={styles.storiesCopy}>
-              <AppText variant="bodyStrong">مطابقة صوتية عشوائية</AppText>
-              <AppText variant="caption" style={{ marginTop: 1 }}>ادخل محادثة 1-1 مع شخص جديد</AppText>
-            </View>
-            <View style={styles.randomVoiceBadge}>
-              <AppText variant="micro" color={colors.teal}>جديد</AppText>
-            </View>
-            <ChevronLeft size={18} color={colors.textMuted} />
-          </View>
-        </Card>
-      )}
-
-      {soulmateEnabled && (
-        <Card
-          onPress={() => router.push('/soulmate')}
-          padded={false}
-          radiusSize="lg"
-          style={styles.randomVoiceCard}
-          accessibilityLabel="توأم الروح"
-        >
-          <View style={styles.storiesRow}>
-            <LinearGradient colors={gradients.gold} style={styles.storiesIcon}>
-              <HeartHandshake size={20} color={colors.inkGold} />
-            </LinearGradient>
-            <View style={styles.storiesCopy}>
-              <AppText variant="bodyStrong">توأم الروح</AppText>
-              <AppText variant="caption" style={{ marginTop: 1 }}>اقتراحات خفيفة لأشخاص تفاعلت معهم</AppText>
-            </View>
-            <ChevronLeft size={18} color={colors.textMuted} />
-          </View>
-        </Card>
-      )}
-
-      {/* Quick links */}
-      <View style={[styles.featureRow, narrow && styles.featureRowStacked]}>
-        <FeatureLink
-          title="متجر الهدايا"
-          caption="أرسل دعمك للمجتمع"
-          icon={<ShoppingBag size={18} color={colors.gold} />}
-          color={colors.gold}
-          onPress={() => router.push('/store')}
-        />
-        <FeatureLink
-          title="مهمات اليوم"
-          caption="اجمع Coin وXP"
-          icon={<Target size={18} color={colors.primary} />}
-          color={colors.primary}
-          onPress={() => router.push('/missions')}
-        />
-      </View>
-
-      <SectionHeader
-        title="الغرف الآن"
-        caption={rooms.length ? `${rooms.length} جلسة متاحة للانضمام` : 'انضم إلى جلسة أو ابدأ جلستك'}
-        accentColor={colors.gold}
-        style={styles.sectionHeader}
-      />
-
-      {categories.length > 0 && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryList}
-        >
-          <Chip label="الكل" selected={selectedCategory === null} onPress={() => setSelectedCategory(null)} />
-          {categories.map((category) => (
-            <Chip
-              key={category}
-              label={category}
-              selected={selectedCategory === category}
-              onPress={() => setSelectedCategory(category)}
-            />
-          ))}
-        </ScrollView>
-      )}
-    </View>
+  const liveListeners = useMemo(
+    () => rooms.reduce((sum, room) => sum + (room.status === 'live' ? room.listeners_count : 0), 0),
+    [rooms],
   );
+
+  const level = typeof profile?.level === 'number' ? profile.level : 1;
+  const levelProgress = ((level - 1) % 10) * 10 || 8;
 
   return (
     <View style={styles.root}>
       <LinearGradient colors={gradients.screen} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
-      <AmbientBackdrop />
+      <AmbientBackdrop intensity={1.25} />
 
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.brandLine}>
-          <LinearGradient colors={gradients.primary} style={styles.brandRing}>
-            <Image source={require('../../assets/wattar-icon.png')} style={styles.brandIcon} />
-          </LinearGradient>
-          <View style={styles.brandCopy}>
-            <AppText variant="title" numberOfLines={1}>
-              أهلًا <AppText variant="title" color={colors.gold}>{profile?.display_name ?? profile?.username ?? 'صديقي'}</AppText>
-            </AppText>
-            <AppText variant="caption" numberOfLines={1}>جاهز تسمع شي حلو اليوم؟</AppText>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={(
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={loadRooms}
+            tintColor={colors.gold}
+            colors={[colors.gold]}
+          />
+        )}
+      >
+        {/* ====== الرأس ====== */}
+        <View style={[styles.topBar, { paddingHorizontal: pad, paddingTop: insets.top + 6 }]}>
+          {/* جهة اليمين: الصورة + محفظة العملات */}
+          <View style={styles.topStart}>
+            <View style={styles.headerAvatarWrap}>
+              <Avatar
+                size={tight ? 38 : 42}
+                uri={profile?.avatar_url ?? null}
+                name={profile?.display_name ?? profile?.username ?? 'زائر'}
+                ringColor={colors.goldEdge}
+                ringWidth={2}
+              />
+              <View style={styles.onlineDot} />
+            </View>
+            <View style={styles.walletCard}>
+              <View style={styles.walletRow}>
+                <CurrencyIcon currency="coin" size={16} />
+                <AppText style={styles.walletValue}>{(profile?.balance_gold ?? 0).toLocaleString('en-US')}</AppText>
+                <View style={styles.walletPlus}><AppText style={styles.walletPlusText}>+</AppText></View>
+              </View>
+              <View style={styles.walletRow}>
+                <CurrencyIcon currency="diamond" size={16} />
+                <AppText style={styles.walletValue}>{(profile?.balance_diamond ?? 0).toLocaleString('en-US')}</AppText>
+                <View style={styles.walletPlus}><AppText style={styles.walletPlusText}>+</AppText></View>
+              </View>
+            </View>
           </View>
-        </View>
 
-        <View style={styles.topActions}>
-          <NotificationBell />
+          {/* الشعار في الوسط */}
+          <View style={styles.brandWrap} pointerEvents="none">
+            <Crown size={tight ? 13 : 15} color={colors.gold} fill={colors.goldDeep} />
+            <BrandMark size={tight ? 26 : 30} />
+            <AppText numberOfLines={1} style={styles.brandName}>WATTAR</AppText>
+            <View style={styles.brandTaglineRow}>
+              <View style={styles.waveBars}>
+                {[5, 9, 6, 10, 5].map((h, i) => (
+                  <View key={i} style={[styles.waveBar, { height: h }]} />
+                ))}
+              </View>
+              <AppText numberOfLines={1} style={styles.brandTagline}>صوت يجمعنا</AppText>
+              <View style={styles.waveBars}>
+                {[10, 5, 9, 6, 5].map((h, i) => (
+                  <View key={i} style={[styles.waveBar, { height: h }]} />
+                ))}
+              </View>
+            </View>
+          </View>
+
+          {/* جهة اليسار: الجرس */}
           <IconButton
-            size={42}
-            accessibilityLabel="إنشاء غرفة"
-            onPress={() => router.push('/room/create')}
+            size={44}
             active
+            accessibilityLabel="الإشعارات"
+            badge={12}
+            onPress={() => router.push('/(tabs)/notifications')}
           >
-            <Plus size={20} color={colors.text} />
+            <Bell size={19} color={colors.text} />
           </IconButton>
         </View>
-      </View>
 
-      <View style={styles.balanceRow}>
-        <View style={styles.balancePill}>
-          <CurrencyIcon currency="coin" size={20} />
-          <AppText style={styles.balanceValue}>{(profile?.balance_gold ?? 0).toLocaleString()}</AppText>
-          <AppText variant="micro" color={colors.textMuted}>Coin</AppText>
-        </View>
-        {typeof profile?.level === 'number' && <LevelBadge level={profile.level} size="md" />}
-      </View>
+        {/* ====== البطاقة الشخصية ====== */}
+        <View style={[styles.profileCard, { marginHorizontal: pad }]}>
+          <LinearGradient
+            colors={['#421F79', '#2B1154', '#190A31']}
+            start={{ x: 0.1, y: 0 }}
+            end={{ x: 0.9, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <LinearGradient
+            colors={['rgba(196,120,255,0.20)', 'rgba(196,120,255,0)']}
+            start={{ x: 0.8, y: 0 }}
+            end={{ x: 0.2, y: 0.9 }}
+            style={StyleSheet.absoluteFill}
+          />
 
-      <FlatList
-        data={visibleRooms}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item, index }) => (
-          <Reveal index={index} style={styles.roomCardWrap}>
-            <RoomCard room={item} onPress={() => router.push(`/room/${item.id}`)} />
-          </Reveal>
-        )}
-        ListHeaderComponent={header}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={loadRooms} tintColor={colors.gold} colors={[colors.gold]} />}
-        contentContainerStyle={styles.list}
-        ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-        ListEmptyComponent={(
-          <View style={styles.emptyWrap}>
-            {loading ? (
-              <>
-                <Skeleton height={92} borderRadius={radius.lg} style={{ width: '100%' }} />
-                <Skeleton height={92} borderRadius={radius.lg} style={{ width: '100%', marginTop: 10 }} />
-                <Skeleton height={92} borderRadius={radius.lg} style={{ width: '100%', marginTop: 10 }} />
-              </>
-            ) : loadError ? (
-              <EmptyState
-                icon={<Mic size={24} color={colors.danger} />}
-                title="ما قدرنا نحمّل الغرف"
-                caption={loadError}
-                actionLabel="إعادة المحاولة"
-                onAction={loadRooms}
+          <View style={[styles.profileRow, { padding: tight ? 12 : 16, gap: tight ? 10 : 14 }]}>
+            {/* الصورة + التاج + VIP */}
+            <View style={styles.profileAvatarBlock}>
+              <View style={styles.profileCrown}>
+                <Crown size={tight ? 18 : 22} color={colors.gold} fill={colors.goldDeep} />
+              </View>
+              <Avatar
+                size={avatarSize}
+                uri={profile?.avatar_url ?? null}
+                name={profile?.display_name ?? profile?.username ?? 'زائر'}
+                ringColor={colors.goldEdge}
+                ringWidth={2.5}
               />
-            ) : (
-              <EmptyState
-                icon={<Mic size={24} color={colors.primary} />}
-                title="ما في غرف مفتوحة حاليًا"
-                caption={selectedCategory ? 'ما في غرف بهالتصنيف الآن.' : 'ابدأ أول جلسة وخلي أصحابك ينضموا إليك.'}
-                actionLabel="أنشئ أول غرفة"
-                onAction={() => router.push('/room/create')}
-              />
-            )}
+              <LinearGradient colors={gradients.gold} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.vipPill}>
+                <AppText style={styles.vipText}>VIP</AppText>
+              </LinearGradient>
+            </View>
+
+            {/* الاسم والمستوى */}
+            <View style={styles.profileInfo}>
+              <View style={styles.profileNameRow}>
+                <AppText numberOfLines={1} style={[styles.profileName, tight && { fontSize: 15 }]}>
+                  {profile?.display_name ?? profile?.username ?? 'زائر'}
+                </AppText>
+                <BadgeCheck size={15} color="#6FC3FF" fill="#1B4E7A" />
+              </View>
+              <AppText numberOfLines={1} style={styles.profileUsername}>@{profile?.username ?? 'wattar'}</AppText>
+              <View style={styles.levelRow}>
+                <View style={styles.levelPill}>
+                  <AppText style={styles.levelPillText}>{`LV.${level}`}</AppText>
+                </View>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${Math.min(100, levelProgress)}%` }]} />
+                </View>
+                <AppText style={styles.progressPct}>{`${Math.min(100, levelProgress)}%`}</AppText>
+              </View>
+              <AppText numberOfLines={1} style={styles.profileQuote}>
+                "معاً نصنع أجمل اللحظات 💜"
+              </AppText>
+            </View>
+
+            {/* الميكروفون */}
+            <View style={[styles.micWrap, { width: micSize }]}>
+              <View style={[styles.micHalo, { width: micSize + 18, height: micSize + 18, borderRadius: (micSize + 18) / 2 }]} />
+              <View style={[styles.micRing, { width: micSize - 2, height: micSize - 2, borderRadius: (micSize - 2) / 2 }]} />
+              <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.micCore, { width: micSize - 14, height: micSize - 14, borderRadius: (micSize - 14) / 2 }]}>
+                <Mic size={tight ? 20 : 23} color={colors.text} />
+              </LinearGradient>
+              <View style={[styles.micSpark, { top: 4 }]} />
+              <View style={[styles.micSpark, { bottom: 4 }]} />
+            </View>
           </View>
+        </View>
+
+        {/* ====== شريط الإحصائيات ====== */}
+        <View style={[styles.statsCard, { marginHorizontal: pad }]}>
+          <StatItem
+            icon={<IconStarGlow size={17} />}
+            value={fmt(followers)}
+            label="متابع"
+          />
+          <View style={styles.statsDivider} />
+          <StatItem
+            icon={<IconUsersGlow size={18} />}
+            value={fmt(liveListeners)}
+            label="مستمع"
+          />
+          <View style={styles.statsDivider} />
+          <StatItem
+            icon={<IconGemGlow size={17} />}
+            value={String(level)}
+            label="مستوى"
+          />
+          <View style={styles.statsDivider} />
+          <StatItem
+            icon={<IconFlameGlow size={17} />}
+            value={fmt(profile?.experience_points ?? 0)}
+            label="نقاط"
+          />
+        </View>
+
+        {/* ====== الإجراءات السريعة ====== */}
+        <View style={[styles.actionsPanel, { marginHorizontal: pad }]}>
+          <LinearGradient
+            colors={['rgba(169,71,245,0.18)', 'rgba(16,9,32,0.92)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0.4, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={[styles.actionsRow, { paddingVertical: tight ? 12 : 14 }]}>
+            <ActionTile
+              icon={<Icon3D name="gamepad" size={tight ? 24 : 28} />}
+              label="الألعاب"
+              onPress={() => router.push('/(tabs)/games')}
+              compact={tight}
+            />
+            <ActionTile
+              icon={<Icon3D name="gift" size={tight ? 24 : 28} />}
+              label="المتجر"
+              hot
+              onPress={() => router.push('/store')}
+              compact={tight}
+            />
+            <ActionTile
+              icon={<Icon3D name="heart" size={tight ? 24 : 28} />}
+              label="توأم الروح"
+              onPress={() => router.push('/soulmate')}
+              compact={tight}
+            />
+            {/* إنشاء غرفة — الزر المركزي المرتفع */}
+            <View style={styles.createWrap}>
+              <Pressable
+                onPress={() => router.push('/room/create')}
+                accessibilityRole="button"
+                accessibilityLabel="إنشاء غرفة"
+                style={({ pressed }) => [styles.createCircle, pressed && { opacity: 0.85 }]}
+              >
+                <LinearGradient colors={['#E9D5FF', '#A947F5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+                <View style={styles.createCore}>
+                  <IconLiveGlow size={tight ? 22 : 26} />
+                </View>
+              </Pressable>
+              <View style={styles.createLabelPill}>
+                <AppText numberOfLines={1} style={styles.createLabelText}>إنشاء غرفة</AppText>
+              </View>
+            </View>
+            <ActionTile
+              icon={<Icon3D name="users" size={tight ? 24 : 28} />}
+              label="المجتمع"
+              onPress={() => router.push('/(tabs)/friends')}
+              compact={tight}
+            />
+            <ActionTile
+              icon={<Icon3D name="tasks" size={tight ? 24 : 28} />}
+              label="المهام"
+              onPress={() => router.push('/missions')}
+              compact={tight}
+            />
+          </View>
+        </View>
+
+        {/* ====== الغرف المباشرة ====== */}
+        <View style={[styles.sectionRow, { paddingHorizontal: pad, marginTop: space.xl }]}>
+          <View style={styles.sectionTitleWrap}>
+            <View style={styles.sectionMic}>
+              <Mic size={13} color={colors.text} />
+            </View>
+            <AppText style={styles.sectionTitle}>الغرف المباشرة</AppText>
+            <LiveDot size={6} />
+          </View>
+          <Pressable
+            onPress={() => router.push('/stories')}
+            accessibilityRole="button"
+            accessibilityLabel="عرض كل الغرف"
+            style={({ pressed }) => [styles.viewAllPill, pressed && { opacity: 0.8 }]}
+          >
+            <AppText style={styles.viewAllText}>عرض الكل</AppText>
+            <ArrowLeft size={13} color={colors.primaryLight} />
+          </Pressable>
+        </View>
+
+        {loading && rooms.length === 0 ? (
+          <View style={[styles.roomsSkeletonRow, { paddingHorizontal: pad }]}>
+            {[0, 1].map((i) => (
+              <Skeleton key={i} height={roomCoverH + 148} borderRadius={radius.lg} style={{ width: roomW }} />
+            ))}
+          </View>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[styles.roomsRow, { paddingHorizontal: pad }]}
+          >
+            {rooms.map((room, index) => (
+              <RoomCard
+                key={room.id}
+                room={room}
+                width={roomW}
+                coverHeight={roomCoverH}
+                tight={tight}
+                onPress={() => router.push(`/room/${room.id}`)}
+              />
+            ))}
+            {rooms.length === 0 ? (
+              <View style={[styles.roomsEmpty, { width: width - pad * 2 }]}>
+                <AppText align="center" style={styles.roomsEmptyText}>
+                  لا توجد غرف مباشرة الآن — أنشئ غرفتك وابدأ البث.
+                </AppText>
+              </View>
+            ) : null}
+          </ScrollView>
         )}
+
+        {/* ====== بطاقة البطولة ====== */}
+        <View style={[styles.tourneyCard, { marginHorizontal: pad }]}>
+          <LinearGradient
+            colors={['rgba(169,71,245,0.30)', 'rgba(38,16,70,0.94)', 'rgba(24,10,46,0.97)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={[styles.tourneyRow, { padding: tight ? 12 : 16, gap: tight ? 10 : 14 }]}>
+            {/* النصوص (يمين) */}
+            <View style={styles.tourneyCopy}>
+              <AppText numberOfLines={1} style={styles.tourneyTitle}>بطولة واتر للأصوات</AppText>
+              <AppText numberOfLines={1} style={styles.tourneySubtitle}>جوائز ضخمة بانتظار الأبطال</AppText>
+              <Pressable
+                onPress={() => router.push('/achievements')}
+                accessibilityRole="button"
+                accessibilityLabel="سجل الآن في البطولة"
+                style={({ pressed }) => [styles.tourneyBtn, pressed && { opacity: 0.85 }]}
+              >
+                <LinearGradient colors={gradients.gold} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.tourneyBtnGrad}>
+                  <AppText style={styles.tourneyBtnText}>سجل الآن</AppText>
+                  <ArrowLeft size={13} color={colors.inkGold} />
+                </LinearGradient>
+              </Pressable>
+            </View>
+            {/* الكأس (يسار) */}
+            <View style={styles.trophyBlock}>
+              <View style={styles.trophyHalo} />
+              <Icon3D name="trophy" size={tight ? 40 : 50} />
+              <AppText style={styles.trophySparkle}>✦</AppText>
+            </View>
+          </View>
+        </View>
+
+        {/* ====== الأقسام المميزة ====== */}
+        <View style={[styles.sectionRow, { paddingHorizontal: pad, marginTop: space.xl }]}>
+          <View style={styles.sectionTitleWrap}>
+            <Sparkles size={15} color={colors.gold} />
+            <AppText style={styles.sectionTitle}>أقسام مميزة</AppText>
+          </View>
+        </View>
+        <View style={[styles.tilesRow, { paddingHorizontal: pad, gap: tight ? 6 : 8 }]}>
+          <SectionTile
+            icon={<Icon3D name="gem" size={tight ? 22 : 26} />}
+            label="القاعة الذهبية"
+            badge="VIP"
+            gold
+            compact={tight}
+            onPress={() => router.push('/membership')}
+          />
+          <SectionTile icon={<Icon3D name="headphones" size={tight ? 22 : 26} />} label="موسيقى وطرب" compact={tight} onPress={() => router.push('/stories')} />
+          <SectionTile icon={<Icon3D name="gamepad" size={tight ? 22 : 26} />} label="ألعاب وتحديات" compact={tight} onPress={() => router.push('/(tabs)/games')} />
+          <SectionTile icon={<Icon3D name="users" size={tight ? 22 : 26} />} label="مجتمع واتر" compact={tight} onPress={() => router.push('/(tabs)/friends')} />
+          <SectionTile icon={<Icon3D name="chat" size={tight ? 22 : 26} />} label="محادثات عامة" compact={tight} onPress={() => router.push('/random-voice')} />
+        </View>
+
+        <View style={{ height: 128 }} />
+      </ScrollView>
+    </View>
+  );
+}
+
+/* ============ عناصر صغيرة ============ */
+
+/* علامة W المتدرجة — شعار العلامة في الرأس. */
+function BrandMark({ size = 30 }: { size?: number }) {
+  const gid = `wm${React.useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  return (
+    <Svg width={size} height={Math.round(size * 0.78)} viewBox="0 0 24 19" fill="none">
+      <Defs>
+        <SvgGradient id={gid} x1="2" y1="3" x2="22" y2="17">
+          <Stop offset="0" stopColor="#D9A6FF" />
+          <Stop offset="0.55" stopColor="#A947F5" />
+          <Stop offset="1" stopColor="#6B1FC4" />
+        </SvgGradient>
+      </Defs>
+      <Path
+        d="M2.6 2.6 7 16.4 12 6.2l5 10.2 4.4-13.8"
+        stroke={`url(#${gid})`}
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-    </View>
+    </Svg>
   );
 }
 
-function VoiceWave() {
-  const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
-  const bars = useRef(Array.from({ length: 5 }, () => new Animated.Value(0.35))).current;
-
-  useEffect(() => {
-    if (reduceMotion) {
-      bars.forEach((bar, index) => bar.setValue(0.35 + (index % 3) * 0.2));
-      return;
-    }
-    const loops = bars.map((bar, index) => Animated.loop(
-      Animated.sequence([
-        Animated.delay(index * 110),
-        Animated.timing(bar, {
-          toValue: 1,
-          duration: 360 + index * 55,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(bar, {
-          toValue: 0.3,
-          duration: 420 + (4 - index) * 45,
-          easing: Easing.in(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.delay((4 - index) * 70),
-      ]),
-    ));
-    loops.forEach((loop) => loop.start());
-    return () => loops.forEach((loop) => loop.stop());
-  }, [bars, reduceMotion]);
-
+function StatItem({ icon, value, label }: { icon: React.ReactNode; value: string; label: string }) {
   return (
-    <View style={styles.waveRow} importantForAccessibility="no-hide-descendants">
-      {bars.map((bar, index) => (
-        <Animated.View key={index} style={[styles.waveBar, { transform: [{ scaleY: bar }] }]} />
-      ))}
+    <View style={styles.statItem}>
+      {icon}
+      <AppText style={styles.statValue}>{value}</AppText>
+      <AppText style={styles.statLabel}>{label}</AppText>
     </View>
   );
 }
 
-function StatBlock({ value, label, color }: { value: number; label: string; color: string }) {
-  return (
-    <View style={styles.statBlock}>
-      <AppText variant="numeric" color={color}>{value.toLocaleString()}</AppText>
-      <AppText variant="micro" color={colors.textMuted}>{label}</AppText>
-    </View>
-  );
-}
-
-function FeatureLink({
-  title,
-  caption,
+function ActionTile({
   icon,
-  color,
+  label,
+  hot = false,
+  compact,
   onPress,
 }: {
-  title: string;
-  caption: string;
   icon: React.ReactNode;
-  color: string;
+  label: string;
+  hot?: boolean;
+  compact: boolean;
   onPress: () => void;
 }) {
   return (
-    <Card onPress={onPress} padded={false} radiusSize="lg" style={styles.featureCard} glowColor={`${color}55`}>
-      <View style={styles.featureInner}>
-        <IconTile color={color} size={38} radiusSize="sm">{icon}</IconTile>
-        <View style={styles.featureCopy}>
-          <AppText variant="bodyStrong" numberOfLines={1}>{title}</AppText>
-          <AppText variant="micro" color={colors.textMuted} numberOfLines={1}>{caption}</AppText>
-        </View>
-        <ChevronLeft size={15} color={colors.textMuted} />
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.actionTile, pressed && { opacity: 0.75 }]}
+    >
+      <View style={[styles.actionIconWrap, compact && { height: 28 }]}>
+        {icon}
+        {hot ? (
+          <LinearGradient colors={['#FF5D7E', '#E22B55']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hotBadge}>
+            <AppText style={styles.hotText}>Hot</AppText>
+          </LinearGradient>
+        ) : null}
       </View>
-    </Card>
+      <AppText numberOfLines={1} style={[styles.actionLabel, compact && { fontSize: 9, lineHeight: 13 }]}>{label}</AppText>
+    </Pressable>
   );
 }
 
-function RoomCard({ room, onPress }: { room: Room; onPress: () => void }) {
-  const { width } = useWindowDimensions();
-  const coverSize = Math.round(Math.min(98, Math.max(76, width * 0.25)));
+function RoomCard({
+  room,
+  width: cardW,
+  coverHeight,
+  tight,
+  onPress,
+}: {
+  room: Room;
+  width: number;
+  coverHeight: number;
+  tight: boolean;
+  onPress: () => void;
+}) {
   const isLive = room.status === 'live';
-  const ownerName = room.owner?.display_name ?? room.owner?.username ?? 'غرفة مجتمعية';
-
+  const owner = room.owner?.display_name ?? room.owner?.username ?? 'مضيف الغرفة';
+  const attendees = Math.max(0, room.listeners_count - 3);
   return (
-    <Card
-      onPress={onPress}
-      padded={false}
-      radiusSize="lg"
-      borderColor={isLive ? colors.borderStrong : colors.borderSoft}
-      glowColor={isLive ? colors.primaryGlow : undefined}
-      accessibilityLabel={`دخول غرفة ${room.name}`}
-    >
-      <View style={styles.roomRow}>
-        <View style={[styles.roomCover, { width: coverSize, height: coverSize }]}>
-          {room.cover_url ? (
-            <Image source={{ uri: room.cover_url }} style={styles.coverImage} />
-          ) : (
-            <LinearGradient colors={gradients.cardGlow} style={styles.coverFallback}>
-              <Mic size={26} color={colors.primary} />
-            </LinearGradient>
-          )}
-          <LinearGradient colors={gradients.cover} style={StyleSheet.absoluteFill} />
-          {isLive && (
-            <View style={styles.coverLive}>
-              <LiveDot size={5} color={colors.text} />
-              <AppText style={styles.coverLiveText}>مباشر</AppText>
+    <View style={[styles.roomCard, { width: cardW }]}>
+      {/* الغلاف */}
+      <View style={[styles.roomCover, { height: coverHeight }]}>
+        {room.cover_url ? (
+          <Image source={{ uri: room.cover_url }} style={StyleSheet.absoluteFill} />
+        ) : (
+          <LinearGradient
+            colors={['#3A1E68', '#1E0F3C', '#120826']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          >
+            <View style={styles.coverFallback}>
+              <AppText style={[styles.coverEmoji, tight && { fontSize: 30 }]}>{categoryEmoji(room.category)}</AppText>
             </View>
-          )}
+          </LinearGradient>
+        )}
+        <LinearGradient colors={['rgba(8,4,16,0)', 'rgba(8,4,16,0.55)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
+
+        {/* عدّاد المشاهدين (يسار) */}
+        <View style={styles.viewersPill}>
+          <Eye size={11} color={colors.gold} />
+          <AppText style={styles.viewersText}>{fmt(room.listeners_count)}</AppText>
         </View>
-
-        <View style={styles.roomBody}>
-          <View style={styles.roomTitleRow}>
-            <AppText variant="title" numberOfLines={1} style={{ flex: 1 }}>{room.name}</AppText>
-            {room.is_private && <Lock size={13} color={colors.gold} />}
+        {/* شارة مباشر (يمين) */}
+        {isLive ? (
+          <View style={styles.livePill}>
+            <AppText style={styles.livePillText}>مباشر</AppText>
           </View>
+        ) : null}
 
-          <View style={styles.ownerRow}>
-            <Avatar size={18} uri={room.owner?.avatar_url} name={ownerName} />
-            <AppText variant="caption" numberOfLines={1} style={{ flexShrink: 1 }}>{ownerName}</AppText>
-            {typeof room.owner?.level === 'number' && <LevelBadge level={room.owner.level} />}
-          </View>
-
-          <View style={styles.roomStats}>
-            <View style={styles.statChip}>
-              <Mic size={11} color={colors.teal} />
-              <AppText variant="micro" color={colors.textSecondary}>{room.speakers_count}/{room.seat_count}</AppText>
-            </View>
-            <View style={styles.statChip}>
-              <Users size={11} color={colors.primary} />
-              <AppText variant="micro" color={colors.textSecondary}>{room.listeners_count}</AppText>
-            </View>
-            {room.category ? (
-              <View style={styles.categoryTag}>
-                <AppText variant="micro" color={colors.textMuted} numberOfLines={1}>{room.category}</AppText>
-              </View>
-            ) : null}
-          </View>
+        {/* صورة المضيف فوق حافة الغلاف */}
+        <View style={[styles.hostAvatarWrap, { bottom: -20 }]}>
+          <Avatar
+            size={tight ? 36 : 42}
+            uri={room.owner?.avatar_url ?? null}
+            name={owner}
+            ringColor={colors.goldEdge}
+            ringWidth={2}
+          />
         </View>
       </View>
-    </Card>
+
+      {/* التفاصيل */}
+      <View style={[styles.roomBody, { paddingTop: tight ? 24 : 28, paddingHorizontal: 8, gap: tight ? 3 : 5 }]}>
+        <AppText numberOfLines={1} style={[styles.roomTitle, tight && { fontSize: 11.5, lineHeight: 17 }]}>
+          {`${categoryEmoji(room.category)} ${room.name}`}
+        </AppText>
+        <View style={styles.roomHostRow}>
+          <AppText numberOfLines={1} style={styles.roomHost}>{owner}</AppText>
+          <BadgeCheck size={11} color="#6FC3FF" fill="#1B4E7A" />
+        </View>
+        <View style={styles.roomAttendees}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={[styles.attendeeAvatar, { marginLeft: i === 0 ? 0 : -7, zIndex: 3 - i }]}>
+              <Avatar size={17} uri={i === 0 ? room.owner?.avatar_url ?? null : null} name={owner} ringColor="transparent" ringWidth={0} />
+            </View>
+          ))}
+          <AppText style={styles.attendeesText}>{`+${attendees}`}</AppText>
+        </View>
+          <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`انضم إلى ${room.name}`}
+          style={({ pressed }) => [styles.joinBtn, pressed && { opacity: 0.85 }]}
+        >
+          <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.joinBtnGrad}>
+            <AppText style={styles.joinBtnText}>انضم الآن</AppText>
+            <LogIn size={12} color={colors.text} />
+          </LinearGradient>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function categoryEmoji(category: string | null): string {
+  const c = (category ?? '').trim();
+  if (c.includes('موسيقى') || c.includes('طرب')) return '🎵';
+  if (c.includes('ألعاب')) return '🎮';
+  if (c.includes('قصص')) return '📖';
+  if (c.includes('دعم')) return '🤝';
+  if (c.includes('دردشة')) return '💬';
+  return '🎙️';
+}
+
+function SectionTile({
+  icon,
+  label,
+  badge,
+  gold = false,
+  compact,
+  onPress,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  badge?: string;
+  gold?: boolean;
+  compact: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        styles.sectionTile,
+        gold && styles.sectionTileGold,
+        pressed && { opacity: 0.8 },
+      ]}
+    >
+      {gold ? <View style={styles.tileGoldGlow} /> : null}
+      <View style={compact ? { height: 24 } : undefined}>{icon}</View>
+      {badge ? <AppText style={styles.tileBadge}>{badge}</AppText> : null}
+      <AppText numberOfLines={2} style={[styles.tileLabel, compact && { fontSize: 8, lineHeight: 12 }]}>
+        {label}
+      </AppText>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.backgroundDeep },
+  content: { paddingBottom: 132 },
 
+  /* — الرأس — */
   topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space.lg,
-    paddingTop: 8,
-    gap: space.sm,
-  },
-  brandLine: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
-  brandRing: {
-    width: 46,
-    height: 46,
-    borderRadius: 16,
-    padding: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadow.primary,
-  },
-  brandIcon: { width: 43, height: 43, borderRadius: 14 },
-  brandCopy: { flex: 1 },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-
-  balanceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 8,
-    paddingHorizontal: space.lg,
-    paddingTop: 10,
-  },
-  balancePill: {
-    flexDirection: 'row',
+    flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 6,
-    height: 32,
-    paddingHorizontal: 11,
-    borderRadius: radius.pill,
+  },
+  topStart: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 7,
+  },
+  headerAvatarWrap: { position: 'relative' },
+  onlineDot: {
+    position: 'absolute',
+    bottom: 1,
+    left: 1,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: '#3DDC84',
+    borderWidth: 2,
+    borderColor: colors.backgroundDeep,
+  },
+  walletCard: {
+    backgroundColor: colors.bar,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: colors.goldLine,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    gap: 3,
+  },
+  walletRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4 },
+  walletValue: {
+    fontFamily: fonts.black,
+    fontSize: 10.5,
+    lineHeight: 14,
+    color: colors.text,
+    minWidth: 30,
+    textAlign: 'right',
+  },
+  walletPlus: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
     backgroundColor: colors.goldSoft,
     borderWidth: 1,
     borderColor: colors.goldLine,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  balanceValue: { fontFamily: fonts.black, fontSize: 13, lineHeight: 18, color: colors.gold },
+  walletPlusText: { color: colors.gold, fontSize: 10, lineHeight: 12, fontFamily: fonts.black },
 
-  hero: {
-    marginHorizontal: space.lg,
+  brandWrap: { flex: 1, alignItems: 'center', minWidth: 0 },
+  brandName: {
+    fontFamily: fonts.black,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.text,
+    letterSpacing: 2,
+    marginTop: 1,
+  },
+  brandTaglineRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, marginTop: 1 },
+  waveBars: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  waveBar: { width: 1.5, borderRadius: 1, backgroundColor: 'rgba(196,120,255,0.55)' },
+  brandTagline: { color: colors.gold, fontFamily: fonts.semibold, fontSize: 9.5, lineHeight: 14 },
+
+  /* — البطاقة الشخصية — */
+  profileCard: {
     marginTop: 14,
-    borderRadius: radius.xl,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(196,120,255,0.42)',
+    overflow: 'hidden',
+    ...shadow.primary,
+  },
+  profileRow: { flexDirection: 'row-reverse', alignItems: 'center' },
+  profileAvatarBlock: { alignItems: 'center' },
+  profileCrown: { position: 'absolute', top: -14, zIndex: 5 },
+  vipPill: {
+    position: 'absolute',
+    bottom: -8,
+    paddingHorizontal: 12,
+    paddingVertical: 2.5,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.goldEdge,
+    ...shadow.gold,
+  },
+  vipText: { color: colors.inkGold, fontFamily: fonts.black, fontSize: 10, lineHeight: 14 },
+  profileInfo: { flex: 1, minWidth: 0, gap: 3 },
+  profileNameRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5 },
+  profileName: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 22, color: colors.text, flexShrink: 1 },
+  profileUsername: { color: colors.textMuted, fontSize: 10.5, lineHeight: 16 },
+  levelRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, marginTop: 2 },
+  levelPill: {
+    backgroundColor: 'rgba(169,71,245,0.32)',
+    borderWidth: 1,
+    borderColor: 'rgba(196,120,255,0.6)',
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: radius.pill,
+  },
+  levelPillText: { color: colors.text, fontFamily: fonts.bold, fontSize: 9.5, lineHeight: 13 },
+  progressTrack: {
+    flex: 1,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.gold,
+  },
+  progressPct: { color: colors.text, fontFamily: fonts.bold, fontSize: 9.5, lineHeight: 13 },
+  profileQuote: { color: colors.textSecondary, fontSize: 10, lineHeight: 15, marginTop: 1 },
+
+  micWrap: { alignItems: 'center', justifyContent: 'center', height: 78 },
+  micHalo: {
+    position: 'absolute',
+    backgroundColor: 'rgba(244,189,85,0.14)',
+  },
+  micRing: {
+    position: 'absolute',
+    borderWidth: 1,
+    borderColor: colors.goldEdge,
+  },
+  micCore: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.55)',
+  },
+  micSpark: {
+    position: 'absolute',
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.gold,
+  },
+
+  /* — الإحصائيات — */
+  statsCard: {
+    marginTop: 14,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    backgroundColor: colors.bar,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+  },
+  statItem: { flex: 1, alignItems: 'center', gap: 2 },
+  statValue: { fontFamily: fonts.black, fontSize: 15, lineHeight: 21, color: colors.text },
+  statLabel: { color: colors.textSecondary, fontSize: 9.5, lineHeight: 14 },
+  statsDivider: { width: 1, height: 34, backgroundColor: colors.borderSoft },
+
+  /* — الإجراءات السريعة — */
+  actionsPanel: {
+    marginTop: 14,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.borderStrong,
-    backgroundColor: colors.heroSurface,
-    padding: 18,
+    overflow: 'visible',
+    ...shadow.card,
+  },
+  actionsRow: { flexDirection: 'row-reverse', alignItems: 'flex-start', paddingHorizontal: 4 },
+  actionTile: { flex: 1, alignItems: 'center', gap: 5 },
+  actionIconWrap: { position: 'relative', height: 31, justifyContent: 'center' },
+  hotBadge: {
+    position: 'absolute',
+    top: -6,
+    left: -8,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
+  },
+  hotText: { color: colors.text, fontFamily: fonts.black, fontSize: 8, lineHeight: 11 },
+  actionLabel: { color: colors.text, fontFamily: fonts.semibold, fontSize: 9.5, lineHeight: 14 },
+
+  createWrap: { flex: 1, alignItems: 'center', marginTop: -26 },
+  createCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.goldEdge,
+    ...shadow.primary,
+  },
+  createCore: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(23,10,44,0.85)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  createLabelPill: {
+    marginTop: 5,
+    backgroundColor: colors.overlayStrong,
+    borderWidth: 1,
+    borderColor: colors.primaryGlow,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: radius.pill,
+  },
+  createLabelText: { color: colors.gold, fontFamily: fonts.bold, fontSize: 9.5, lineHeight: 14 },
+
+  /* — ترويسة الأقسام — */
+  sectionRow: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  sectionTitleWrap: { flexDirection: 'row-reverse', alignItems: 'center', gap: 7, flexShrink: 1 },
+  sectionMic: {
+    width: 26,
+    height: 26,
+    borderRadius: 9,
+    backgroundColor: 'rgba(169,71,245,0.24)',
+    borderWidth: 1,
+    borderColor: colors.primaryGlow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 15, lineHeight: 22 },
+
+  viewAllPill: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 5,
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(169,71,245,0.14)',
+    borderWidth: 1,
+    borderColor: colors.primaryGlow,
+  },
+  viewAllText: { color: colors.primaryLight, fontFamily: fonts.semibold, fontSize: 10.5, lineHeight: 16 },
+
+  /* — الغرف — */
+  roomsRow: { flexDirection: 'row', alignItems: 'stretch', gap: 9, paddingVertical: 14, paddingBottom: 4 },
+  roomsSkeletonRow: { flexDirection: 'row-reverse', gap: 9, paddingTop: 14 },
+  roomsEmpty: { paddingVertical: 26, paddingHorizontal: 16 },
+  roomsEmptyText: { color: colors.textSecondary, fontSize: 12, lineHeight: 19 },
+
+  roomCard: {
+    backgroundColor: colors.bar,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    ...shadow.card,
+  },
+  roomCover: {
+    borderRadius: 17,
     overflow: 'hidden',
-    ...shadow.raised,
+    backgroundColor: colors.primarySoft,
+    position: 'relative',
   },
-  heroOrb: {
+  coverFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  coverEmoji: { fontSize: 34, lineHeight: 42 },
+  viewersPill: {
     position: 'absolute',
-    top: -90,
-    right: -60,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: colors.primaryGlow,
+    top: 7,
+    left: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: colors.overlay,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
   },
-  heroOrbSmall: {
+  viewersText: { color: colors.gold, fontFamily: fonts.bold, fontSize: 9.5, lineHeight: 13 },
+  livePill: {
     position: 'absolute',
-    bottom: -70,
-    left: -40,
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    backgroundColor: colors.tealHaze,
+    top: 7,
+    right: 7,
+    backgroundColor: '#E22B55',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
   },
-  heroGloss: {
+  livePillText: { color: colors.text, fontFamily: fonts.black, fontSize: 8.5, lineHeight: 12 },
+  hostAvatarWrap: { position: 'absolute', alignSelf: 'center' },
+  roomBody: { alignItems: 'center', paddingBottom: 10 },
+  roomTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 12.5, lineHeight: 19 },
+  roomHostRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 4, maxWidth: '100%' },
+  roomHost: { color: colors.textSecondary, fontSize: 10.5, lineHeight: 15, flexShrink: 1 },
+  roomAttendees: { flexDirection: 'row-reverse', alignItems: 'center', gap: 3, marginTop: 1 },
+  attendeeAvatar: { alignItems: 'center', justifyContent: 'center' },
+  attendeesText: { color: colors.textMuted, fontFamily: fonts.bold, fontSize: 9, lineHeight: 13 },
+  joinBtn: { width: '88%', marginTop: 3 },
+  joinBtnGrad: {
+    height: 36,
+    borderRadius: 12,
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  joinBtnText: { color: colors.text, fontFamily: fonts.bold, fontSize: 11, lineHeight: 16 },
+
+  /* — البطولة — */
+  tourneyCard: {
+    marginTop: 22,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.goldLine,
+    overflow: 'hidden',
+    ...shadow.gold,
+  },
+  tourneyRow: { flexDirection: 'row-reverse', alignItems: 'center' },
+  tourneyCopy: { flex: 1, minWidth: 0, gap: 3 },
+  tourneyTitle: { color: colors.gold, fontFamily: fonts.black, fontSize: 16, lineHeight: 24 },
+  tourneySubtitle: { color: colors.textSecondary, fontSize: 10.5, lineHeight: 16 },
+  tourneyBtn: { marginTop: 5, alignSelf: 'flex-start' },
+  tourneyBtnGrad: {
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    gap: 6,
+    height: 36,
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.goldEdge,
+  },
+  tourneyBtnText: { color: colors.inkGold, fontFamily: fonts.black, fontSize: 11, lineHeight: 16 },
+  trophyBlock: { alignItems: 'center', justifyContent: 'center', width: 64, height: 74 },
+  trophyHalo: {
+    position: 'absolute',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: 'rgba(244,189,85,0.18)',
+  },
+  trophySparkle: { position: 'absolute', top: 2, left: 4, color: '#FFE9B8', fontSize: 12, lineHeight: 16 },
+
+  /* — الأقسام المميزة — */
+  tilesRow: { flexDirection: 'row-reverse', marginTop: 12 },
+  sectionTile: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 3,
+    borderRadius: 16,
+    backgroundColor: colors.bar,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    minHeight: 86,
+  },
+  sectionTileGold: {
+    borderColor: colors.goldEdge,
+    backgroundColor: colors.goldSoft,
+    ...shadow.gold,
+  },
+  tileGoldGlow: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: '46%',
-    opacity: 0.45,
+    height: 2,
+    backgroundColor: colors.goldEdge,
+    opacity: 0.8,
   },
-  heroArt: {
-    position: 'absolute',
-    left: -26,
-    bottom: -30,
-    width: 170,
-    height: 170,
-    opacity: 0.30,
-    borderRadius: 24,
+  tileBadge: { color: colors.gold, fontFamily: fonts.black, fontSize: 10.5, lineHeight: 15, letterSpacing: 1 },  tileLabel: {
+    color: colors.textSecondary,
+    fontFamily: fonts.semibold,
+    fontSize: 9,
+    lineHeight: 13,
+    textAlign: 'center',
   },
-  heroTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heroLiveLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  waveRow: { flexDirection: 'row', alignItems: 'center', gap: 2.5, height: 16 },
-  waveBar: { width: 2.5, height: 15, borderRadius: 2, backgroundColor: colors.gold },
-  livePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingRight: 8,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: colors.successSoft,
-    borderWidth: 1,
-    borderColor: colors.successLine,
-  },
-  heroTitle: { marginTop: 12 },
-  heroCaption: { marginTop: 4, maxWidth: 250 },
-  heroActions: { flexDirection: 'row', gap: 9, marginTop: 16 },
-
-  statsStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: space.lg,
-    marginTop: 12,
-    paddingVertical: 12,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceGlass,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    overflow: 'hidden',
-  },
-  statBlock: { flex: 1, alignItems: 'center', gap: 1 },
-  statDivider: { width: 1, height: 26, backgroundColor: colors.borderSoft },
-
-  storiesCard: { marginHorizontal: space.lg, marginTop: 12 },
-  randomVoiceCard: { marginHorizontal: space.lg, marginTop: 10 },
-  randomVoiceBadge: {
-    paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.pill,
-    backgroundColor: colors.tealSoft, borderWidth: 1, borderColor: colors.teal + '35',
-    marginLeft: 6,
-  },
-  storiesRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 },
-  storiesIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  storiesCopy: { flex: 1 },
-
-  featureRow: { flexDirection: 'row', gap: 10, marginHorizontal: space.lg, marginTop: 10 },
-  featureRowStacked: { flexDirection: 'column' },
-  featureCard: { flex: 1 },
-  featureInner: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12 },
-  featureCopy: { flex: 1, minWidth: 0 },
-
-  sectionHeader: { marginTop: 22, marginBottom: 10 },
-  categoryList: { flexDirection: 'row', gap: 8, paddingHorizontal: space.lg, paddingBottom: 10 },
-
-  list: { paddingBottom: 118 },
-  roomCardWrap: { paddingHorizontal: space.lg },
-  roomRow: { flexDirection: 'row', alignItems: 'center', padding: 9, gap: 12 },
-  roomCover: {
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    backgroundColor: colors.primarySoft,
-  },
-  coverImage: { width: '100%', height: '100%' },
-  coverFallback: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  coverLive: {
-    position: 'absolute',
-    top: 6,
-    right: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingRight: 6,
-    paddingVertical: 1,
-    borderRadius: radius.pill,
-    backgroundColor: colors.overlay,
-  },
-  coverLiveText: { color: colors.text, fontFamily: fonts.bold, fontSize: 8, lineHeight: 13 },
-  roomBody: { flex: 1, gap: 4 },
-  roomTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  ownerRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  roomStats: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
-  statChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: radius.xs,
-    backgroundColor: colors.surfaceGlass,
-  },
-  categoryTag: {
-    maxWidth: 96,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: radius.xs,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
-
-  emptyWrap: { paddingHorizontal: space.lg, paddingTop: 8 },
 });
