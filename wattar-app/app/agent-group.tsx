@@ -14,6 +14,8 @@ import { ChevronRight, Check, Clock3, Flag, Send, Shield, Users } from 'lucide-r
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from '@/lib/supabase';
+import { useAuthStore } from '@/store/auth';
+import { useEquippedFeatures } from '@/lib/useEquippedFeatures';
 import { colors, fonts, gradients, motion, radius, space } from '@/lib/theme';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
@@ -52,6 +54,9 @@ interface GroupMember {
 
 export default function AgentGroupScreen() {
   const router = useRouter();
+  const { user } = useAuthStore();
+  const equipped = useEquippedFeatures();
+  const bubble = equipped.bubble;
   const [groups, setGroups] = useState<AgentGroup[]>([]);
   const [availableGroups, setAvailableGroups] = useState<AgentGroup[]>([]);
   const [messages, setMessages] = useState<GroupMessage[]>([]);
@@ -280,23 +285,26 @@ export default function AgentGroupScreen() {
                 </View>
 
                 <View style={styles.messageList}>
-                  {messages.length ? messages.map((message) => (
-                    <View key={message.message_id} style={styles.messageRow}>
-                      <Avatar uri={message.sender_avatar} name={message.sender_name} size={34} ringColor={colors.goldLine} ringWidth={1} />
-                      <View style={styles.messageBody}>
-                        <View style={styles.messageTop}>
-                          <AppText variant="micro" color={colors.gold}>{message.sender_name}</AppText>
-                          <AppText variant="micro" color={colors.textSecondary}>{new Date(message.created_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}</AppText>
+                  {messages.length ? messages.map((message) => {
+                    const own = message.sender_id === user?.id;
+                    return (
+                      <View key={message.message_id} style={[styles.messageRow, own && styles.messageRowOwn]}>
+                        <Avatar uri={message.sender_avatar} name={message.sender_name} size={34} ringColor={own ? colors.primaryLight : colors.goldLine} ringWidth={1} />
+                        <View style={[styles.messageBody, own ? [styles.messageBodyOwn, bubble ? { backgroundColor: `${bubble.colorA}33`, borderColor: bubble.colorA } : undefined] : undefined]}>
+                          <View style={styles.messageTop}>
+                            <AppText variant="micro" color={own ? colors.primaryLight : colors.gold}>{own ? 'أنت' : message.sender_name}</AppText>
+                            <AppText variant="micro" color={colors.textSecondary}>{new Date(message.created_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}</AppText>
+                          </View>
+                          <AppText variant="caption" color={colors.text} align="right" style={styles.messageText}>{message.body}</AppText>
                         </View>
-                        <AppText variant="caption" color={colors.text} align="right" style={styles.messageText}>{message.body}</AppText>
+                        {!selectedGroup.is_agent && !own ? (
+                          <Pressable onPress={() => reportMessage(message)} accessibilityLabel="الإبلاغ عن الرسالة" style={styles.flagBtn}>
+                            <Flag size={16} color={colors.textSecondary} />
+                          </Pressable>
+                        ) : null}
                       </View>
-                      {!selectedGroup.is_agent ? (
-                        <Pressable onPress={() => reportMessage(message)} accessibilityLabel="الإبلاغ عن الرسالة" style={styles.flagBtn}>
-                          <Flag size={16} color={colors.textSecondary} />
-                        </Pressable>
-                      ) : null}
-                    </View>
-                  )) : (
+                    );
+                  }) : (
                     <EmptyState title="لا توجد رسائل بعد" caption="ابدأ الحديث مع مجموعتك." />
                   )}
                 </View>
@@ -445,9 +453,11 @@ const styles = StyleSheet.create({
   privateBadge: { backgroundColor: colors.goldHaze, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 5, borderWidth: 1, borderColor: colors.goldLine },
   messageList: { gap: space.md, paddingVertical: space.md },
   messageRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  messageRowOwn: { flexDirection: 'row-reverse' },
   avatar: { width: 34, height: 34, borderRadius: 17 },
   avatarFallback: { backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
   messageBody: { flex: 1, backgroundColor: colors.surfaceGlass, borderRadius: radius.md, padding: space.sm, borderWidth: 1, borderColor: colors.glassLine },
+  messageBodyOwn: { backgroundColor: colors.primaryHaze, borderColor: colors.primaryLight },
   messageTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
   messageText: { lineHeight: 20 },
   flagBtn: { padding: 6 },

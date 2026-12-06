@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ActivityIndicator, Image, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Alert, ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronRight, Coins, Gift, Sparkles, X } from 'lucide-react-native';
+import { Check, ChevronRight, Coins, Gift, Sparkles, X } from 'lucide-react-native';
 import { callFunction, supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { colors, fonts, radius, space, motion, gradients } from '@/lib/theme';
 import { useGridColumns } from '@/lib/useGridColumns';
+import {
+  STORE_FEATURES,
+  FEATURE_FILTERS,
+  FEATURE_RARITY_LABELS,
+  SINGLE_SLOT_CATEGORIES,
+  type FeatureCategory,
+  type OwnedFeature,
+  type StoreFeature,
+} from '@/lib/storeFeatures';
+import { invalidateEquippedFeatures } from '@/lib/useEquippedFeatures';
 import { CurrencyIcon } from '@/components/CurrencyIcon';
 import { GiftEffectOverlay, GiftEffectPayload } from '@/components/GiftEffectOverlay';
 import { Screen } from '@/components/ui/Screen';
@@ -97,6 +107,11 @@ export default function StoreScreen() {
   const [category, setCategory] = useState<string | null>(null);
   const [effect, setEffect] = useState<GiftEffectPayload | null>(null);
   const sendAttempt = useRef<{ fingerprint: string; key: string } | null>(null);
+  const [shopMode, setShopMode] = useState<'gifts' | 'features'>('gifts');
+  const [featureFilter, setFeatureFilter] = useState<FeatureCategory | 'all'>('all');
+  const [ownedFeatures, setOwnedFeatures] = useState<OwnedFeature[]>([]);
+  const [busyFeature, setBusyFeature] = useState<string | null>(null);
+  const [featuresServerReady, setFeaturesServerReady] = useState<boolean | null>(null);
 
   // Entrance animation
   const entrance = useSharedValue(0);
@@ -212,6 +227,104 @@ export default function StoreScreen() {
     }
   };
 
+  // ============ مميزات المتجر ============
+  const loadFeatures = useCallback(async () => {
+    try {
+      const { data, error: listError } = await supabase.rpc('list_my_features');
+      if (listError) throw listError;
+      setOwnedFeatures(
+        ((data ?? []) as OwnedFeature[]).map((item) => ({
+          feature_key: String(item.feature_key),
+          equipped: Boolean(item.equipped),
+        })),
+      );
+      setFeaturesServerReady(true);
+    } catch {
+      // الرقعة غير مطبّقة على الخادم بعد — الكتالوج يبقى للتصفح
+      setFeaturesServerReady(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (shopMode === 'features') void loadFeatures();
+  }, [shopMode, loadFeatures]);
+
+  const visibleFeatures = useMemo(
+    () => (featureFilter === 'all' ? STORE_FEATURES : STORE_FEATURES.filter((item) => item.category === featureFilter)),
+    [featureFilter],
+  );
+
+  const purchaseErrorAr = (raw: string) => {
+    if (raw.includes('42883') || raw.includes('purchase_wattar_feature')) return 'شراء المميزات يتاح بعد تحديث الخادم.';
+    if (raw.includes('already_owned')) return 'تملك هذه الميزة بالفعل.';
+    if (raw.includes('feature_unavailable')) return 'هذه الميزة غير متاحة حالياً.';
+    if (raw.includes('not_owned')) return 'هذه الميزة ليست في جردك.';
+    if (raw.toLowerCase().includes('insufficient')) return 'رصيدك غير كافٍ لإتمام الشراء.';
+    if (raw.includes('unauthorized')) return 'سجّل الدخول أولاً.';
+    return raw;
+  };
+
+  const performPurchase = async (feature: StoreFeature) => {
+    setBusyFeature(feature.key);
+    try {
+      const { data, error: purchaseError } = await supabase.rpc('purchase_wattar_feature', { p_feature_key: feature.key });
+      if (purchaseError) throw purchaseError;
+      invalidateEquippedFeatures();
+      await Promise.all([loadProfile(), loadFeatures()]);
+      Alert.alert('تم الشراء 🎉', `${feature.name_ar} صارت ملكك الآن.`);
+    } catch (caught: unknown) {
+      Alert.alert('تعذر الشراء', purchaseErrorAr(caught instanceof Error ? caught.message : 'حاول مرة أخرى.'));
+    } finally {
+      setBusyFeature(null);
+    }
+  };
+
+  const purchaseFeature = (feature: StoreFeature) => {
+    if (busyFeature) return;
+    if (balance < feature.price) {
+      Alert.alert('الرصيد غير كافٍ', `تحتاج ${(feature.price - balance).toLocaleString()} Coin إضافية لشراء ${feature.name_ar}.`);
+      return;
+    }
+    Alert.alert(
+      'شراء الميزة',
+      `${feature.name_ar} مقابل ${feature.price.toLocaleString()} Coin؟\nرصيدك الحالي ${balance.toLocaleString()} Coin.`,
+      [
+        { text: 'إلغاء', style: 'cancel' },
+        { text: 'شراء', onPress: () => { void performPurchase(feature); } },
+      ],
+    );
+  };
+
+  const toggleEquip = (feature: StoreFeature) => {
+    const owned = ownedFeatures.find((item) => item.feature_key === feature.key);
+    if (!owned || busyFeature) return;
+    const next = !owned.equipped;
+    setBusyFeature(feature.key);
+    void (async () => {
+      try {
+        const { error: equipError } = await supabase.rpc('equip_wattar_feature', {
+          p_feature_key: feature.key,
+          p_equipped: next,
+        });
+        if (equipError) throw equipError;
+        invalidateEquippedFeatures();
+        const singleSlot = SINGLE_SLOT_CATEGORIES.includes(feature.category);
+        setOwnedFeatures((current) => current.map((item) => {
+          if (item.feature_key === feature.key) return { ...item, equipped: next };
+          if (singleSlot && next) {
+            const sameCategory = STORE_FEATURES.find((f) => f.key === item.feature_key)?.category === feature.category;
+            if (sameCategory) return { ...item, equipped: false };
+          }
+          return item;
+        }));
+      } catch (caught: unknown) {
+        Alert.alert('تعذر التفعيل', purchaseErrorAr(caught instanceof Error ? caught.message : 'حاول مرة أخرى.'));
+      } finally {
+        setBusyFeature(null);
+      }
+    })();
+  };
+
   return (
     <Screen style={styles.screen}>
       <Animated.View style={[styles.container, entranceStyle]}>
@@ -224,24 +337,74 @@ export default function StoreScreen() {
           <IconButton size={40} onPress={() => router.back()} accessibilityLabel="رجوع">
             <ChevronRight size={20} color={colors.text} />
           </IconButton>
-          <AppText variant="h2" style={styles.headerTitle}>متجر الهدايا</AppText>
+          <AppText variant="h2" style={styles.headerTitle}>
+            {shopMode === 'gifts' ? 'متجر الهدايا' : 'متجر المميزات'}
+          </AppText>
           <View style={styles.headerSpacer} />
         </View>
 
         <Reveal index={0}>
+          <View style={styles.modeSwitch}>
+            <Pressable
+              onPress={() => setShopMode('gifts')}
+              accessibilityRole="button"
+              accessibilityLabel="تبويب الهدايا"
+              accessibilityState={{ selected: shopMode === 'gifts' }}
+              style={({ pressed }) => [styles.modeButton, shopMode === 'gifts' && styles.modeButtonActive, pressed && { opacity: 0.85 }]}
+            >
+              <Gift size={16} color={shopMode === 'gifts' ? colors.inkTeal : colors.textSecondary} />
+              <AppText variant="label" color={shopMode === 'gifts' ? colors.inkTeal : colors.textSecondary}>الهدايا</AppText>
+              {gifts.length ? (
+                <View style={[styles.modeCount, shopMode === 'gifts' && styles.modeCountActive]}>
+                  <AppText variant="micro" color={shopMode === 'gifts' ? colors.inkGold : colors.textSecondary}>{gifts.length}</AppText>
+                </View>
+              ) : null}
+            </Pressable>
+            <Pressable
+              onPress={() => setShopMode('features')}
+              accessibilityRole="button"
+              accessibilityLabel="تبويب المميزات"
+              accessibilityState={{ selected: shopMode === 'features' }}
+              style={({ pressed }) => [styles.modeButton, shopMode === 'features' && styles.modeButtonActive, pressed && { opacity: 0.85 }]}
+            >
+              <Sparkles size={16} color={shopMode === 'features' ? colors.inkTeal : colors.textSecondary} />
+              <AppText variant="label" color={shopMode === 'features' ? colors.inkTeal : colors.textSecondary}>المميزات</AppText>
+              <View style={[styles.modeCount, shopMode === 'features' && styles.modeCountActive]}>
+                <AppText variant="micro" color={shopMode === 'features' ? colors.inkGold : colors.textSecondary}>{STORE_FEATURES.length}</AppText>
+              </View>
+            </Pressable>
+          </View>
+        </Reveal>
+
+        <Reveal index={1}>
           <Card padded style={styles.heroCard} gradient={gradients.hero} glowColor={colors.goldGlow}>
             <View style={styles.heroContent}>
-              <GlowBadge label="متجر الهدايا" color={colors.gold} />
-              <View style={styles.heroIcon}><Gift size={24} color={colors.gold} /></View>
-              <AppText variant="h2" color={colors.text} style={styles.heroTitle}>اختَر هدية وشاركها</AppText>
+              <GlowBadge label={shopMode === 'gifts' ? 'متجر الهدايا' : 'متجر المميزات'} color={colors.gold} />
+              <View style={styles.heroIcon}>
+                {shopMode === 'gifts' ? <Gift size={24} color={colors.gold} /> : <Sparkles size={24} color={colors.gold} />}
+              </View>
+              <AppText variant="h2" color={colors.text} style={styles.heroTitle}>
+                {shopMode === 'gifts' ? 'اختَر هدية وشاركها' : 'فعّل ميزتك المميزة'}
+              </AppText>
               <AppText variant="caption" color={colors.textSecondary} style={styles.heroCopy}>
-                اختر هديتك وأرسلها لمن تتابعه.
+                {shopMode === 'gifts'
+                  ? 'اختر هديتك وأرسلها لمن تتابعه.'
+                  : 'إطارات وتأثيرات دخول وفقاعات وصلاحيات حماية — تصلك فوراً بعد الشراء.'}
               </AppText>
             </View>
           </Card>
         </Reveal>
 
-        <Reveal index={1}>
+        {error ? (
+          <Reveal index={2}>
+            <Card padded style={styles.errorCard}>
+              <AppText variant="body" color={colors.danger} align="center">{error}</AppText>
+              <Button label="إعادة المحاولة" onPress={() => void loadStore()} variant="ghost" size="sm" style={styles.retryButton} />
+            </Card>
+          </Reveal>
+        ) : null}
+
+        <Reveal index={2}>
           <Card padded style={styles.walletCard} gradient={gradients.gold}>
             <View style={styles.walletHeader}>
               <View style={styles.currencyCopy}>
@@ -256,87 +419,135 @@ export default function StoreScreen() {
           </Card>
         </Reveal>
 
-        {error ? (
-          <Reveal index={2}>
-            <Card padded style={styles.errorCard}>
-              <AppText variant="body" color={colors.danger} align="center">{error}</AppText>
-              <Button label="إعادة المحاولة" onPress={() => void loadStore()} variant="ghost" size="sm" style={styles.retryButton} />
-            </Card>
-          </Reveal>
-        ) : null}
-
-        {activeCampaign ? (
-          <Reveal index={3}>
-            <Card padded style={styles.campaignCard}>
-              <View style={styles.campaignContent}>
-                <Sparkles size={18} color={colors.gold} />
-                <AppText variant="body" color={colors.gold} numberOfLines={2} style={styles.campaignText}>
-                  {activeCampaign.campaign} — خصم {activeCampaign.discount_percent}% على الهدايا المشاركة
-                </AppText>
-              </View>
-            </Card>
-          </Reveal>
-        ) : null}
-
-        <Reveal index={4}>
-          <SectionHeader
-            title="الهدايا المتاحة"
-            caption="السعر يظهر لكل هدية ويُخصم عند الإرسال"
-            accentColor={colors.gold}
-            padded={false}
-          />
-        </Reveal>
-
-        {categories.length > 1 ? (
-          <Reveal index={5}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-              <Chip label="الكل" selected={category === null} onPress={() => setCategory(null)} />
-              {categories.map((item) => (
-                <Chip key={item} label={item} selected={category === item} onPress={() => setCategory(item)} />
-              ))}
-            </ScrollView>
-          </Reveal>
-        ) : null}
-
-        {loading ? (
-          <Reveal index={6}>
-            <View style={styles.grid}>
-              {[...Array(6)].map((_, i) => (
-                <Card key={i} padded style={[styles.giftCardSkeleton, { width: cardWidth }]}>
-                  <Skeleton width={66} height={66} borderRadius={radius.lg} style={styles.skeletonArt} />
-                  <Skeleton width="80%" height={12} borderRadius={radius.xs} style={styles.skeletonLine} />
-                  <Skeleton width="60%" height={10} borderRadius={radius.xs} style={styles.skeletonLine} />
-                  <Skeleton width="40%" height={10} borderRadius={radius.xs} style={styles.skeletonLine} />
-                </Card>
-              ))}
-            </View>
-          </Reveal>
-        ) : visibleGifts.length === 0 && !error ? (
-          <Reveal index={6}>
-            <Card padded style={styles.emptyCard}>
-              <EmptyState
-                icon={<Gift size={28} color={colors.gold} />}
-                title="لا توجد هدايا نشطة الآن"
-                caption="قد تكون جميع الهدايا مخفية أو غير متاحة حالياً."
+        {shopMode === 'features' ? (
+          <>
+            <Reveal index={3}>
+              <SectionHeader
+                title="ميزات المتجر"
+                caption={`${STORE_FEATURES.length} ميزة: إطارات، تأثيرات دخول، فقاعات، صلاحيات وأكثر`}
+                accentColor={colors.primary}
+                padded={false}
               />
-            </Card>
-          </Reveal>
-        ) : (
-          <Reveal index={6}>
-            <View style={styles.grid}>
-              {visibleGifts.map((gift, index) => (
-                <Reveal key={gift.id} index={index % 6} style={{ width: cardWidth }}>
-                  <GiftCard
-                    gift={gift}
-                    width={cardWidth}
-                    balance={balance}
-                    onPress={() => setSelectedGift(gift)}
-                    disabled={!gift.available || balance < gift.price}
+            </Reveal>
+
+            <Reveal index={4}>
+              <View style={styles.featureChips}>
+                {FEATURE_FILTERS.map((item) => (
+                  <Chip
+                    key={item.key}
+                    label={item.label}
+                    selected={featureFilter === item.key}
+                    onPress={() => setFeatureFilter(item.key)}
                   />
-                </Reveal>
-              ))}
+                ))}
+              </View>
+            </Reveal>
+
+            {featuresServerReady === false ? (
+              <Reveal index={5}>
+                <Card padded style={styles.serverHintCard}>
+                  <Sparkles size={16} color={colors.gold} />
+                  <AppText variant="micro" color={colors.textSecondary} align="right" style={styles.serverHintText}>
+                    الكتالوج معروض للتصفح — الشراء والتفعيل يتاحان بعد تطبيق رقعة الخادم.
+                  </AppText>
+                </Card>
+              </Reveal>
+            ) : null}
+
+            <View style={styles.grid}>
+              {visibleFeatures.map((feature, index) => {
+                const owned = ownedFeatures.find((item) => item.feature_key === feature.key) ?? null;
+                return (
+                  <Reveal key={feature.key} index={index % 6} style={{ width: cardWidth }}>
+                    <FeatureCard
+                      feature={feature}
+                      width={cardWidth}
+                      balance={balance}
+                      owned={owned}
+                      busy={busyFeature === feature.key}
+                      onPress={() => (owned ? toggleEquip(feature) : purchaseFeature(feature))}
+                    />
+                  </Reveal>
+                );
+              })}
             </View>
-          </Reveal>
+          </>
+        ) : (
+          <>
+            {activeCampaign ? (
+              <Reveal index={4}>
+                <Card padded style={styles.campaignCard}>
+                  <View style={styles.campaignContent}>
+                    <Sparkles size={18} color={colors.gold} />
+                    <AppText variant="body" color={colors.gold} numberOfLines={2} style={styles.campaignText}>
+                      {activeCampaign.campaign} — خصم {activeCampaign.discount_percent}% على الهدايا المشاركة
+                    </AppText>
+                  </View>
+                </Card>
+              </Reveal>
+            ) : null}
+
+            <Reveal index={5}>
+              <SectionHeader
+                title="الهدايا المتاحة"
+                caption="السعر يظهر لكل هدية ويُخصم عند الإرسال"
+                accentColor={colors.gold}
+                padded={false}
+              />
+            </Reveal>
+
+            {categories.length > 1 ? (
+              <Reveal index={6}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                  <Chip label="الكل" selected={category === null} onPress={() => setCategory(null)} />
+                  {categories.map((item) => (
+                    <Chip key={item} label={item} selected={category === item} onPress={() => setCategory(item)} />
+                  ))}
+                </ScrollView>
+              </Reveal>
+            ) : null}
+
+            {loading ? (
+              <Reveal index={7}>
+                <View style={styles.grid}>
+                  {[...Array(6)].map((_, i) => (
+                    <Card key={i} padded style={[styles.giftCardSkeleton, { width: cardWidth }]}>
+                      <Skeleton width={66} height={66} borderRadius={radius.lg} style={styles.skeletonArt} />
+                      <Skeleton width="80%" height={12} borderRadius={radius.xs} style={styles.skeletonLine} />
+                      <Skeleton width="60%" height={10} borderRadius={radius.xs} style={styles.skeletonLine} />
+                      <Skeleton width="40%" height={10} borderRadius={radius.xs} style={styles.skeletonLine} />
+                    </Card>
+                  ))}
+                </View>
+              </Reveal>
+            ) : visibleGifts.length === 0 && !error ? (
+              <Reveal index={7}>
+                <Card padded style={styles.emptyCard}>
+                  <EmptyState
+                    icon={<Gift size={28} color={colors.gold} />}
+                    title="لا توجد هدايا نشطة الآن"
+                    caption="قد تكون جميع الهدايا مخفية أو غير متاحة حالياً."
+                  />
+                </Card>
+              </Reveal>
+            ) : (
+              <Reveal index={7}>
+                <View style={styles.grid}>
+                  {visibleGifts.map((gift, index) => (
+                    <Reveal key={gift.id} index={index % 6} style={{ width: cardWidth }}>
+                      <GiftCard
+                        gift={gift}
+                        width={cardWidth}
+                        balance={balance}
+                        onPress={() => setSelectedGift(gift)}
+                        disabled={!gift.available || balance < gift.price}
+                      />
+                    </Reveal>
+                  ))}
+                </View>
+              </Reveal>
+            )}
+          </>
         )}
         </ScrollView>
       </Animated.View>
@@ -469,6 +680,99 @@ function GiftCard({
 }
 
 // ============================================================
+// Feature Card Component — مميزات المتجر
+// ============================================================
+function FeatureCard({
+  feature,
+  width,
+  balance,
+  owned,
+  busy,
+  onPress,
+}: {
+  feature: StoreFeature;
+  width: number;
+  balance: number;
+  owned: OwnedFeature | null;
+  busy: boolean;
+  onPress: () => void;
+}) {
+  const tint = rarityColors[feature.rarity] ?? rarityColors.common;
+  const canAfford = balance >= feature.price;
+  const isFrame = feature.category === 'frames';
+  const isBubble = feature.category === 'bubbles';
+  const equipped = Boolean(owned?.equipped);
+
+  return (
+    <Card
+      padded
+      onPress={busy ? undefined : onPress}
+      accessibilityLabel={`${feature.name_ar}${owned ? ' — مملوكة' : ''}`}
+      glowColor={equipped ? colors.success : tint}
+      borderColor={equipped ? colors.successLine : undefined}
+      style={[styles.featureCard, { width }, busy && styles.featureCardBusy]}
+    >
+      <View style={styles.featureArtWrap}>
+        <LinearGradient
+          colors={[`${feature.colorA}44`, `${feature.colorB}14`]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+        <View
+          style={[
+            styles.featureEmojiBox,
+            isFrame && { borderWidth: 3, borderColor: feature.colorA, borderRadius: 999 },
+            isBubble && { borderRadius: 999, backgroundColor: `${feature.colorA}33` },
+          ]}
+        >
+          <AppText style={styles.featureEmoji}>{feature.emoji}</AppText>
+        </View>
+        {owned ? (
+          <View style={[styles.ownedTick, equipped && styles.ownedTickActive]}>
+            <Check size={12} color={colors.background} />
+          </View>
+        ) : null}
+      </View>
+
+      <AppText variant="title" numberOfLines={1} style={styles.featureName}>
+        {feature.name_ar}
+      </AppText>
+      <AppText variant="micro" color={colors.textSecondary} numberOfLines={2} style={styles.featureDesc}>
+        {feature.desc_ar}
+      </AppText>
+
+      <View style={styles.featureMetaRow}>
+        <AppText variant="micro" color={tint} style={[styles.rarityBadge, { borderColor: tint }]}>
+          {FEATURE_RARITY_LABELS[feature.rarity] ?? feature.rarity}
+        </AppText>
+        <View style={styles.featurePriceRow}>
+          <Coins size={12} color={colors.gold} />
+          <AppText variant="bodyStrong" color={colors.gold}>{feature.price.toLocaleString()}</AppText>
+        </View>
+      </View>
+
+      <Button
+        label={busy
+          ? '...'
+          : owned
+          ? (equipped ? 'مفعّلة ✓' : 'مملوكة — تفعيل')
+          : canAfford
+          ? 'شراء'
+          : 'الرصيد غير كافٍ'}
+        onPress={onPress}
+        disabled={busy || (!owned && !canAfford)}
+        variant={equipped ? 'ghost' : 'primary'}
+        size="sm"
+        fullWidth
+        style={styles.sendButton}
+      />
+    </Card>
+  );
+}
+
+// ============================================================
 // Gift Recipient Modal
 // ============================================================
 function GiftRecipientModal({
@@ -546,6 +850,37 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
   headerTitle: { flex: 1, minWidth: 0, textAlign: 'center' },
   headerSpacer: { width: 40 },
+  modeSwitch: {
+    flexDirection: 'row',
+    gap: space.sm,
+    marginBottom: space.md,
+  },
+  modeButton: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceGlass,
+  },
+  modeButtonActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primaryLight,
+  },
+  modeCount: {
+    minWidth: 22,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modeCountActive: { backgroundColor: colors.goldHaze },
   heroCard: { marginBottom: space.md, borderRadius: radius.xl },
   heroContent: { alignItems: 'flex-end', gap: space.sm },
   heroIcon: {
@@ -604,6 +939,68 @@ const styles = StyleSheet.create({
   discountText: { fontFamily: fonts.bold, marginBottom: space.xs },
   stockText: { marginBottom: space.xs },
   sendButton: { marginTop: space.sm },
+  featureChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.md },
+  serverHintCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    marginBottom: space.md,
+    backgroundColor: colors.goldHaze,
+    borderColor: colors.goldLine,
+  },
+  serverHintText: { flex: 1, lineHeight: 18 },
+  featureCard: { minHeight: 230, alignItems: 'center' },
+  featureCardBusy: { opacity: 0.6 },
+  featureArtWrap: {
+    width: 68,
+    height: 68,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.sm,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.glassLine,
+  },
+  featureEmojiBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  featureEmoji: { fontSize: 26 },
+  ownedTick: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+    borderWidth: 1,
+    borderColor: colors.primaryLight,
+  },
+  ownedTickActive: { backgroundColor: colors.success },
+  featureName: { textAlign: 'center', width: '100%', marginBottom: 2 },
+  featureDesc: {
+    textAlign: 'center',
+    width: '100%',
+    lineHeight: 16,
+    minHeight: 32,
+    marginBottom: space.xs,
+  },
+  featureMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    alignSelf: 'stretch',
+    gap: space.xs,
+    marginBottom: space.xs,
+  },
+  featurePriceRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.overlay },
   modalCard: {
     maxHeight: '75%',

@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Modal,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -16,6 +17,7 @@ import {
   ChevronRight,
   ImagePlus,
   LockKeyhole,
+  Maximize2,
   MessageCircle,
   Mic,
   Plus,
@@ -24,11 +26,14 @@ import {
   UserPlus,
   UserRoundX,
   Users,
+  X,
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { supabase, uploadPrivateMedia } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
+import { useEquippedFeatures } from '@/lib/useEquippedFeatures';
+import { getFeatureByKey } from '@/lib/storeFeatures';
 import { colors, fonts, gradients, motion, radius, space } from '@/lib/theme';
 import { Screen } from '@/components/ui/Screen';
 import { Button } from '@/components/ui/Button';
@@ -81,8 +86,23 @@ export default function UserProfileScreen() {
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [viewingPost, setViewingPost] = useState<ProfilePost | null>(null);
+  const [otherFrameKey, setOtherFrameKey] = useState<string | null>(null);
 
+  const equipped = useEquippedFeatures();
   const isOwnProfile = user?.id === id;
+  const displayFrame = isOwnProfile ? equipped.frame : (otherFrameKey ? getFeatureByKey(otherFrameKey) : null);
+
+  const postIndex = viewingPost
+    ? posts.findIndex((item) => item.post_id === viewingPost.post_id)
+    : -1;
+
+  /** افتح المنشور السابق/التالي (يسار/يمين في العارض). */
+  const stepPost = (direction: -1 | 1) => {
+    if (!viewingPost) return;
+    const next = posts[postIndex + direction];
+    if (next) setViewingPost(next);
+  };
 
   const entrance = useSharedValue(0);
   useEffect(() => {
@@ -115,7 +135,7 @@ export default function UserProfileScreen() {
         return;
       }
 
-      const [hostResult, hostProgramResult] = await Promise.all([
+      const [hostResult, hostProgramResult, frameResult] = await Promise.all([
         supabase
           .from('verified_hosts')
           .select('user_id')
@@ -123,9 +143,15 @@ export default function UserProfileScreen() {
           .eq('status', 'active')
           .maybeSingle(),
         supabase.rpc('is_wattar_host_program_member', { p_user_id: id }),
+        supabase.rpc('get_wattar_equipped_frame', { p_user_id: id }),
       ]);
       if (hostResult.error) throw hostResult.error;
       if (hostProgramResult.error) throw hostProgramResult.error;
+      if (!frameResult.error) {
+        const frameKey = Array.isArray(frameResult.data) ? frameResult.data[0]?.feature_key : frameResult.data?.feature_key;
+        if (typeof frameKey === 'string') setOtherFrameKey(frameKey);
+        else setOtherFrameKey(null);
+      }
 
       const loadedProfile = {
         ...(profileRow as WattarProfile),
@@ -314,7 +340,14 @@ export default function UserProfileScreen() {
     }
   };
 
-  const deletePost = async (post: ProfilePost) => {
+  const deletePost = (post: ProfilePost) => {
+    Alert.alert('حذف المنشور؟', 'سيُحذف المنشور وصورته نهائيًا.', [
+      { text: 'إلغاء', style: 'cancel' },
+      { text: 'حذف', style: 'destructive', onPress: () => { void performDeletePost(post); } },
+    ]);
+  };
+
+  const performDeletePost = async (post: ProfilePost) => {
     try {
       const { data: mediaPath, error: deleteError } = await supabase.rpc('delete_my_post', {
         p_post_id: post.post_id,
@@ -376,13 +409,19 @@ export default function UserProfileScreen() {
                   uri={profile.avatar_url}
                   name={profile.display_name || profile.username}
                   size={96}
-                  ringColor={colors.primaryGlow}
+                  ringColor={displayFrame?.colorA ?? colors.primaryGlow}
                   ringWidth={2}
                 />
                 <AppText variant="h2" color={colors.text} align="center" style={styles.displayName}>
                   {profile.display_name || profile.username}
                 </AppText>
                 <AppText variant="caption" color={colors.textSecondary} align="center">@{profile.username}</AppText>
+
+                {displayFrame ? (
+                  <View style={styles.frameBadge}>
+                    <AppText variant="micro" color={colors.text}>{displayFrame.emoji} {displayFrame.name_ar}</AppText>
+                  </View>
+                ) : null}
 
                 {profile.is_verified_host ? (
                   <GlowBadge
@@ -551,7 +590,18 @@ export default function UserProfileScreen() {
                   posts.map((post, index) => (
                     <Reveal key={post.post_id} index={Math.min(index + 4, 8)}>
                       <Card padded={false} style={styles.postCard}>
-                        <Image source={{ uri: post.media_url }} style={styles.postImage} resizeMode="cover" />
+                        <Pressable
+                          onPress={() => setViewingPost(post)}
+                          accessibilityLabel="عرض الصورة بحجم كامل"
+                          accessibilityRole="imagebutton"
+                          style={styles.postImageWrap}
+                        >
+                          <Image source={{ uri: post.media_url }} style={styles.postImage} resizeMode="cover" />
+                          <View style={styles.zoomHint} pointerEvents="none">
+                            <Maximize2 size={13} color={colors.text} />
+                            <AppText variant="micro" color={colors.text}>عرض</AppText>
+                          </View>
+                        </Pressable>
                         <View style={styles.postFooter}>
                           <AppText variant="micro" color={colors.textSecondary}>
                             {new Date(post.created_at).toLocaleDateString('ar')}
@@ -586,6 +636,68 @@ export default function UserProfileScreen() {
           </ScrollView>
         )}
       </Animated.View>
+
+      <Modal visible={viewingPost !== null} transparent animationType="fade" onRequestClose={() => setViewingPost(null)}>
+        {viewingPost ? (
+          <View style={styles.viewerRoot}>
+            <View style={styles.viewerTop}>
+              <IconButton size={40} onPress={() => setViewingPost(null)} accessibilityLabel="إغلاق العارض">
+                <X size={20} color={colors.text} />
+              </IconButton>
+              <View style={styles.viewerMeta}>
+                <AppText variant="micro" color={colors.textSecondary} align="right">
+                  {new Date(viewingPost.created_at).toLocaleDateString('ar')}
+                </AppText>
+                {posts.length > 1 ? (
+                  <AppText variant="micro" color={colors.textSecondary} align="right">
+                    {postIndex + 1} / {posts.length}
+                  </AppText>
+                ) : null}
+              </View>
+              {posts.length > 1 ? (
+                <View style={styles.viewerNav}>
+                  <Pressable
+                    onPress={() => stepPost(-1)}
+                    disabled={postIndex <= 0}
+                    accessibilityLabel="الصورة السابقة"
+                    style={[styles.viewerNavButton, postIndex <= 0 && styles.viewerNavDisabled]}
+                  >
+                    <ChevronRight size={18} color={postIndex <= 0 ? colors.textMuted : colors.text} />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => stepPost(1)}
+                    disabled={postIndex >= posts.length - 1}
+                    accessibilityLabel="الصورة التالية"
+                    style={[styles.viewerNavButton, postIndex >= posts.length - 1 && styles.viewerNavDisabled]}
+                  >
+                    <ChevronRight size={18} color={postIndex >= posts.length - 1 ? colors.textMuted : colors.text} style={styles.viewerNavFlip} />
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+            <Image source={{ uri: viewingPost.media_url }} style={styles.viewerImage} resizeMode="contain" />
+            {viewingPost.caption ? (
+              <AppText variant="body" color={colors.text} align="center" style={styles.viewerCaption}>
+                {viewingPost.caption}
+              </AppText>
+            ) : null}
+            {isOwnProfile ? (
+              <Pressable
+                onPress={() => {
+                  const target = viewingPost;
+                  setViewingPost(null);
+                  if (target) void deletePost(target);
+                }}
+                accessibilityLabel="حذف المنشور"
+                style={styles.viewerDelete}
+              >
+                <Trash2 size={16} color={colors.danger} />
+                <AppText variant="micro" color={colors.danger}>حذف المنشور</AppText>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+      </Modal>
     </Screen>
   );
 }
@@ -601,6 +713,18 @@ const styles = StyleSheet.create({
   skeletonCard: { alignItems: 'center' },
   errorCard: { alignItems: 'center', gap: space.md },
   profileCard: { alignItems: 'center', marginBottom: space.md, overflow: 'hidden' },
+  frameBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: space.sm,
+    paddingHorizontal: space.sm,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceGlass,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
   profileBanner: { position: 'absolute', top: 0, left: 0, right: 0, height: 120, opacity: 0.7 },
   displayName: { marginTop: space.md },
   badgeGap: { marginTop: space.sm },
@@ -665,7 +789,58 @@ const styles = StyleSheet.create({
   },
   limitText: { marginTop: space.sm, lineHeight: 18 },
   postCard: { overflow: 'hidden', marginBottom: space.md },
-  postImage: { width: '100%', aspectRatio: 1, backgroundColor: colors.surfaceMuted },
+  postImageWrap: { width: '100%', aspectRatio: 1, backgroundColor: colors.surfaceMuted },
+  postImage: { width: '100%', height: '100%' },
+  zoomHint: {
+    position: 'absolute',
+    bottom: space.sm,
+    left: space.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: space.sm,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    overflow: 'hidden',
+  },
+  viewerRoot: {
+    flex: 1,
+    backgroundColor: 'rgba(4,8,16,0.97)',
+    paddingHorizontal: space.lg,
+    paddingTop: space.xl,
+    paddingBottom: space.xxl,
+    gap: space.md,
+  },
+  viewerTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  viewerMeta: { flex: 1, gap: 2 },
+  viewerNav: { flexDirection: 'row', gap: space.xs },
+  viewerNavButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceGlass,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  viewerNavDisabled: { opacity: 0.35 },
+  viewerNavFlip: { transform: [{ rotate: '180deg' }] },
+  viewerImage: { flex: 1, borderRadius: radius.lg },
+  viewerCaption: { lineHeight: 22 },
+  viewerDelete: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.dangerLine,
+    backgroundColor: colors.dangerHaze,
+  },
   postFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',

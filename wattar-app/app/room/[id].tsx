@@ -46,6 +46,9 @@ import { MessageEntrance } from '@/components/room/MessageEntrance';
 import { flagEmoji } from '@/lib/flags';
 import { RoomAmbience } from '@/components/room/RoomAmbience';
 import { colors, fonts, gradients, radius, shadow } from '@/lib/theme';
+import { useEquippedFeatures } from '@/lib/useEquippedFeatures';
+import { getFeatureByKey } from '@/lib/storeFeatures';
+import { EntryEffectOverlay } from '@/components/EntryEffectOverlay';
 import { StatusBar } from 'expo-status-bar';
 import { joinVoice, leaveVoice, setMicEnabled } from '@/lib/livekit';
 import type { Room } from 'livekit-client';
@@ -89,6 +92,13 @@ export default function RoomScreen() {
   const { profile } = useAuthStore();
   const chatTextSize = usePreferencesStore(state => state.chatTextSize);
   const chatFontSize = chatTextSize === 'small' ? 12 : chatTextSize === 'large' ? 17 : 14;
+  const equipped = useEquippedFeatures();
+  const entryFeature = equipped.entry;
+  const [entryEffectVisible, setEntryEffectVisible] = useState(false);
+  const entryShownRef = useRef(false);
+  const [seatPrivileges, setSeatPrivileges] = useState<Record<string, string[]>>({});
+  const seatPrivilegesRef = useRef<Record<string, string[]>>({});
+  const privilegesSignatureRef = useRef<string>('');
   const [room, setRoom] = useState<any>(null);
   const [roomLoading, setRoomLoading] = useState(true);
   const [roomError, setRoomError] = useState<string | null>(null);
@@ -403,6 +413,42 @@ export default function RoomScreen() {
       return participantProfilesRef.current;
     }
   };
+
+  // تأثير الدخول: يُعرض مرة واحدة عند اكتمال تحميل الغرفة للمفعّل التأثير
+  useEffect(() => {
+    if (room && entryFeature && !entryShownRef.current) {
+      entryShownRef.current = true;
+      setEntryEffectVisible(true);
+    }
+  }, [room, entryFeature]);
+
+  // شارات الصلاحيات: نجلب الصلاحيات المفعّلة لأصحاب المقاعد دفعة واحدة
+  // (نعيد الطلب فقط عند تغيّر قائمة أصحاب المقاعد، وتفشل بهدوء إن لم تُطبَّق الرقعة)
+  useEffect(() => {
+    const userIds = Array.from(
+      new Set(seats.map((s) => s.user_id).filter((v): v is string => Boolean(v))),
+    );
+    if (!userIds.length) return;
+    const signature = userIds.slice().sort().join(',');
+    if (privilegesSignatureRef.current === signature) return;
+    privilegesSignatureRef.current = signature;
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc('get_wattar_user_privileges', { p_user_ids: userIds });
+        if (error) return;
+        const map: Record<string, string[]> = {};
+        for (const row of (data ?? []) as { user_id: string; feature_key: string }[]) {
+          const key = String(row.user_id);
+          if (!map[key]) map[key] = [];
+          map[key].push(String(row.feature_key));
+        }
+        seatPrivilegesRef.current = { ...seatPrivilegesRef.current, ...map };
+        setSeatPrivileges(seatPrivilegesRef.current);
+      } catch {
+        // الرقعة غير مطبقة أو لا جلسة — الغرفة تعمل بلا شارات بهدوء
+      }
+    })();
+  }, [seats]);
 
   const loadRoom = async () => {
     setRoomLoading(true);
@@ -1597,6 +1643,7 @@ export default function RoomScreen() {
               }}
               onModerate={() => openMemberActions(seat)}
               moderationDisabled={moderatingUserId === seat.user_id}
+              privilegeKeys={seat.user_id ? seatPrivileges[seat.user_id] : undefined}
               onSeatPosition={(userId, pos) => { seatPositionsRef.current[userId] = pos; }}
             />
           ))}
@@ -1833,6 +1880,14 @@ export default function RoomScreen() {
           </TouchableOpacity>
         </View>
       )}
+
+      {/* تأثير الدخول */}
+      <EntryEffectOverlay
+        visible={entryEffectVisible}
+        feature={entryFeature}
+        userName={profile?.display_name || profile?.username || 'أنت'}
+        onDone={() => setEntryEffectVisible(false)}
+      />
 
       {/* Gifts Modal */}
       {showGifts && (
@@ -2092,6 +2147,7 @@ function SeatView({
   onModerate,
   moderationDisabled,
   onSeatPosition,
+  privilegeKeys,
 }: {
   seat: Seat;
   seatWidth: number;
@@ -2105,6 +2161,7 @@ function SeatView({
   onModerate: () => void;
   moderationDisabled: boolean;
   onSeatPosition?: (userId: string, pos: { x: number; y: number }) => void;
+  privilegeKeys?: string[];
 }) {
   const reduceMotion = usePreferencesStore((state) => state.reduceMotion);
   const isOccupied = seat.status === 'occupied' && seat.user_id;
@@ -2115,6 +2172,29 @@ function SeatView({
   const avatarSize = Math.round(seatWidth * 0.62);
   const ringSize = avatarSize + 8;
   const wrapSize = avatarSize + 12;
+
+  /* شارات الصلاحيات المفعّلة: أبرز 3 شارات بجانب الاسم + توهج الاسم إن وُجد */
+  const keys = privilegeKeys ?? [];
+  const nameGlowColor = keys.includes('priv_name_glow')
+    ? getFeatureByKey('priv_name_glow')?.colorA ?? null
+    : null;
+  const privilegeBadges = (
+    [
+      'priv_founder',
+      'priv_anti_kick',
+      'priv_anti_mute',
+      'priv_seat_lock',
+      'priv_vip_queue',
+      'priv_priority_mic',
+    ] as const
+  )
+    .filter((key) => keys.includes(key))
+    .slice(0, 3)
+    .map((key) => {
+      const feature = getFeatureByKey(key);
+      return feature ? { key: key as string, emoji: feature.emoji, color: feature.colorA } : null;
+    })
+    .filter((badge): badge is { key: string; emoji: string; color: string } => Boolean(badge));
 
   const reportSeatPosition = () => {
     if (!seat.user_id || !onSeatPosition) return;
@@ -2266,9 +2346,30 @@ function SeatView({
                 </View>
               )}
             </View>
-            <Text style={[styles.seatName, { maxWidth: seatWidth - 2 }]} numberOfLines={1}>
+            <Text
+              style={[
+                styles.seatName,
+                { maxWidth: seatWidth - 2 },
+                nameGlowColor
+                  ? { textShadowColor: nameGlowColor, textShadowRadius: 9, textShadowOffset: { width: 0, height: 0 } }
+                  : null,
+              ]}
+              numberOfLines={1}
+            >
               {seat.user?.display_name ?? seat.user?.username ?? ''}
             </Text>
+            {privilegeBadges.length > 0 && (
+              <View style={styles.seatPrivilegeRow}>
+                {privilegeBadges.map((badge) => (
+                  <View
+                    key={badge.key}
+                    style={[styles.seatPrivilegeChip, { borderColor: `${badge.color}88`, shadowColor: badge.color }]}
+                  >
+                    <Text style={styles.seatPrivilegeEmoji}>{badge.emoji}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
             {seat.is_mic_on ? (
               <View style={styles.seatWavePill}>
                 <LiveEqualizer bars={3} height={9} width={2} gap={1.5} color={colors.roomTeal} />
@@ -2859,6 +2960,24 @@ const styles = StyleSheet.create({
     textShadowColor: colors.textShadowStrong,
     textShadowRadius: 5,
   },
+  seatPrivilegeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginTop: 2,
+  },
+  seatPrivilegeChip: {
+    paddingHorizontal: 3,
+    paddingVertical: 1,
+    borderRadius: 6,
+    borderWidth: 1,
+    backgroundColor: 'rgba(2, 6, 14, 0.6)',
+    shadowOpacity: 0.45,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 3,
+  },
+  seatPrivilegeEmoji: { fontSize: 8.5, lineHeight: 12 },
   micIcon: {
     position: 'absolute',
     bottom: 3,

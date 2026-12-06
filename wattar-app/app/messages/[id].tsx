@@ -30,6 +30,7 @@ import {
 } from '@/lib/messagePricing';
 import { useAuthStore } from '@/store/auth';
 import { colors, fonts, gradients, radius, shadow, space } from '@/lib/theme';
+import { useEquippedFeatures } from '@/lib/useEquippedFeatures';
 import { AmbientBackdrop, AppText, Avatar, GlowBadge, IconButton } from '@/components/ui';
 
 interface PrivateMessage {
@@ -146,6 +147,8 @@ export default function PrivateMessageScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, profile, loadProfile } = useAuthStore();
+  const equipped = useEquippedFeatures();
+  const bubble = equipped.bubble;
 
   const [messages, setMessages] = useState<PrivateMessage[]>([]);
   const [message, setMessage] = useState('');
@@ -610,12 +613,12 @@ export default function PrivateMessageScreen() {
                   )}
                   <View style={[
                     styles.messageBubble,
-                    ownMessage ? styles.ownBubble : styles.otherBubble,
+                    ownMessage ? [styles.ownBubble, bubble ? { borderColor: bubble.colorA } : null] : styles.otherBubble,
                     (isGift || isSticker) && styles.mediaBubble,
                   ]}>
                     {ownMessage ? (
                       <LinearGradient
-                        colors={gradients.primarySoft}
+                        colors={bubble ? [`${bubble.colorA}66`, `${bubble.colorB}2E`] : gradients.primarySoft}
                         start={{ x: 1, y: 0 }}
                         end={{ x: 0, y: 1 }}
                         style={StyleSheet.absoluteFill}
