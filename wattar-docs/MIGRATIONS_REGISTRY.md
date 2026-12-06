@@ -164,6 +164,18 @@
 
 ---
 
+### 3.6) ترحيلات معلّقة بانتظار النشر (مسجّلة 2026-12-06)
+
+| # | الملف/الإجراء | المحتوى | الحالة |
+|---|---|---|---|
+| P01 | `wattar-docs/patch_aviator_rtp_95.sql` | رفع RTP الأفاتار إلى 95% (تعديل قيم العائد في جدول إعدادات اللعبة) | ⏳ بانتظار التطبيق |
+| P02 | `wattar-docs/patch_store_features.sql` | متجر المميزات: جدولا `store_features` + `user_features` بـRLS، دفعات الـ52 ميزة، `purchase_wattar_feature` (خصم ذرّي عبر `record_wallet_transaction` بنوع `store_purchase`)، `equip_wattar_feature` (مقعد واحد لكل فئة)، `list_my_features`، `get_wattar_equipped_frame` (عام للزوار)، `get_wattar_user_privileges(UUID[])` (شارات المقاعد) | ⏳ بانتظار التطبيق |
+| P03 | `supabase functions deploy game-party` | بوت الغائب للودو/إكس-أو (يرافق الأنماط المحلية SOLO_MATCH_ID / TTT_SOLO_MATCH_ID) | ⏳ بانتظار النشر |
+
+> ملاحظة تنظيف: أزيلت أدوات حقن المعاينة من المستودع (`app/preview.tsx`, `public/device-lab.html`, سكربتا التحويل المؤقتان، الأصول الوسيطة). تبقّى في شيفرة الشاشات حرّاس `__WATTAR_PREVIEW__` قارئة فقط — لن تُفعَّل أبداً في الإنتاج لأن مَن يضبط المتغير حُذف؛ إزالتها لاحقاً هي تنظيف اختياري منفصل.
+
+---
+
 ## 4) قواعد إلزامية من الآن
 
 1. كل تغيير قاعدة = ملف migration واحد مرقّم، لا SQL متفرق في المحادثة.
