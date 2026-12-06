@@ -227,7 +227,10 @@ export default function SettingsScreen() {
               />
               <View style={styles.separator} />
               <View style={styles.fontSizeSection}>
-                <AppText variant="label" color={colors.text}>حجم نص المحادثة</AppText>
+                <View style={styles.sectionHead}>
+                  <AppText variant="label" color={colors.text}>حجم نص المحادثة</AppText>
+                  <AppText variant="micro" color={colors.textSecondary}>اختر ما يناسبك</AppText>
+                </View>
                 <View style={styles.sizeOptions}>
                   {([
                     ['small', 'صغير'],
@@ -236,14 +239,15 @@ export default function SettingsScreen() {
                   ] as const).map(([size, label]) => (
                     <Pressable
                       key={size}
-                      style={[styles.sizeOption, chatTextSize === size && styles.sizeOptionActive]}
+                      style={({ pressed }) => [styles.sizeOption,
+                        chatTextSize === size && styles.sizeOptionActive, pressed && { opacity: 0.8 }]}
                       onPress={() => void updateChatTextSize(size)}
                       accessibilityRole="button"
                       accessibilityState={{ selected: chatTextSize === size }}
                     >
                       <AppText
                         variant="label"
-                        color={chatTextSize === size ? colors.primary : colors.textSecondary}
+                        color={chatTextSize === size ? colors.inkTeal : colors.textSecondary}
                       >
                         {label}
                       </AppText>
@@ -393,18 +397,19 @@ const styles = StyleSheet.create({
   rowValue: { flexShrink: 0 },
   settingCopy: { flex: 1, flexShrink: 1, gap: 2, alignItems: 'flex-end' },
   fontSizeSection: { padding: space.md, gap: space.sm },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   sizeOptions: { flexDirection: 'row', gap: space.sm },
   sizeOption: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
-    borderRadius: radius.sm,
+    minHeight: 52,
+    borderRadius: radius.md,
     backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
     borderColor: colors.borderStrong,
   },
-  sizeOptionActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  sizeOptionActive: { backgroundColor: colors.primary, borderColor: colors.primaryLight },
   sectionSpacing: { marginTop: space.sm },
   deleteButton: { marginTop: space.md },
   signOutButton: { marginTop: space.sm },

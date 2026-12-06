@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Image, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { ArrowDownToLine, ArrowRightLeft, ArrowUpFromLine, ChevronLeft, Coins, Gem, History, Info, ShieldCheck, Users } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase, callFunction, uploadPrivateMedia } from '@/lib/supabase';
@@ -337,6 +337,35 @@ export default function WalletScreen() {
             </View>
 
             <Reveal index={1}>
+              <View style={styles.quickNav}>
+                <Pressable
+                  onPress={methods.length ? () => setDepositVisible(true) : undefined}
+                  disabled={!methods.length}
+                  accessibilityRole="button"
+                  accessibilityLabel="شحن Coin"
+                  style={({ pressed }) => [styles.quickNavChip, { borderColor: colors.goldLine, backgroundColor: colors.goldSoft }, pressed && { opacity: 0.7 }]}>
+                  <ArrowDownToLine size={16} color={colors.gold} />
+                  <AppText variant="micro" color={colors.gold}>شحن</AppText>
+                </Pressable>
+                <Pressable
+                  onPress={coinPerDiamond > 0 && diamondBalance > 0 ? () => setConversionVisible(true) : undefined}
+                  disabled={!(coinPerDiamond > 0 && diamondBalance > 0)}
+                  accessibilityRole="button"
+                  accessibilityLabel="تحويل Diamond"
+                  style={({ pressed }) => [styles.quickNavChip, { borderColor: colors.tealLine, backgroundColor: colors.tealSoft }, pressed && { opacity: 0.7 }]}>
+                  <ArrowRightLeft size={16} color={colors.teal} />
+                  <AppText variant="micro" color={colors.teal}>تحويل</AppText>
+                </Pressable>
+                <Pressable
+                  onPress={canWithdraw ? () => setWithdrawalVisible(true) : undefined}
+                  disabled={!canWithdraw}
+                  accessibilityRole="button"
+                  accessibilityLabel="سحب نقدي"
+                  style={({ pressed }) => [styles.quickNavChip, { borderColor: colors.primaryGlow, backgroundColor: colors.primarySoft }, pressed && { opacity: 0.7 }]}>
+                  <ArrowUpFromLine size={16} color={colors.primary} />
+                  <AppText variant="micro" color={colors.primary}>سحب</AppText>
+                </Pressable>
+              </View>
               <View style={styles.quickActions}>
                 <Card padded onPress={methods.length ? () => setDepositVisible(true) : undefined} style={styles.quickAction} glowColor={colors.goldGlow}>
                   <View style={styles.quickContent}>
@@ -1317,6 +1346,11 @@ const styles = StyleSheet.create({
   balanceDivider: { width: 1, alignSelf: 'stretch', marginVertical: space.sm, backgroundColor: colors.glassEdge },
   balanceHint: { marginTop: 2, textAlign: 'center' },
   quickActions: { gap: space.sm, marginBottom: space.lg },
+  quickNav: { flexDirection: 'row', gap: space.sm, marginBottom: space.md },
+  quickNavChip: {
+    flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 6, borderRadius: radius.md, borderWidth: 1,
+  },
   quickAction: { width: '100%' },
   quickContent: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   quickText: { flex: 1, minWidth: 0, alignItems: 'flex-end', gap: 2 },

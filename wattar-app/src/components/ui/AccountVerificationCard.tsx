@@ -6,13 +6,14 @@
  */
 import React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { BadgeCheck, Camera, ChevronLeft, Clock3, ShieldCheck } from 'lucide-react-native';
+import { ChevronLeft } from 'lucide-react-native';
 import { colors, radius, space } from '@/lib/theme';
 import { describeGenderVerification } from '@/lib/genderVerification';
 import { useGenderVerification } from '@/lib/useGenderVerification';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Card } from './Card';
+import { Icon3D } from './Icon3D';
 
 const TONE_STYLES = {
   idle: { color: colors.gold, background: colors.goldSoft, border: colors.goldLine },
@@ -35,18 +36,18 @@ export function AccountVerificationCard({
   const { verification, loading } = useGenderVerification(profileId);
   const view = describeGenderVerification(verification, verifiedAt);
   const tone = TONE_STYLES[view.tone];
-  const Icon = view.tone === 'success' ? BadgeCheck : view.tone === 'pending' ? Clock3 : ShieldCheck;
+  const iconName = view.tone === 'success' ? 'verified' : view.tone === 'pending' ? 'star' : 'shield';
   const showCameraIcon = view.tone === 'idle' || view.tone === 'retry';
 
   return (
-    <Card padded style={[styles.card, style]} borderColor={tone.border}>
+    <Card padded style={[styles.card, style]} borderColor={tone.border} glowColor={tone.color}>
       <View style={styles.headRow}>
         <AppText variant="micro" color={colors.textMuted} align="right">توثيق الحساب</AppText>
         <AppText variant="micro" color={colors.textMuted} align="right">بالكاميرا</AppText>
       </View>
       <View style={styles.statusRow}>
         <View style={[styles.icon, { backgroundColor: tone.background, borderColor: tone.border }]}>
-          <Icon size={19} color={tone.color} />
+          <Icon3D name={iconName} size={22} />
         </View>
         <View style={styles.copy}>
           <AppText variant="label" color={colors.text} align="right">{view.title}</AppText>
@@ -60,7 +61,7 @@ export function AccountVerificationCard({
         size="sm"
         fullWidth
         disabled={loading}
-        icon={showCameraIcon ? <Camera size={14} color={colors.inkTeal} /> : <ChevronLeft size={14} color={colors.textSecondary} />}
+        icon={showCameraIcon ? <Icon3D name="scan" size={16} /> : <ChevronLeft size={14} color={colors.textSecondary} />}
         accessibilityLabel={view.actionLabel}
       />
     </Card>

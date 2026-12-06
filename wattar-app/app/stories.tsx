@@ -14,7 +14,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronRight, CirclePlay, ImagePlus, Plus, Trash2, Video, X } from 'lucide-react-native';
+import { ChevronRight, CirclePlay, Plus, Trash2, Video, X } from 'lucide-react-native';
 import { colors, fonts, gradients, radius, space } from '@/lib/theme';
 import { supabase, uploadPrivateMedia } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
@@ -263,9 +263,13 @@ export default function StoriesScreen() {
                       تنتهي {new Date(story.expires_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}
                     </AppText>
                   </View>
-                  {story.media_type === 'video'
-                    ? <Video size={18} color={colors.primary} />
-                    : <ImagePlus size={18} color={colors.gold} />}
+                  {story.media_type === 'video' ? (
+                    <View style={[styles.storyThumb, styles.storyThumbVideo]}>
+                      <Video size={18} color={colors.primary} />
+                    </View>
+                  ) : (
+                    <Image source={{ uri: story.media_url }} style={[styles.storyThumb, styles.storyThumbImage]} />
+                  )}
                 </Card>
               </Reveal>
             ))
@@ -361,6 +365,19 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   storyCopy: { flex: 1, gap: 2 },
+  storyThumb: { width: 48, height: 48, borderRadius: 14 },
+  storyThumbVideo: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryHaze,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  storyThumbImage: {
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.goldLine,
+  },
   viewer: { flex: 1, backgroundColor: colors.backgroundDeep, paddingHorizontal: space.md, paddingBottom: space.xl },
   viewerHeader: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   viewerUser: { flex: 1, gap: 2 },

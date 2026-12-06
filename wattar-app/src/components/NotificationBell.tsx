@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Bell } from 'lucide-react-native';
+import { Icon3D } from './ui';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { RealtimeChannel } from '@supabase/supabase-js';
@@ -57,7 +57,7 @@ export function NotificationBell() {
       accessibilityRole="button"
       accessibilityLabel={unreadCount > 0 ? `الإشعارات، ${unreadCount} غير مقروءة` : 'الإشعارات'}
     >
-      <Bell size={19} color={colors.text} />
+      <Icon3D name="bell" size={24} style={{ opacity: unreadCount > 0 ? 1 : 0.85 }} />
       {unreadCount > 0 && (
         <View style={styles.badge}>
           <AppText style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</AppText>
@@ -76,7 +76,11 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
-    borderColor: colors.borderSoft,
+    borderColor: colors.goldLine,
+    shadowColor: colors.gold,
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    elevation: 4,
   },
   badge: {
     position: 'absolute',

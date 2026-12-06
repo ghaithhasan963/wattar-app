@@ -2,27 +2,86 @@
  * Wattar App — صفحة التبويبات الرئيسية (Layout)
  */
 import { Redirect, Tabs } from 'expo-router';
-import { Home, Wallet, User } from 'lucide-react-native';
 import { Icon3D } from '@/components/ui';
-import { ActivityIndicator, Animated, Easing, StyleSheet, View } from 'react-native';
-import { useEffect, useRef } from 'react';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Animated,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '@/store/auth';
-import { colors, fonts, gradients, shadow } from '@/lib/theme';
+import { colors, fonts, shadow } from '@/lib/theme';
 
 const ACTIVE_TINT = colors.text;
 const INACTIVE_TINT = colors.textSecondary;
 
+/* احترام إعداد تقليل الحركة في النظام */
+function useReduceMotion() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => { if (alive) setReduce(value); })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
+    return () => { alive = false; sub?.remove(); };
+  }, []);
+  return reduce;
+}
+
+/* أنيميشن موحّد لكل أيقونات التبويب: ارتداد زنبركي + ارتفاع + بهتان */
+function AnimatedTabIcon({
+  focused,
+  reduce,
+  children,
+}: {
+  focused: boolean;
+  reduce: boolean;
+  children: ReactNode;
+}) {
+  const scale = useRef(new Animated.Value(focused ? 1.06 : 0.92)).current;
+  const lift = useRef(new Animated.Value(focused ? -5 : 0)).current;
+  const opacity = useRef(new Animated.Value(focused ? 1 : 0.78)).current;
+
+  useEffect(() => {
+    const values = { s: focused ? 1.06 : 0.92, y: focused ? -5 : 0, o: focused ? 1 : 0.78 };
+    if (reduce) {
+      scale.setValue(values.s);
+      lift.setValue(values.y);
+      opacity.setValue(values.o);
+      return;
+    }
+    Animated.parallel([
+      Animated.spring(scale, { toValue: values.s, speed: 19, bounciness: 9, useNativeDriver: true }),
+      Animated.spring(lift, { toValue: values.y, speed: 19, bounciness: 6, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: values.o, duration: 170, useNativeDriver: true }),
+    ]).start();
+  }, [focused, reduce, scale, lift, opacity]);
+
+  return (
+    <Animated.View style={{ transform: [{ scale }, { translateY: lift }], opacity }}>
+      {children}
+    </Animated.View>
+  );
+}
+
 export default function TabsLayout() {
   const { session, profile } = useAuthStore();
   const insets = useSafeAreaInsets();
+  const reduce = useReduceMotion();
+  /* PREVIEW-ONLY: تجاوز حاجز الجلسة أثناء المعاينة المحلية. */
+  const preview = (globalThis as unknown as { __WATTAR_PREVIEW__?: boolean }).__WATTAR_PREVIEW__ === true;
 
-  if (!session) {
+  if (!session && !preview) {
     return <Redirect href="/(auth)/login" />;
   }
 
-  if (!profile) {
+  if (!profile && !preview) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color={colors.primary} />
@@ -30,11 +89,11 @@ export default function TabsLayout() {
     );
   }
 
-  if (!profile?.onboarding_completed_at || !profile.gender) {
+  if (!preview && (!profile?.onboarding_completed_at || !profile.gender)) {
     return <Redirect href="/(auth)/complete-profile" />;
   }
 
-  if (!profile?.adult_confirmed_at) {
+  if (!preview && !profile?.adult_confirmed_at) {
     return <Redirect href="/(auth)/age-confirmation" />;
   }
 
@@ -67,35 +126,35 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: 'حسابي',
-          tabBarIcon: ({ focused }) => <TabIcon icon={User} color={focused ? ACTIVE_TINT : INACTIVE_TINT} focused={focused} />,
+          tabBarIcon: ({ focused }) => <AnimatedTabIcon focused={focused} reduce={reduce}><Icon3D name="user" size={26} /></AnimatedTabIcon>,
         }}
       />
       <Tabs.Screen
         name="wallet"
         options={{
           title: 'المحفظة',
-          tabBarIcon: ({ focused }) => <TabIcon icon={Wallet} color={focused ? ACTIVE_TINT : INACTIVE_TINT} focused={focused} />,
+          tabBarIcon: ({ focused }) => <AnimatedTabIcon focused={focused} reduce={reduce}><Icon3D name="wallet" size={26} /></AnimatedTabIcon>,
         }}
       />
       <Tabs.Screen
         name="index"
         options={{
           title: 'الرئيسية',
-          tabBarIcon: ({ focused }) => <HomeTabIcon focused={focused} />,
+          tabBarIcon: ({ focused }) => <HomeTabIcon focused={focused} reduce={reduce} />,
         }}
       />
       <Tabs.Screen
         name="friends"
         options={{
           title: 'المجتمع',
-          tabBarIcon: ({ focused }) => <Icon3D name="users" size={24} style={focused ? undefined : { opacity: 0.75 }} />,
+          tabBarIcon: ({ focused }) => <AnimatedTabIcon focused={focused} reduce={reduce}><Icon3D name="users" size={28} style={focused ? undefined : { opacity: 0.85 }} /></AnimatedTabIcon>,
         }}
       />
       <Tabs.Screen
         name="games"
         options={{
           title: 'الألعاب',
-          tabBarIcon: ({ focused }) => <Icon3D name="gamepad" size={24} style={focused ? undefined : { opacity: 0.75 }} />,
+          tabBarIcon: ({ focused }) => <AnimatedTabIcon focused={focused} reduce={reduce}><Icon3D name="gamepad" size={28} style={focused ? undefined : { opacity: 0.85 }} /></AnimatedTabIcon>,
         }}
       />
       <Tabs.Screen name="settings" options={{ href: null }} />
@@ -104,67 +163,54 @@ export default function TabsLayout() {
   );
 }
 
-function HomeTabIcon({ focused }: { focused: boolean }) {
-  const scale = useRef(new Animated.Value(focused ? 1 : 0.94)).current;
+function HomeTabIcon({ focused, reduce }: { focused: boolean; reduce: boolean }) {
+  const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.timing(scale, {
-      toValue: focused ? 1 : 0.94,
-      duration: 180,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
-    }).start();
-  }, [focused, scale]);
+    if (reduce || !focused) {
+      pulse.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 1050, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration: 1050, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [focused, reduce, pulse]);
 
   return (
-    <Animated.View style={[styles.homeTabIconOuter, focused && styles.homeTabIconActive, { transform: [{ scale }] }]}>
-      {focused ? (
-        <LinearGradient
-          colors={['#C86BFF', '#7B2FE0']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-      ) : null}
-      <View style={styles.homeTabIconInner}>
-        <Home size={focused ? 22 : 20} color={focused ? colors.text : INACTIVE_TINT} fill={focused ? colors.text : 'transparent'} />
+    <AnimatedTabIcon focused={focused} reduce={reduce}>
+      <View style={styles.homeTabWrap}>
+        {focused ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.homeHalo,
+              {
+                opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] }),
+                transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.35] }) }],
+              },
+            ]}
+          />
+        ) : null}
+        <View style={[styles.homeTabIconOuter, focused && styles.homeTabIconActive]}>
+          {focused ? (
+            <LinearGradient
+              colors={['#D894FF', '#A947F5', '#6E1FC4']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[StyleSheet.absoluteFill, { borderRadius: 23 }]}
+            />
+          ) : null}
+          <View style={styles.homeTabIconInner}>
+            <Icon3D name="home" size={focused ? 27 : 24} />
+          </View>
+        </View>
       </View>
-    </Animated.View>
-  );
-}
-
-function TabIcon({
-  icon: Icon,
-  color,
-  focused,
-}: {
-  icon: typeof Home;
-  color: string;
-  focused: boolean;
-}) {
-  const scale = useRef(new Animated.Value(focused ? 1 : 0.94)).current;
-
-  useEffect(() => {
-    Animated.timing(scale, {
-      toValue: focused ? 1 : 0.94,
-      duration: 180,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
-    }).start();
-  }, [focused, scale]);
-
-  return (
-    <Animated.View style={[styles.tabIcon, focused && styles.tabIconActive, { transform: [{ scale }] }]}>
-      {focused && (
-        <LinearGradient
-          colors={gradients.primary}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
-      <Icon size={19} color={focused ? colors.text : color} />
-    </Animated.View>
+    </AnimatedTabIcon>
   );
 }
 
@@ -175,15 +221,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabIcon: {
-    width: 38,
-    height: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    overflow: 'hidden',
+  homeTabWrap: { alignItems: 'center', justifyContent: 'center' },
+  homeHalo: {
+    position: 'absolute',
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 2,
+    borderColor: colors.gold,
+    backgroundColor: 'rgba(200,107,255,0.16)',
   },
-  tabIconActive: { ...shadow.card },
   homeTabIconOuter: {
     width: 46,
     height: 46,
@@ -194,15 +241,18 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.goldEdge,
     backgroundColor: colors.bar,
+    overflow: 'hidden',
     ...shadow.primary,
   },
   homeTabIconActive: { borderColor: colors.gold },
   homeTabIconInner: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(23,10,44,0.72)',
+    backgroundColor: 'rgba(14,6,28,0.96)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
   },
 });

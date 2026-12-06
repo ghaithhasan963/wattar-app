@@ -164,16 +164,38 @@ export function IconHeartWings({ size = 26 }: IconProps) {
   );
 }
 
-/* ========== بث مباشر — أيقونة البث البيضاء (إنشاء غرفة) ========== */
+/* ========== بث مباشر — أيقونة البث اللامعة (إنشاء غرفة) ========== */
 export function IconLiveGlow({ size = 26 }: IconProps) {
+  const dot = uid('lvD');
+  const arc = uid('lvA');
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="2.5" fill="#FFFFFF" />
-      <Circle cx="11.2" cy="11.2" r="0.8" fill="#E9D5FF" />
-      <Path d="M8.4 15.6a5.1 5.1 0 0 1 0-7.2" stroke="#FFFFFF" strokeWidth="1.9" strokeLinecap="round" />
-      <Path d="M15.6 8.4a5.1 5.1 0 0 1 0 7.2" stroke="#FFFFFF" strokeWidth="1.9" strokeLinecap="round" />
-      <Path d="M5.7 18.3a8.9 8.9 0 0 1 0-12.6" stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth="1.7" strokeLinecap="round" />
-      <Path d="M18.3 5.7a8.9 8.9 0 0 1 0 12.6" stroke="#FFFFFF" strokeOpacity={0.55} strokeWidth="1.7" strokeLinecap="round" />
+      <Defs>
+        <RadialGradient id={dot} cx="0.35" cy="0.28" r="0.85">
+          <Stop offset="0" stopColor="#FFFFFF" />
+          <Stop offset="0.55" stopColor="#F3E8FF" />
+          <Stop offset="1" stopColor="#C4B5FD" />
+        </RadialGradient>
+        <LinearGradient id={arc} x1="5" y1="4" x2="19" y2="20">
+          <Stop offset="0" stopColor="#FFFFFF" />
+          <Stop offset="0.5" stopColor="#F5E9FF" />
+          <Stop offset="1" stopColor="#D8B4FE" />
+        </LinearGradient>
+      </Defs>
+      {/* توهج خلفي للقوسين */}
+      <Path d="M8.6 15.4a4.8 4.8 0 0 1 0-6.8" stroke="#FFFFFF" strokeOpacity={0.18} strokeWidth="4.4" strokeLinecap="round" />
+      <Path d="M15.4 8.6a4.8 4.8 0 0 1 0 6.8" stroke="#FFFFFF" strokeOpacity={0.18} strokeWidth="4.4" strokeLinecap="round" />
+      {/* الأقواس الداخلية */}
+      <Path d="M9.3 14.7a3.8 3.8 0 0 1 0-5.4" stroke={`url(#${arc})`} strokeWidth="2.1" strokeLinecap="round" />
+      <Path d="M14.7 9.3a3.8 3.8 0 0 1 0 5.4" stroke={`url(#${arc})`} strokeWidth="2.1" strokeLinecap="round" />
+      {/* الأقواس الخارجية */}
+      <Path d="M6.4 17.6a7.9 7.9 0 0 1 0-11.2" stroke={`url(#${arc})`} strokeOpacity={0.72} strokeWidth="1.9" strokeLinecap="round" />
+      <Path d="M17.6 6.4a7.9 7.9 0 0 1 0 11.2" stroke={`url(#${arc})`} strokeOpacity={0.72} strokeWidth="1.9" strokeLinecap="round" />
+      {/* النقطة المركزية */}
+      <Circle cx="12" cy="12" r="2.9" fill={`url(#${dot})`} />
+      <Circle cx="11.1" cy="11.1" r="0.95" fill="#FFFFFF" />
+      {/* لمعة صغيرة */}
+      <Circle cx="18.8" cy="5.2" r="0.7" fill="#FFFFFF" opacity={0.85} />
     </Svg>
   );
 }

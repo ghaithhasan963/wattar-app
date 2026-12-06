@@ -240,25 +240,25 @@ export default function NotificationsScreen() {
         </View>
 
         <View style={styles.filterWrap}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+          <View style={styles.filterRow}>
             {filters.map((item) => {
               const active = filter === item.key;
               return (
                 <Pressable
                   key={item.key}
-                  style={[styles.filterChip, active && styles.filterChipActive]}
+                  style={({ pressed }) => [styles.filterChip, active && styles.filterChipActive, pressed && { opacity: 0.8 }]}
                   onPress={() => setFilter(item.key)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                 >
-                  <AppText variant="label" color={active ? colors.text : colors.textSecondary}>{item.label}</AppText>
+                  <AppText variant="micro" color={active ? colors.inkTeal : colors.textSecondary}>{item.label}</AppText>
                   {item.key === 'unread' && unreadCount > 0 ? (
                     <View style={styles.filterBadge}><AppText variant="micro" color={colors.text}>{unreadCount}</AppText></View>
                   ) : null}
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </View>
         </View>
 
         {loadError ? (
@@ -383,20 +383,22 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
   },
   disabled: { opacity: 0.4 },
-  filterWrap: { paddingBottom: space.sm },
-  filterRow: { gap: space.xs, paddingVertical: space.xs },
+  filterWrap: { paddingBottom: space.sm, marginTop: space.xs },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.md,
-    minHeight: 44,
-    borderRadius: radius.pill,
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: space.sm,
+    minHeight: 48,
+    minWidth: 88,
+    borderRadius: radius.md,
     backgroundColor: colors.surfaceGlass,
     borderWidth: 1,
     borderColor: colors.borderStrong,
   },
-  filterChipActive: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  filterChipActive: { backgroundColor: colors.primary, borderColor: colors.primaryLight },
   filterBadge: {
     minWidth: 18,
     height: 18,

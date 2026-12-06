@@ -1073,12 +1073,7 @@ export default function FriendsScreen() {
             </Reveal>
 
             <Reveal index={2}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.subTabs}
-                keyboardShouldPersistTaps="handled"
-              >
+              <View style={styles.subTabs}>
                 {tabs.map((tab) => {
                   const active = activeTab === tab.key;
                   return (
@@ -1094,11 +1089,11 @@ export default function FriendsScreen() {
                       accessibilityLabel={tab.label}
                     >
                       <View style={[styles.subTab, active && styles.subTabActive]}>
-                        <AppText variant="label" color={active ? colors.text : colors.textSecondary}>
+                        <AppText variant="label" color={active ? colors.inkTeal : colors.textSecondary}>
                           {tab.label}
                         </AppText>
                         {tab.count ? (
-                          <AppText variant="micro" color={active ? colors.gold : colors.textMuted}>
+                          <AppText variant="micro" color={active ? colors.inkGold : colors.textMuted}>
                             {tab.count > 99 ? '99+' : tab.count}
                           </AppText>
                         ) : null}
@@ -1106,7 +1101,7 @@ export default function FriendsScreen() {
                     </PressableScale>
                   );
                 })}
-              </ScrollView>
+              </View>
             </Reveal>
 
             <Reveal index={3}>
@@ -1194,21 +1189,23 @@ const styles = StyleSheet.create({
   },
   sectionCountActive: { backgroundColor: colors.inkShadow },
   sectionCountText: { color: colors.text, fontFamily: fonts.black, fontSize: 10, lineHeight: 14 },
-  subTabs: { gap: space.sm, paddingTop: space.sm, paddingBottom: 2 },
+  subTabs: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingTop: space.sm, paddingBottom: 2 },
   subTab: {
-    minHeight: 44,
+    minHeight: 48,
+    minWidth: 88,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
-    paddingHorizontal: 14,
-    borderRadius: radius.pill,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderSoft,
     backgroundColor: colors.surfaceGlass,
   },
   subTabActive: {
     borderColor: colors.primary,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.primary,
   },
   sectionHeading: { marginTop: space.md, marginBottom: space.xs },
   statsCard: { flexDirection: 'row', alignItems: 'center', marginBottom: space.sm },

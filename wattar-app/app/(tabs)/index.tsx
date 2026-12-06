@@ -4,8 +4,10 @@
  * الغرف المباشرة + بطاقة البطولة + الأقسام المميزة.
  * متجاوب على 320/360/390dp. لا نصوص تسويقية/داخلية؛ كل الأرقام من الخادم.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
+  Animated,
   Image,
   Pressable,
   RefreshControl,
@@ -20,9 +22,6 @@ import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
-  BadgeCheck,
-  Bell,
-  Crown,
   Eye,
   LogIn,
   Mic,
@@ -37,11 +36,8 @@ import {
   AppText,
   Avatar,
   Icon3D,
-  IconFlameGlow,
   IconGemGlow,
-  IconLiveGlow,
-  IconStarGlow,
-  IconUsersGlow,
+  IconFlameGlow,
   IconButton,
   LiveDot,
   Skeleton,
@@ -61,6 +57,12 @@ interface Room {
   owner: { username: string; display_name: string | null; avatar_url: string | null; level: number | null } | null;
 }
 
+/* PREVIEW-ONLY: غرف تجريبية تُحقن من app/preview.tsx أثناء المعاينة فقط. */
+function previewRooms(): Room[] | null {
+  const scope = globalThis as unknown as { __WATTAR_PREVIEW_ROOMS__?: Room[] };
+  return scope.__WATTAR_PREVIEW_ROOMS__ ?? null;
+}
+
 function fmt(n: number): string {
   if (n >= 1000) {
     const k = n / 1000;
@@ -78,15 +80,47 @@ export default function HomeScreen() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [followers, setFollowers] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [reduce, setReduce] = useState(false);
+  const createPulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    let alive = true;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => { if (alive) setReduce(value); })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
+    return () => { alive = false; sub?.remove(); };
+  }, []);
+
+  useEffect(() => {
+    if (reduce) {
+      createPulse.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(createPulse, { toValue: 1, duration: 1150, useNativeDriver: true }),
+        Animated.timing(createPulse, { toValue: 0, duration: 1150, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reduce, createPulse]);
 
   const pad = width < 352 ? 12 : width < 400 ? 14 : 16;
   const tight = width < 352;
   const avatarSize = tight ? 70 : 78;
-  const micSize = tight ? 54 : 62;
+  const micSize = tight ? 62 : 72;
   const roomW = Math.max(118, Math.round((width - pad * 2 - 18) / 2.15));
   const roomCoverH = Math.round(roomW * 0.74);
 
   const loadRooms = useCallback(async () => {
+    const preview = previewRooms();
+    if (preview) {
+      setRooms(preview);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -114,6 +148,11 @@ export default function HomeScreen() {
 
   useEffect(() => {
     void loadRooms();
+    const preview = previewRooms();
+    if (preview) {
+      setFollowers(128);
+      return;
+    }
     const uid = user?.id;
     if (!uid) return;
     void (async () => {
@@ -184,7 +223,7 @@ export default function HomeScreen() {
 
           {/* الشعار في الوسط */}
           <View style={styles.brandWrap} pointerEvents="none">
-            <Crown size={tight ? 13 : 15} color={colors.gold} fill={colors.goldDeep} />
+            <Icon3D name="crown" size={tight ? 18 : 22} />
             <BrandMark size={tight ? 26 : 30} />
             <AppText numberOfLines={1} style={styles.brandName}>WATTAR</AppText>
             <View style={styles.brandTaglineRow}>
@@ -210,7 +249,7 @@ export default function HomeScreen() {
             badge={12}
             onPress={() => router.push('/(tabs)/notifications')}
           >
-            <Bell size={19} color={colors.text} />
+            <Icon3D name="bell" size={24} />
           </IconButton>
         </View>
 
@@ -233,7 +272,7 @@ export default function HomeScreen() {
             {/* الصورة + التاج + VIP */}
             <View style={styles.profileAvatarBlock}>
               <View style={styles.profileCrown}>
-                <Crown size={tight ? 18 : 22} color={colors.gold} fill={colors.goldDeep} />
+                <Icon3D name="crown" size={tight ? 26 : 32} />
               </View>
               <Avatar
                 size={avatarSize}
@@ -253,7 +292,7 @@ export default function HomeScreen() {
                 <AppText numberOfLines={1} style={[styles.profileName, tight && { fontSize: 15 }]}>
                   {profile?.display_name ?? profile?.username ?? 'زائر'}
                 </AppText>
-                <BadgeCheck size={15} color="#6FC3FF" fill="#1B4E7A" />
+                {profile?.gender_verified_at ? <Icon3D name="verified" size={18} /> : null}
               </View>
               <AppText numberOfLines={1} style={styles.profileUsername}>@{profile?.username ?? 'wattar'}</AppText>
               <View style={styles.levelRow}>
@@ -274,8 +313,8 @@ export default function HomeScreen() {
             <View style={[styles.micWrap, { width: micSize }]}>
               <View style={[styles.micHalo, { width: micSize + 18, height: micSize + 18, borderRadius: (micSize + 18) / 2 }]} />
               <View style={[styles.micRing, { width: micSize - 2, height: micSize - 2, borderRadius: (micSize - 2) / 2 }]} />
-              <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.micCore, { width: micSize - 14, height: micSize - 14, borderRadius: (micSize - 14) / 2 }]}>
-                <Mic size={tight ? 20 : 23} color={colors.text} />
+              <LinearGradient colors={gradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.micCore, { width: micSize - 10, height: micSize - 10, borderRadius: (micSize - 10) / 2 }]}>
+                <Icon3D name="mic" size={tight ? 38 : 46} />
               </LinearGradient>
               <View style={[styles.micSpark, { top: 4 }]} />
               <View style={[styles.micSpark, { bottom: 4 }]} />
@@ -286,25 +325,25 @@ export default function HomeScreen() {
         {/* ====== شريط الإحصائيات ====== */}
         <View style={[styles.statsCard, { marginHorizontal: pad }]}>
           <StatItem
-            icon={<IconStarGlow size={17} />}
+            icon={<Icon3D name="star" size={20} />}
             value={fmt(followers)}
             label="متابع"
           />
           <View style={styles.statsDivider} />
           <StatItem
-            icon={<IconUsersGlow size={18} />}
+            icon={<Icon3D name="users" size={21} />}
             value={fmt(liveListeners)}
             label="مستمع"
           />
           <View style={styles.statsDivider} />
           <StatItem
-            icon={<IconGemGlow size={17} />}
+            icon={<IconGemGlow size={20} />}
             value={String(level)}
             label="مستوى"
           />
           <View style={styles.statsDivider} />
           <StatItem
-            icon={<IconFlameGlow size={17} />}
+            icon={<IconFlameGlow size={20} />}
             value={fmt(profile?.experience_points ?? 0)}
             label="نقاط"
           />
@@ -320,35 +359,45 @@ export default function HomeScreen() {
           />
           <View style={[styles.actionsRow, { paddingVertical: tight ? 12 : 14 }]}>
             <ActionTile
-              icon={<Icon3D name="gamepad" size={tight ? 24 : 28} />}
+              icon={<Icon3D name="gamepad" size={tight ? 36 : 44} />}
               label="الألعاب"
               onPress={() => router.push('/(tabs)/games')}
               compact={tight}
             />
             <ActionTile
-              icon={<Icon3D name="gift" size={tight ? 24 : 28} />}
+              icon={<Icon3D name="gift" size={tight ? 36 : 44} />}
               label="المتجر"
               hot
               onPress={() => router.push('/store')}
               compact={tight}
             />
             <ActionTile
-              icon={<Icon3D name="heart" size={tight ? 24 : 28} />}
+              icon={<Icon3D name="heart" size={tight ? 36 : 44} />}
               label="توأم الروح"
               onPress={() => router.push('/soulmate')}
               compact={tight}
             />
             {/* إنشاء غرفة — الزر المركزي المرتفع */}
             <View style={styles.createWrap}>
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.createHalo,
+                  {
+                    opacity: createPulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] }),
+                    transform: [{ scale: createPulse.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.32] }) }],
+                  },
+                ]}
+              />
               <Pressable
                 onPress={() => router.push('/room/create')}
                 accessibilityRole="button"
                 accessibilityLabel="إنشاء غرفة"
                 style={({ pressed }) => [styles.createCircle, pressed && { opacity: 0.85 }]}
               >
-                <LinearGradient colors={['#E9D5FF', '#A947F5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+                <LinearGradient colors={['#E9D5FF', '#A947F5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 32 }]} />
                 <View style={styles.createCore}>
-                  <IconLiveGlow size={tight ? 22 : 26} />
+                  <Icon3D name="housePlus" size={tight ? 32 : 38} />
                 </View>
               </Pressable>
               <View style={styles.createLabelPill}>
@@ -356,13 +405,13 @@ export default function HomeScreen() {
               </View>
             </View>
             <ActionTile
-              icon={<Icon3D name="users" size={tight ? 24 : 28} />}
+              icon={<Icon3D name="users" size={tight ? 36 : 44} />}
               label="المجتمع"
               onPress={() => router.push('/(tabs)/friends')}
               compact={tight}
             />
             <ActionTile
-              icon={<Icon3D name="tasks" size={tight ? 24 : 28} />}
+              icon={<Icon3D name="tasks" size={tight ? 36 : 44} />}
               label="المهام"
               onPress={() => router.push('/missions')}
               compact={tight}
@@ -450,7 +499,7 @@ export default function HomeScreen() {
             {/* الكأس (يسار) */}
             <View style={styles.trophyBlock}>
               <View style={styles.trophyHalo} />
-              <Icon3D name="trophy" size={tight ? 40 : 50} />
+              <Icon3D name="trophy" size={tight ? 44 : 54} />
               <AppText style={styles.trophySparkle}>✦</AppText>
             </View>
           </View>
@@ -465,17 +514,17 @@ export default function HomeScreen() {
         </View>
         <View style={[styles.tilesRow, { paddingHorizontal: pad, gap: tight ? 6 : 8 }]}>
           <SectionTile
-            icon={<Icon3D name="gem" size={tight ? 22 : 26} />}
+            icon={<Icon3D name="gem" size={tight ? 32 : 38} />}
             label="القاعة الذهبية"
             badge="VIP"
             gold
             compact={tight}
             onPress={() => router.push('/membership')}
           />
-          <SectionTile icon={<Icon3D name="headphones" size={tight ? 22 : 26} />} label="موسيقى وطرب" compact={tight} onPress={() => router.push('/stories')} />
-          <SectionTile icon={<Icon3D name="gamepad" size={tight ? 22 : 26} />} label="ألعاب وتحديات" compact={tight} onPress={() => router.push('/(tabs)/games')} />
-          <SectionTile icon={<Icon3D name="users" size={tight ? 22 : 26} />} label="مجتمع واتر" compact={tight} onPress={() => router.push('/(tabs)/friends')} />
-          <SectionTile icon={<Icon3D name="chat" size={tight ? 22 : 26} />} label="محادثات عامة" compact={tight} onPress={() => router.push('/random-voice')} />
+          <SectionTile icon={<Icon3D name="headphones" size={tight ? 32 : 38} />} label="موسيقى وطرب" compact={tight} onPress={() => router.push('/stories')} />
+          <SectionTile icon={<Icon3D name="gamepad" size={tight ? 32 : 38} />} label="ألعاب وتحديات" compact={tight} onPress={() => router.push('/(tabs)/games')} />
+          <SectionTile icon={<Icon3D name="users" size={tight ? 32 : 38} />} label="مجتمع واتر" compact={tight} onPress={() => router.push('/(tabs)/friends')} />
+          <SectionTile icon={<Icon3D name="chat" size={tight ? 32 : 38} />} label="محادثات عامة" compact={tight} onPress={() => router.push('/random-voice')} />
         </View>
 
         <View style={{ height: 128 }} />
@@ -539,7 +588,7 @@ function ActionTile({
       accessibilityLabel={label}
       style={({ pressed }) => [styles.actionTile, pressed && { opacity: 0.75 }]}
     >
-      <View style={[styles.actionIconWrap, compact && { height: 28 }]}>
+      <View style={[styles.actionIconWrap, compact && { height: 46 }]}>
         {icon}
         {hot ? (
           <LinearGradient colors={['#FF5D7E', '#E22B55']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hotBadge}>
@@ -619,7 +668,7 @@ function RoomCard({
         </AppText>
         <View style={styles.roomHostRow}>
           <AppText numberOfLines={1} style={styles.roomHost}>{owner}</AppText>
-          <BadgeCheck size={11} color="#6FC3FF" fill="#1B4E7A" />
+          <Icon3D name="verified" size={14} />
         </View>
         <View style={styles.roomAttendees}>
           {[0, 1, 2].map((i) => (
@@ -682,7 +731,7 @@ function SectionTile({
       ]}
     >
       {gold ? <View style={styles.tileGoldGlow} /> : null}
-      <View style={compact ? { height: 24 } : undefined}>{icon}</View>
+      <View style={compact ? { height: 40 } : undefined}>{icon}</View>
       {badge ? <AppText style={styles.tileBadge}>{badge}</AppText> : null}
       <AppText numberOfLines={2} style={[styles.tileLabel, compact && { fontSize: 8, lineHeight: 12 }]}>
         {label}
@@ -866,7 +915,7 @@ const styles = StyleSheet.create({
   },
   actionsRow: { flexDirection: 'row-reverse', alignItems: 'flex-start', paddingHorizontal: 4 },
   actionTile: { flex: 1, alignItems: 'center', gap: 5 },
-  actionIconWrap: { position: 'relative', height: 31, justifyContent: 'center' },
+  actionIconWrap: { position: 'relative', height: 48, justifyContent: 'center' },
   hotBadge: {
     position: 'absolute',
     top: -6,
@@ -880,21 +929,32 @@ const styles = StyleSheet.create({
   hotText: { color: colors.text, fontFamily: fonts.black, fontSize: 8, lineHeight: 11 },
   actionLabel: { color: colors.text, fontFamily: fonts.semibold, fontSize: 9.5, lineHeight: 14 },
 
-  createWrap: { flex: 1, alignItems: 'center', marginTop: -26 },
+  createWrap: { flex: 1, alignItems: 'center', marginTop: -32, position: 'relative' },
+  createHalo: {
+    position: 'absolute',
+    top: 0,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2,
+    borderColor: colors.gold,
+    backgroundColor: 'rgba(200,107,255,0.18)',
+  },
   createCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: colors.goldEdge,
+    overflow: 'hidden',
     ...shadow.primary,
   },
   createCore: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: 'rgba(23,10,44,0.85)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1056,7 +1116,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bar,
     borderWidth: 1,
     borderColor: colors.borderSoft,
-    minHeight: 86,
+    minHeight: 104,
   },
   sectionTileGold: {
     borderColor: colors.goldEdge,
