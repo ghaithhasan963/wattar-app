@@ -317,6 +317,9 @@ export default function AviatorGame() {
   const cloudsAnim = useRef(new Animated.Value(0)).current;
   const ambient = useRef(new Animated.Value(0)).current;
   const lastRendered = useRef(1);
+  /* آخر قيم مرسومة فعلاً — تكميم التحديثات لتقليل إعادة رسم الشاشة الكاملة */
+  const lastProgressRendered = useRef(0);
+  const lastCountdownRendered = useRef(WAIT_SECONDS);
 
   /* refs الجولة الحالية — داخل المؤقتات دون إعادة تركيب */
   const crashRef = useRef<{ point: number; startTs: number } | null>(null);
@@ -532,6 +535,8 @@ export default function AviatorGame() {
     crashRef.current = { point, startTs: Date.now() };
     lastMultRef.current = 1;
     lastRendered.current = 1;
+    lastProgressRendered.current = 0;
+    lastCountdownRendered.current = WAIT_SECONDS;
     setRoundCrash(null);
     setMultiplier(1);
     setFlightProgress(0);
@@ -579,7 +584,9 @@ export default function AviatorGame() {
         if (left <= 0) {
           clearInterval(iv);
           beginFlight();
-        } else {
+        } else if (Math.abs(left - lastCountdownRendered.current) >= 0.1) {
+          /* تكميم 0.1s: العرض toFixed(1) لا يتغير عندها أصلاً — تحديث أقل = رسم أقل */
+          lastCountdownRendered.current = left;
           setCountdown(left);
         }
       }, 100);
@@ -598,6 +605,7 @@ export default function AviatorGame() {
         if (ratio >= 1 || (state.point > 1.01 && m >= state.point - 1e-9)) {
           lastMultRef.current = state.point;
           setMultiplier(state.point);
+          lastProgressRendered.current = 1;
           setFlightProgress(1);
           crashRef.current = null;
           setRoundCrash(state.point);
@@ -613,7 +621,12 @@ export default function AviatorGame() {
           lastRendered.current = m;
           setMultiplier(m);
         }
-        setFlightProgress(ratio);
+        /* تكميم 0.02: حوالي 50 تحديثاً لكل رحلة بدل ~60/ثانية — الذيل يتقدم بخطوات غير محسوسة
+           والطيارة نفسها تبقى 60fps لأنها مدفوعة بـflightAnim (Animated) لا بحالة React */
+        if (Math.abs(ratio - lastProgressRendered.current) >= 0.02) {
+          lastProgressRendered.current = ratio;
+          setFlightProgress(ratio);
+        }
         /* عبور الهدف تلقائياً: ومضة فوز لحظة العبور */
         if (current && !outcomeRef.current && current.autoWon && prevMult < current.target && m >= current.target) {
           settleBetAt(current.target);
