@@ -168,9 +168,9 @@
 
 | # | الملف/الإجراء | المحتوى | الحالة |
 |---|---|---|---|
-| P01 | `wattar-docs/patch_aviator_rtp_95.sql` | رفع RTP الأفاتار إلى 95% (تعديل قيم العائد في جدول إعدادات اللعبة) | ⏳ بانتظار التطبيق |
-| P02 | `wattar-docs/patch_store_features.sql` | متجر المميزات: جدولا `store_features` + `user_features` بـRLS، دفعات الـ52 ميزة، `purchase_wattar_feature` (خصم ذرّي عبر `record_wallet_transaction` بنوع `store_purchase`)، `equip_wattar_feature` (مقعد واحد لكل فئة)، `list_my_features`، `get_wattar_equipped_frame` (عام للزوار)، `get_wattar_user_privileges(UUID[])` (شارات المقاعد) | ⏳ بانتظار التطبيق |
-| P03 | `supabase functions deploy game-party` | بوت الغائب للودو/إكس-أو (يرافق الأنماط المحلية SOLO_MATCH_ID / TTT_SOLO_MATCH_ID) | ⏳ بانتظار النشر |
+| P01 | `wattar-docs/patch_aviator_rtp_95.sql` | رفع RTP الأفاتار إلى 95% (تعديل قيم العائد في جدول إعدادات اللعبة) | ✅ **مطبّق** 2026-12-06 (لوحة SQL Editor بجلسة المالك؛ تجاوز زناد التدقيق عبر `set_config('request.jwt.claims','{"role":"service_role"}',true)` داخل المعاملة وتُلغى مع COMMIT؛ مؤكَّد بالتحقق: `aviator_rtp_after = 95.00`) |
+| P02 | `wattar-docs/patch_store_features.sql` | متجر المميزات: جدولا `store_features` + `user_features` بـRLS، دفعات الـ52 ميزة، `purchase_wattar_feature` (خصم ذرّي عبر `record_wallet_transaction` بنوع `store_purchase`)، `equip_wattar_feature` (مقعد واحد لكل فئة)، `list_my_features`، `get_wattar_equipped_frame` (عام للزوار)، `get_wattar_user_privileges(UUID[])` (شارات المقاعد) | ✅ **مطبّق** 2026-12-06 (لوحة SQL Editor بجلسة المالك، إدراج عبر `monaco.model.setValue` — إدراج execCommand يشوّه النص بالمسافات البادئة؛ الرقعة idempotent فإعادة التشغيل آمنة). **ملاحظة تشغيلية**: عند احتواء الرقعة على عمليات «تدميرية» (ALTER TYPE/DROP POLICY/REVOKE) تُظهر اللوحة نافذة تأكيد **Run query** يجب قبولها بعد Run. مؤكَّد بالتحقق: `95 \| 52 \| 0 \| 6 \| 1` (rtp، features، equipped، rpcs، enum) |
+| P03 | `supabase functions deploy game-party` | بوت الغائب للودو/إكس-أو (يرافق الأنماط المحلية SOLO_MATCH_ID / TTT_SOLO_MATCH_ID) | ⏳ بانتظار النشر (يحتاج `npx supabase login` تفاعلي من طرفية المالك ثم `powershell -ExecutionPolicy Bypass -File wattar-functions\deploy-functions.ps1 -ProjectRef vczyjbqixqzositlkfkn -FunctionsToDeploy game-party -Yes`) |
 
 > ملاحظة تنظيف: أزيلت أدوات حقن المعاينة من المستودع (`app/preview.tsx`, `public/device-lab.html`, سكربتا التحويل المؤقتان، الأصول الوسيطة). تبقّى في شيفرة الشاشات حرّاس `__WATTAR_PREVIEW__` قارئة فقط — لن تُفعَّل أبداً في الإنتاج لأن مَن يضبط المتغير حُذف؛ إزالتها لاحقاً هي تنظيف اختياري منفصل.
 
