@@ -39,6 +39,7 @@ import {
   isPartyGameType,
   ludoLegalMoves,
   ludoMove,
+  ludoPassTurn,
   ludoRoll,
   parsePartyState,
   partyPublicState,
@@ -492,7 +493,40 @@ async function handleTimeout(
   }
 
   const state = parsePartyState(match.game_type, match.state);
-  const next = partyTimeout(state);
+  // اللاعب غائب أو متأخر: البرنامج يلعب عنه بدل تمرير الدور الفارغ.
+  // - لودو: رمي نرد خادمي + تحريك حركة قانونية، مع متابعة الأدوار الإضافية (6/قبض) بحد أقصى أمان.
+  // - إكس-أو: وضع علامة في خانة فارغة عشوائية.
+  const absentSeat = state.turn;
+  let acted = false;
+  let next: PartyState;
+  if (state.engine === 'ludo') {
+    next = state;
+    for (let guard = 0; guard < 8; guard += 1) {
+      if (next.phase === 'finished' || next.turn !== absentSeat) break;
+      if (next.phase === 'roll') {
+        next = ludoRoll(next, absentSeat, secureRandomInt(1, 6));
+        acted = true;
+        continue;
+      }
+      const legal = ludoLegalMoves(next, absentSeat);
+      if (legal.length === 0) { next = ludoPassTurn(next); break; }
+      next = ludoMove(next, absentSeat, legal[secureRandomInt(0, legal.length - 1)]);
+      acted = true;
+    }
+  } else {
+    const emptyCells = state.board
+      .map((value, index) => (value === null ? index : -1))
+      .filter((index) => index >= 0);
+    if (emptyCells.length > 0) {
+      next = ticTacToeApplyMove(state, absentSeat, emptyCells[secureRandomInt(0, emptyCells.length - 1)]);
+      acted = true;
+    } else {
+      next = partyTimeout(state);
+    }
+  }
+  if (acted && next.phase !== 'finished' && next.turn !== absentSeat) {
+    next = { ...next, message: next.message || 'البرنامج لعب عن اللاعب الغائب' } as PartyState;
+  }
   const finished = next.phase === 'finished';
   const config = await getGameConfig(supabase, match.game_type);
   const settings = (config.settings ?? {}) as Record<string, unknown>;

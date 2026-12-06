@@ -16,6 +16,13 @@ export function usePublicGames() {
     setLoading(true);
     setError(null);
     try {
+      /* PREVIEW-ONLY: بيانات الألعاب الوهمية من حاقن المعاينة (تُحذف قبل أي التزام) */
+      const injected = (globalThis as unknown as { __WATTAR_PREVIEW_GAMES__?: unknown }).__WATTAR_PREVIEW_GAMES__;
+      if (injected !== undefined) {
+        setGames(parsePublicGames(injected));
+        setLoading(false);
+        return;
+      }
       const { data, error: rpcError } = await supabase.rpc('get_public_games');
       if (rpcError) throw rpcError;
       setGames(parsePublicGames(data));

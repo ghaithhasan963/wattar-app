@@ -4,11 +4,13 @@
  * يرسم شبكة 15×15 وقطع اللاعبين من الحالة القادمة من الخادم.
  * لا يحسب أي حركة أو نتيجة؛ يبلّغ فقط عن نقر قطعة مسموحة.
  */
-import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, radius } from '@/lib/theme';
 import { AppText } from '@/components/ui/AppText';
+import { Trophy } from 'lucide-react-native';
+import { usePreferencesStore } from '@/store/preferences';
 import {
   LUDO_BASE_ORIGIN,
   LUDO_BASE_SLOTS,
@@ -31,46 +33,112 @@ interface LudoBoardProps {
   disabled?: boolean;
 }
 
-/** مثلث المنزل: اتجاهه يشير إلى مركز اللوح. */
-function HomeTriangle({
-  left,
-  top,
-  size,
-  direction,
-  color,
+/* قطعة تنزلق بسلاسة من خانة لأخرى عند وصول حالة جديدة من الخادم */
+function MovingToken({
+  x, y, cell, size, color, movable, active, label, onPress, reduced,
 }: {
-  left: number;
-  top: number;
+  x: number;
+  y: number;
+  cell: number;
   size: number;
-  direction: 'up' | 'down' | 'left' | 'right';
   color: string;
+  movable: boolean;
+  active: boolean;
+  label: string;
+  onPress: () => void;
+  reduced: boolean;
 }) {
-  const half = size / 2;
-  const base = {
-    position: 'absolute' as const,
-    left,
-    top,
-    width: 0,
-    height: 0,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderTopColor: 'transparent',
-    borderBottomColor: 'transparent',
-  };
-  if (direction === 'down') {
-    return <View pointerEvents="none" style={[base, { borderLeftWidth: half, borderRightWidth: half, borderTopWidth: size, borderTopColor: color }]} />;
-  }
-  if (direction === 'up') {
-    return <View pointerEvents="none" style={[base, { borderLeftWidth: half, borderRightWidth: half, borderBottomWidth: size, borderBottomColor: color }]} />;
-  }
-  if (direction === 'right') {
-    return <View pointerEvents="none" style={[base, { borderTopWidth: half, borderBottomWidth: half, borderLeftWidth: size, borderLeftColor: color }]} />;
-  }
-  return <View pointerEvents="none" style={[base, { borderTopWidth: half, borderBottomWidth: half, borderRightWidth: size, borderRightColor: color }]} />;
+  const position = useRef(new Animated.ValueXY({ x: x * cell, y: y * cell })).current;
+  const ring = useRef(new Animated.Value(0)).current;
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    if (reduced) {
+      position.setValue({ x: x * cell, y: y * cell });
+      return;
+    }
+    Animated.spring(position, {
+      toValue: { x: x * cell, y: y * cell },
+      damping: 18,
+      stiffness: 190,
+      mass: 0.7,
+      useNativeDriver: true,
+    }).start();
+  }, [position, x, y, cell, reduced]);
+
+  useEffect(() => {
+    if (!movable || reduced) {
+      ring.setValue(0);
+      return undefined;
+    }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(ring, { toValue: 1, duration: 650, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(ring, { toValue: 0, duration: 650, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [movable, reduced, ring]);
+
+  const ringScale = ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] });
+  const ringOpacity = ring.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] });
+
+  return (
+    <Animated.View
+      style={[
+        styles.tokenWrap,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          marginLeft: -size / 2,
+          marginTop: -size / 2,
+          transform: [{ translateX: position.x }, { translateY: position.y }],
+        },
+      ]}
+    >
+      {movable && !reduced ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.tokenRing,
+            { borderColor: colors.teal, transform: [{ scale: ringScale }], opacity: ringOpacity },
+          ]}
+        />
+      ) : null}
+      <Pressable
+        disabled={!movable}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={[
+          styles.tokenFace,
+          {
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: color,
+            borderColor: movable ? '#FFFFFF' : 'rgba(255,255,255,0.55)',
+            borderWidth: movable ? 2.5 : 1.5,
+            opacity: active ? 1 : 0.98,
+            shadowColor: movable ? color : color,
+            shadowOpacity: movable ? 1 : 0.7,
+            shadowRadius: movable ? 12 : 6,
+          },
+        ]}
+      >
+        <View style={[styles.tokenCore, { width: size * 0.36, height: size * 0.36, borderRadius: size / 2 }]} />
+      </Pressable>
+    </Animated.View>
+  );
 }
 
 export function LudoBoard({ state, mySeat, legalMoves, onTokenPress, disabled = false }: LudoBoardProps) {
   const [size, setSize] = useState(0);
+  const reduced = usePreferencesStore((s) => s.reduceMotion);
   const cell = size / LUDO_BOARD_SIZE;
 
   const startCellsByTrackIndex = useMemo(() => {
@@ -143,7 +211,7 @@ export function LudoBoard({ state, mySeat, legalMoves, onTokenPress, disabled = 
     return rows;
   }, [legalMoves, mySeat, state.seats, state.tokens]);
 
-  const tokenSize = Math.max(10, cell * 0.74);
+  const tokenSize = Math.max(13, cell * 0.9);
 
   return (
     <View
@@ -151,11 +219,7 @@ export function LudoBoard({ state, mySeat, legalMoves, onTokenPress, disabled = 
       onLayout={(event) => setSize(event.nativeEvent.layout.width)}
       accessibilityLabel="لوح اللودو"
     >
-      <LinearGradient
-        colors={[colors.backgroundDeep, colors.heroSurface, colors.backgroundDeep]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
+        <LinearGradient colors={['#17092C', '#241040', '#17092C']} style={StyleSheet.absoluteFill} pointerEvents="none" />
       {size > 0 ? (
         <>
           {Object.entries(LUDO_BASE_ORIGIN).map(([seatKey, origin]) => {
@@ -173,9 +237,13 @@ export function LudoBoard({ state, mySeat, legalMoves, onTokenPress, disabled = 
                     top: origin.row * cell,
                     width: cell * 6,
                     height: cell * 6,
-                    borderColor: active ? `${color}AA` : colors.border,
-                    backgroundColor: active ? `${color}18` : colors.surfaceMuted,
-                    opacity: active ? 1 : 0.4,
+                    borderColor: active ? `${color}CC` : colors.border,
+                    backgroundColor: active ? `${color}1E` : colors.surfaceMuted,
+                    opacity: active ? 1 : 0.45,
+                    shadowColor: color,
+                    shadowOpacity: active ? 0.4 : 0,
+                    shadowRadius: 18,
+                    shadowOffset: { width: 0, height: 0 },
                   },
                 ]}
               >
@@ -186,18 +254,34 @@ export function LudoBoard({ state, mySeat, legalMoves, onTokenPress, disabled = 
                       width: cell * 4,
                       height: cell * 4,
                       borderRadius: radius.md,
-                      borderColor: `${color}66`,
-                      backgroundColor: `${color}0F`,
+                      borderColor: `${color}BB`,
+                      backgroundColor: `${color}2E`,
+                      shadowColor: color,
+                      shadowOpacity: 0.25,
+                      shadowRadius: 8,
+                      shadowOffset: { width: 0, height: 0 },
                     },
                   ]}
                 />
                 {active ? (
-                  <AppText
-                    variant="micro"
-                    style={{ color, position: 'absolute', bottom: 4, alignSelf: 'center' }}
+                  <View
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      bottom: 5,
+                      alignSelf: 'center',
+                      paddingHorizontal: 9,
+                      paddingVertical: 2,
+                      borderRadius: 999,
+                      backgroundColor: `${color}33`,
+                      borderWidth: 1,
+                      borderColor: `${color}AA`,
+                    }}
                   >
-                    {LUDO_SEAT_LABELS[seat]}
-                  </AppText>
+                    <AppText variant="micro" style={{ color, fontWeight: '700' }}>
+                      {LUDO_SEAT_LABELS[seat]}
+                    </AppText>
+                  </View>
                 ) : null}
               </View>
             );
@@ -218,8 +302,8 @@ export function LudoBoard({ state, mySeat, legalMoves, onTokenPress, disabled = 
                   height: cell * 0.84,
                   borderRadius: cell,
                   borderWidth: 1.5,
-                  borderColor: active ? `${color}88` : colors.borderSoft,
-                  backgroundColor: active ? `${color}22` : 'transparent',
+                  borderColor: active ? `${color}DD` : colors.borderSoft,
+                  backgroundColor: active ? `${color}38` : 'transparent',
                 }}
               />
             );
@@ -240,13 +324,13 @@ export function LudoBoard({ state, mySeat, legalMoves, onTokenPress, disabled = 
                     top: item.row * cell,
                     width: cell,
                     height: cell,
-                    borderColor: startColor ? `${startColor}CC` : isSafe ? colors.goldLine : colors.borderSoft,
-                    backgroundColor: startColor ? `${startColor}2E` : isSafe ? colors.goldSoft : colors.surface,
+                    borderColor: startColor ? '#FFFFFFCC' : isSafe ? colors.gold : 'rgba(180,150,240,0.75)',
+                    backgroundColor: startColor ? `${startColor}66` : isSafe ? `${colors.gold}30` : 'rgba(10,5,22,0.92)',
                   },
                 ]}
               >
                 {startColor ? (
-                  <View style={[styles.startMarker, { borderColor: startColor }]} />
+                  <View style={[styles.startMarker, { borderColor: 'rgba(255,255,255,0.85)', backgroundColor: `${startColor}CC` }]} />
                 ) : isSafe ? (
                   <View style={[styles.safeDot, { backgroundColor: colors.gold }]} />
                 ) : null}
@@ -264,9 +348,9 @@ export function LudoBoard({ state, mySeat, legalMoves, onTokenPress, disabled = 
                 top: item.row * cell,
                 width: cell,
                 height: cell,
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: `${LUDO_SEAT_COLORS[seat]}66`,
-                backgroundColor: `${LUDO_SEAT_COLORS[seat]}2A`,
+                borderWidth: 1.2,
+                borderColor: `${LUDO_SEAT_COLORS[seat]}B0`,
+                backgroundColor: `${LUDO_SEAT_COLORS[seat]}55`,
               }}
             />
           ))}
@@ -279,68 +363,65 @@ export function LudoBoard({ state, mySeat, legalMoves, onTokenPress, disabled = 
               top: cell * 6,
               width: cell * 3,
               height: cell * 3,
-              borderRadius: radius.sm,
-              backgroundColor: colors.surfaceMuted,
-              borderWidth: 1,
-              borderColor: colors.borderStrong,
-              overflow: 'hidden',
+              borderRadius: radius.md,
+              backgroundColor: 'rgba(8,4,14,0.78)',
+              borderWidth: 2,
+              borderColor: colors.goldLine,
+              shadowColor: colors.gold,
+              shadowOpacity: 0.5,
+              shadowRadius: 14,
             }}
           >
-            <HomeTriangle left={0} top={0} size={cell * 3} direction="down" color={`${LUDO_SEAT_COLORS[1]}CC`} />
-            <HomeTriangle left={0} top={0} size={cell * 3} direction="up" color={`${LUDO_SEAT_COLORS[3]}CC`} />
-            <HomeTriangle left={0} top={0} size={cell * 3} direction="right" color={`${LUDO_SEAT_COLORS[0]}CC`} />
-            <HomeTriangle left={0} top={0} size={cell * 3} direction="left" color={`${LUDO_SEAT_COLORS[2]}CC`} />
+            {/* مثلثات النهاية الأربعة — كل مثلث بلون المقعد المتجه للمركز */}
+            {([0, 1, 2, 3] as const).map((seat) => {
+              const color = `${LUDO_SEAT_COLORS[seat]}D0`;
+              const half = cell * 0.75;
+              const depth = cell * 1.5;
+              const style: Record<number, object> = {
+                0: { left: 0, top: half, borderLeftWidth: depth, borderTopWidth: half, borderBottomWidth: half, borderLeftColor: color, borderTopColor: 'transparent', borderBottomColor: 'transparent' },
+                1: { top: 0, left: half, borderTopWidth: depth, borderLeftWidth: half, borderRightWidth: half, borderTopColor: color, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
+                2: { right: 0, top: half, borderRightWidth: depth, borderTopWidth: half, borderBottomWidth: half, borderRightColor: color, borderTopColor: 'transparent', borderBottomColor: 'transparent' },
+                3: { bottom: 0, left: half, borderBottomWidth: depth, borderLeftWidth: half, borderRightWidth: half, borderBottomColor: color, borderLeftColor: 'transparent', borderRightColor: 'transparent' },
+              };
+              return <View key={`tri-${seat}`} style={[{ position: 'absolute', width: 0, height: 0 }, style[seat]]} />;
+            })}
+            <View
+              style={{
+                position: 'absolute',
+                alignSelf: 'center',
+                top: cell * 0.85,
+                width: cell * 1.3,
+                height: cell * 1.3,
+                borderRadius: cell,
+                backgroundColor: 'rgba(10,6,20,0.9)',
+                borderWidth: 1.5,
+                borderColor: colors.goldLine,
+                alignItems: 'center',
+                justifyContent: 'center',
+                shadowColor: colors.gold,
+                shadowOpacity: 0.8,
+                shadowRadius: 10,
+              }}
+            >
+              <Trophy size={Math.max(18, cell * 0.85)} color={colors.gold} />
+            </View>
           </View>
 
-          {tokens.map((token) => {
-            const color = LUDO_SEAT_COLORS[token.seat] ?? colors.text;
-            const isTurn = state.turn === token.seat;
-            return (
-              <Pressable
-                key={token.key}
-                disabled={disabled || !token.movable}
-                onPress={() => onTokenPress?.(token.token)}
-                accessibilityRole="button"
-                accessibilityLabel={`قطعة ${LUDO_SEAT_LABELS[token.seat]} ${token.token + 1}`}
-                style={{
-                  position: 'absolute',
-                  left: token.x * cell - tokenSize / 2,
-                  top: token.y * cell - tokenSize / 2,
-                  width: tokenSize,
-                  height: tokenSize,
-                  borderRadius: tokenSize / 2,
-                  backgroundColor: color,
-                  borderWidth: token.movable ? 2.5 : 1.5,
-                  borderColor: token.movable ? colors.text : isTurn ? colors.textSecondary : colors.inkShadow,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: token.home ? 0.9 : 1,
-                  shadowColor: token.movable ? color : colors.shadowInk,
-                  shadowOpacity: token.movable ? 0.9 : 0.4,
-                  shadowRadius: token.movable ? 8 : 3,
-                  shadowOffset: { width: 0, height: 2 },
-                  elevation: token.movable ? 6 : 2,
-                }}
-              >
-                <LinearGradient
-                  colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)', 'rgba(0,0,0,0.28)']}
-                  start={{ x: 0.2, y: 0.1 }}
-                  end={{ x: 0.8, y: 1 }}
-                  style={[StyleSheet.absoluteFill, { borderRadius: tokenSize / 2 }]}
-                  pointerEvents="none"
-                />
-                <View
-                  style={{
-                    width: tokenSize * 0.36,
-                    height: tokenSize * 0.36,
-                    borderRadius: tokenSize,
-                    backgroundColor: token.home ? colors.text : 'rgba(0,0,0,0.32)',
-                    opacity: token.home ? 0.9 : 0.55,
-                  }}
-                />
-              </Pressable>
-            );
-          })}
+          {tokens.map((token) => (
+            <MovingToken
+              key={token.key}
+              x={token.x}
+              y={token.y}
+              cell={cell}
+              size={tokenSize}
+              color={LUDO_SEAT_COLORS[token.seat] ?? colors.text}
+              movable={token.movable && !disabled}
+              active={state.turn === token.seat}
+              reduced={reduced}
+              label={`قطعة ${LUDO_SEAT_LABELS[token.seat]} ${token.token + 1}`}
+              onPress={() => onTokenPress?.(token.token)}
+            />
+          ))}
         </>
       ) : null}
     </View>
@@ -383,16 +464,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderStyle: 'dashed',
   },
+  tokenWrap: { position: 'absolute', left: 0, top: 0, alignItems: 'center', justifyContent: 'center' },
+  tokenRing: { position: 'absolute', width: '160%', height: '160%', borderRadius: 100, borderWidth: 2 },
+  tokenFace: { alignItems: 'center', justifyContent: 'center', shadowOffset: { width: 0, height: 2 } },
+  tokenCore: { backgroundColor: 'rgba(0,0,0,0.14)' },
   cell: {
     position: 'absolute',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1.4,
     alignItems: 'center',
     justifyContent: 'center',
   },
   safeDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+    width: 5,
+    height: 5,
+    borderRadius: 3,
   },
   startMarker: {
     width: '46%',

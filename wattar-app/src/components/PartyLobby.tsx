@@ -173,6 +173,28 @@ export function PartyLobby({ game }: { game: PublicGame }) {
         </Reveal>
       ) : null}
 
+      {gameType === 'ludo' || gameType === 'tictactoe' ? (
+        <Reveal index={1}>
+          <Card padded style={styles.soloCard} borderColor={colors.goldLine} glowColor={colors.goldGlow}>
+            <View style={styles.resumeRow}>
+              <View style={styles.resumeCopy}>
+                <AppText variant="label" color={colors.gold}>لعب مجاني</AppText>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  أنت ضد البرنامج — تدريب كامل بلا أي رهان.
+                </AppText>
+              </View>
+              <Button
+                label="ابدأ"
+                size="sm"
+                variant="gold"
+                icon={<Play size={14} color={colors.inkGold} />}
+                onPress={() => router.push((gameType === 'tictactoe' ? '/match/ttt-solo' : '/match/solo') as never)}
+              />
+            </View>
+          </Card>
+        </Reveal>
+      ) : null}
+
       <Reveal index={1}>
         <Card padded style={styles.card}>
           <View style={styles.metricsRow}>
@@ -278,10 +300,11 @@ export function PartyLobby({ game }: { game: PublicGame }) {
           <Button
             label={testMode ? 'إنشاء مباراة تدريبية' : 'إنشاء مباراة'}
             variant="primary"
+            size="lg"
             fullWidth
             loading={busy === 'create'}
             disabled={busy !== null || validBet === null}
-            icon={<Plus size={16} color={colors.text} />}
+            icon={<Plus size={18} color={colors.text} />}
             onPress={createMatch}
           />
         </Card>
@@ -307,7 +330,7 @@ export function PartyLobby({ game }: { game: PublicGame }) {
             </View>
             <Button
               label="انضمام"
-              size="sm"
+              size="md"
               variant="teal"
               loading={busy === 'join'}
               disabled={busy !== null || joinCode.length !== 6}
@@ -362,6 +385,7 @@ const styles = StyleSheet.create({
   container: { gap: space.md },
   card: { gap: space.md },
   resumeCard: { gap: space.sm },
+  soloCard: { gap: space.sm },
   resumeRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   resumeCopy: { flex: 1, gap: 2 },
   metricsRow: { flexDirection: 'row', gap: space.sm },
