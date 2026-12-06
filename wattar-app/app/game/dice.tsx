@@ -14,7 +14,7 @@ import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
 import { colors, radius, space } from '@/lib/theme';
 import { Screen } from '@/components/ui/Screen';
-import { AppText, Button, Card, Reveal, ResponsiveGrid } from '@/components/ui';
+import { AppText, Button, Card, Reveal } from '@/components/ui';
 import { Die } from '@/components/game/Die';
 import {
   GameStage, GameResultBanner, GameMetric, GameActionButton,
@@ -275,7 +275,7 @@ export default function DiceGame() {
             <View style={styles.metricsRow}>
               <GameMetric label="احتمال الفوز" value={formatPercent(quote.pWin * 100)} accent={colors.teal} />
               <GameMetric label="المضاعف" value={`×${quote.multiplier.toFixed(2)}`} accent={colors.gold} />
-              <GameMetric label="RTP" value={formatPercent(rtp)} accent={colors.text} />
+              <GameMetric label="RTP" value={formatPercent(rtp * 100)} accent={colors.text} />
             </View>
 
             {result ? (
@@ -326,42 +326,61 @@ export default function DiceGame() {
                 : `تربح إذا كانت النتيجة من ${Number(target) + 1} إلى 100`}
             </AppText>
 
-            <ResponsiveGrid minColumnWidth={76} maxColumns={3} horizontalPadding={space.lg * 4}>
-              {[25, 50, 75].map((preset) => (
-                <Button
-                  key={preset}
-                  label={String(preset)}
-                  size="sm"
-                  fullWidth
-                  variant={Number(target) === preset ? 'teal' : 'ghost'}
-                  onPress={() => setTarget(String(preset))}
-                  disabled={loading}
-                />
-              ))}
-            </ResponsiveGrid>
+            <View style={styles.presetGrid}>
+              {[25, 50, 75].map((preset) => {
+                const active = Number(target) === preset;
+                return (
+                  <Pressable
+                    key={preset}
+                    onPress={() => setTarget(String(preset))}
+                    disabled={loading}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={({ pressed }) => [styles.presetChip,
+                      { borderColor: active ? colors.teal : colors.borderStrong,
+                        backgroundColor: active ? colors.tealSoft : colors.surfaceGlass },
+                      pressed && { opacity: 0.75 }]}>
+                    <AppText variant="label" color={active ? colors.teal : colors.text}>{preset}</AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
           </Card>
         </Reveal>
 
         <Reveal index={4}>
           <Card padded radiusSize="lg" style={styles.sectionCard}>
-            <ResponsiveGrid minColumnWidth={76} maxColumns={2} horizontalPadding={space.lg * 4}>
-              <Button
-                label={`تحت ${Number(target) - 1}`}
-                size="sm"
-                fullWidth
-                variant={direction === 'under' ? 'teal' : 'ghost'}
+            <AppText variant="label" color={colors.text}>اتجاه التوقع</AppText>
+            <View style={styles.directionGrid}>
+              <Pressable
                 onPress={() => setDirection('under')}
-                icon={<TrendingDown size={16} color={direction === 'under' ? colors.inkTeal : colors.textSecondary} />}
-              />
-              <Button
-                label={`فوق ${Number(target)}`}
-                size="sm"
-                fullWidth
-                variant={direction === 'over' ? 'teal' : 'ghost'}
+                disabled={loading}
+                accessibilityRole="button"
+                accessibilityState={{ selected: direction === 'under' }}
+                style={({ pressed }) => [styles.directionChip,
+                  { borderColor: direction === 'under' ? colors.teal : colors.borderStrong,
+                    backgroundColor: direction === 'under' ? colors.tealSoft : colors.surfaceGlass },
+                  pressed && { opacity: 0.75 }]}>
+                <TrendingDown size={18} color={direction === 'under' ? colors.teal : colors.textSecondary} />
+                <AppText variant="caption" color={direction === 'under' ? colors.teal : colors.text}>
+                  تحت {Number(target) - 1}
+                </AppText>
+              </Pressable>
+              <Pressable
                 onPress={() => setDirection('over')}
-                icon={<TrendingUp size={16} color={direction === 'over' ? colors.inkTeal : colors.textSecondary} />}
-              />
-            </ResponsiveGrid>
+                disabled={loading}
+                accessibilityRole="button"
+                accessibilityState={{ selected: direction === 'over' }}
+                style={({ pressed }) => [styles.directionChip,
+                  { borderColor: direction === 'over' ? colors.teal : colors.borderStrong,
+                    backgroundColor: direction === 'over' ? colors.tealSoft : colors.surfaceGlass },
+                  pressed && { opacity: 0.75 }]}>
+                <TrendingUp size={18} color={direction === 'over' ? colors.teal : colors.textSecondary} />
+                <AppText variant="caption" color={direction === 'over' ? colors.teal : colors.text}>
+                  فوق {Number(target)}
+                </AppText>
+              </Pressable>
+            </View>
 
             <GameBetControl
               value={betAmount}
@@ -483,4 +502,14 @@ const styles = StyleSheet.create({
     borderColor: colors.borderSoft,
   },
   targetValue: { flex: 1, minWidth: 0, alignItems: 'center', gap: space.xs },
+  presetGrid: { flexDirection: 'row', gap: space.sm },
+  presetChip: {
+    flex: 1, minHeight: 54, alignItems: 'center', justifyContent: 'center',
+    borderRadius: radius.md, borderWidth: 1,
+  },
+  directionGrid: { flexDirection: 'row', gap: space.sm },
+  directionChip: {
+    flex: 1, minHeight: 62, gap: 6, alignItems: 'center', justifyContent: 'center',
+    borderRadius: radius.md, borderWidth: 1,
+  },
 });

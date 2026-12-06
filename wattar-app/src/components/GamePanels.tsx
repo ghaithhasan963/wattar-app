@@ -47,7 +47,7 @@ export function GameOddsCard({ game }: { game: PublicGame | null }) {
         </View>
         <View style={styles.rtpBadge}>
           <AppText variant="micro" color={colors.teal}>RTP</AppText>
-          <AppText variant="label" color={colors.teal}>{formatPercent(game.declared_rtp)}</AppText>
+          <AppText variant="label" color={colors.teal}>{formatPercent(game.declared_rtp * 100)}</AppText>
         </View>
       </View>
 
@@ -80,7 +80,7 @@ function OddsBody({ gameType, odds }: { gameType: GameType; odds: Record<string,
             <View style={[styles.dot, { backgroundColor: String(segment.color ?? colors.primary) }]} />
             <AppText variant="caption" color={colors.text} style={styles.rowLabel}>{String(segment.label ?? '')}</AppText>
             <AppText variant="micro" color={colors.textSecondary}>احتمال {formatPercent(Number(segment.probability) * 100)}</AppText>
-            <AppText variant="micro" color={colors.textSecondary}>عائد {formatPercent(Number(segment.segment_rtp))}</AppText>
+            <AppText variant="micro" color={colors.textSecondary}>عائد {formatPercent(Number(segment.segment_rtp) * 100)}</AppText>
           </View>
         ))}
       </View>
@@ -94,7 +94,7 @@ function OddsBody({ gameType, odds }: { gameType: GameType; odds: Record<string,
         {Object.entries(risks).map(([risk, value]) => (
           <View key={risk} style={styles.row}>
             <AppText variant="caption" color={colors.text} style={styles.rowLabel}>{riskLabels[risk] ?? risk}</AppText>
-            <AppText variant="micro" color={colors.textSecondary}>RTP {formatPercent(Number(value.rtp))}</AppText>
+            <AppText variant="micro" color={colors.textSecondary}>RTP {formatPercent(Number(value.rtp) * 100)}</AppText>
             <AppText variant="micro" color={colors.textSecondary}>توزيع ثنائي 12 صفاً</AppText>
           </View>
         ))}

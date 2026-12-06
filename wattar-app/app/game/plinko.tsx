@@ -4,9 +4,9 @@
  * دقيق C(12,k)/2^12). جدول المضاعفات لكل مستوى مخاطرة من إعدادات الخادم،
  * والرسوم تتبع المسار الذي أعاده الخادم فقط.
  */
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, StyleSheet, Alert, Animated, Easing, ScrollView,
+  View, StyleSheet, Alert, Animated, Easing, Pressable, ScrollView,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { callFunction } from '@/lib/supabase';
@@ -14,7 +14,7 @@ import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
 import { colors, radius, space } from '@/lib/theme';
 import { Screen } from '@/components/ui/Screen';
-import { AppText, Button, Card, Reveal, ResponsiveGrid } from '@/components/ui';
+import { AppText, Button, Card, Reveal } from '@/components/ui';
 import {
   GameStage, GameResultBanner, GameActionButton,
 } from '@/components/GameStage';
@@ -80,6 +80,18 @@ export default function PlinkoGame() {
   const [boardWidth, setBoardWidth] = useState(0);
   const ballX = useRef(new Animated.Value(0)).current;
   const ballY = useRef(new Animated.Value(0)).current;
+  const ballGlow = useRef(new Animated.Value(1)).current;
+
+  /* نبض متواصل للكرة أثناء السقوط — أنيميشن وظيفي بلا 3D */
+  useEffect(() => {
+    if (!dropping || reduceMotion) { ballGlow.setValue(1); return undefined; }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(ballGlow, { toValue: 1.4, duration: 160, useNativeDriver: true }),
+      Animated.timing(ballGlow, { toValue: 1, duration: 160, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [dropping, reduceMotion, ballGlow]);
   const validBet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
 
   const table = useMemo(
@@ -237,6 +249,7 @@ export default function PlinkoGame() {
                       styles.ball,
                       {
                         left: width / 2 - 7,
+                        opacity: ballGlow,
                         transform: [{ translateX: ballX }, { translateY: ballY }],
                       },
                     ]}
@@ -288,25 +301,41 @@ export default function PlinkoGame() {
 
         <Reveal index={3}>
           <Card padded radiusSize="lg" style={styles.sectionCard}>
-            <AppText variant="title" color={colors.text}>مستوى المخاطرة</AppText>
+            <AppText variant="label" color={colors.text}>مستوى المخاطرة</AppText>
+            <View style={styles.riskGrid}>
+              {(['low', 'medium', 'high'] as const).map((level) => {
+                const active = risk === level;
+                const tone = level === 'low' ? colors.teal : level === 'medium' ? colors.gold : colors.danger;
+                return (
+                  <Pressable
+                    key={level}
+                    onPress={() => setRisk(level)}
+                    disabled={dropping || loading}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={({ pressed }) => [styles.riskChip,
+                      { borderColor: active ? tone : colors.borderStrong,
+                        backgroundColor: active ? `${tone}22` : colors.surfaceGlass },
+                      pressed && { opacity: 0.75 }]}>
+                    <View style={[styles.riskDot, { backgroundColor: tone }]} />
+                    <AppText variant="caption" color={active ? tone : colors.text}>{RISK_LABELS[level]}</AppText>
+                  </Pressable>
+                );
+              })}
+            </View>
 
-            <ResponsiveGrid minColumnWidth={76} maxColumns={3} horizontalPadding={space.lg * 4}>
-              {(['low', 'medium', 'high'] as const).map((level) => (
-                <Button
-                  key={level}
-                  label={RISK_LABELS[level]}
-                  size="sm"
-                  fullWidth
-                  variant={risk === level ? 'gold' : 'ghost'}
-                  onPress={() => setRisk(level)}
-                  disabled={dropping || loading}
-                />
-              ))}
-            </ResponsiveGrid>
-
-            <AppText variant="caption" color={colors.textSecondary} align="right">
-              RTP المعلن {formatPercent(game?.declared_rtp ?? 0)} · {slotCount} خانة.
-            </AppText>
+            <View style={styles.riskMetaRow}>
+              <View style={styles.riskMetaChip}>
+                <AppText variant="micro" color={colors.textSecondary}>
+                  RTP <AppText variant="micro" color={colors.teal}>{formatPercent(game?.declared_rtp != null ? game.declared_rtp * 100 : 0)}</AppText>
+                </AppText>
+              </View>
+              <View style={styles.riskMetaChip}>
+                <AppText variant="micro" color={colors.textSecondary}>
+                  {slotCount} <AppText variant="micro" color={colors.text}>خانة</AppText> · {rows} <AppText variant="micro" color={colors.text}>صف</AppText>
+                </AppText>
+              </View>
+            </View>
 
             <GameBetControl
               value={betAmount}
@@ -404,4 +433,16 @@ const styles = StyleSheet.create({
   },
   slotText: { fontSize: 9, textAlign: 'center' },
   sectionCard: { gap: space.md },
+  riskGrid: { flexDirection: 'row', gap: space.sm },
+  riskChip: {
+    flex: 1, minHeight: 58, gap: 4, alignItems: 'center', justifyContent: 'center',
+    borderRadius: radius.md, borderWidth: 1,
+  },
+  riskDot: { width: 8, height: 8, borderRadius: 4 },
+  riskMetaRow: { flexDirection: 'row', gap: space.sm },
+  riskMetaChip: {
+    flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8,
+    borderRadius: radius.sm, backgroundColor: 'rgba(0,0,0,0.24)',
+    borderWidth: 1, borderColor: colors.borderSoft,
+  },
 });

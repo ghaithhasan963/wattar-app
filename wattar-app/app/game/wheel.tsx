@@ -2,11 +2,10 @@
  * Wattar — عجلة الحظ
  * الخانات والاحتمالات والعائد تأتي من الخادم؛ المستخدم يختار خانته فقط.
  */
-import React, { useMemo, useRef, useState } from 'react';
-import { Animated, Easing, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Circle, Path, Svg, Text as SvgText } from 'react-native-svg';
 import { AppText, Button, Card, Reveal, Screen } from '@/components/ui';
-import { ResponsiveGrid } from '@/components/ui/Grid';
 import { GameBetControl, parseValidGameBet } from '@/components/GameBetControl';
 import { GameHeader } from '@/components/GameHeader';
 import { GameHistoryCard, GameOddsCard, GameTestModeRow } from '@/components/GamePanels';
@@ -16,7 +15,7 @@ import { callFunction } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { formatPercent, GameSegment, newIdempotencyKey, toWheelSegments } from '@/lib/gameConfig';
 import { wheelTargetRotation } from '@/lib/gameVisuals';
-import { colors, fonts, shadow, space } from '@/lib/theme';
+import { colors, fonts, radius, shadow, space } from '@/lib/theme';
 import { usePreferencesStore } from '@/store/preferences';
 
 interface WheelResponse {
@@ -48,6 +47,33 @@ export default function WheelGame() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const currentRotation = useRef(0);
+  const pointerShake = useRef(new Animated.Value(0)).current;
+  const haloPulse = useRef(new Animated.Value(0)).current;
+
+  /* المؤشر يرتجف أثناء الدوران، والهالة تنبض بهدوء — أنيميشن وظيفي بلا 3D */
+  useEffect(() => {
+    if (!spinning || reduceMotion) { pointerShake.setValue(0); return undefined; }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(pointerShake, { toValue: 1, duration: 70, useNativeDriver: true }),
+      Animated.timing(pointerShake, { toValue: -1, duration: 70, useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [spinning, reduceMotion, pointerShake]);
+
+  useEffect(() => {
+    if (reduceMotion) return undefined;
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(haloPulse, { toValue: 1, duration: 1900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(haloPulse, { toValue: 0, duration: 1900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [reduceMotion, haloPulse]);
+
+  const pointerTilt = pointerShake.interpolate({ inputRange: [-1, 1], outputRange: ['-13deg', '13deg'] });
+  const haloOpacity = haloPulse.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0.85] });
+  const haloScale = haloPulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
   const validBet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
   const selectedIndex = Math.min(selectedSegment, Math.max(0, segments.length - 1));
   const segmentAngle = 360 / Math.max(1, segments.length);
@@ -128,7 +154,7 @@ export default function WheelGame() {
             subtitle={game?.description ?? 'اختر خانتك، ثم أدر العجلة. كل خانة لها احتمال وعائد معلن.'}
             balance={profile?.balance_gold ?? 0}
             accent={colors.gold}
-            badge={`RTP ${formatPercent(game?.declared_rtp ?? 0)}`}
+            badge={`RTP ${formatPercent(game?.declared_rtp != null ? game.declared_rtp * 100 : 0)}`}
           />
         </Reveal>
 
@@ -137,11 +163,14 @@ export default function WheelGame() {
         <Reveal index={1}>
           <GameStage title="العجلة" caption="اختر خانتك ثم دُر العجلة لتظهر النتيجة." accent={colors.gold}>
             <View style={styles.wheelWrap}>
-              <View
-                style={[styles.wheelGlow, { width: wheelSize, height: wheelSize, borderRadius: wheelSize / 2 }]}
-                pointerEvents="none"
-              />
-              <View style={styles.pointer} />
+              <Animated.View style={[styles.wheelGlow, {
+                width: wheelSize, height: wheelSize, borderRadius: wheelSize / 2,
+                opacity: haloOpacity, transform: [{ scale: haloScale }],
+              }]} pointerEvents="none" />
+              <View style={[styles.wheelRim, { width: wheelSize + 14, height: wheelSize + 14, borderRadius: (wheelSize + 14) / 2 }]} pointerEvents="none" />
+              <Animated.View style={[styles.pointerWrap, { transform: [{ rotate: pointerTilt }] }]} pointerEvents="none">
+                <View style={styles.pointer} />
+              </Animated.View>
               <Animated.View style={[styles.wheel, { width: wheelSize, height: wheelSize, borderRadius: wheelSize / 2, transform: [{ rotate: spinDeg }] }]}>
                 <Svg width={wheelSize} height={wheelSize} viewBox={`0 0 ${wheelSize} ${wheelSize}`}>
                   {segments.map((segment, index) => {
@@ -194,30 +223,36 @@ export default function WheelGame() {
               <AppText variant="label" color={colors.text}>اختر خانتك</AppText>
               <AppText variant="micro" color={colors.textSecondary}>الاحتمالات ظاهرة قبل الجولة</AppText>
             </View>
-            <ResponsiveGrid minColumnWidth={92} gap={space.sm} maxColumns={3} horizontalPadding={0} style={styles.segmentGrid}>
+            <View style={styles.segmentGrid}>
               {segments.map((segment, index) => {
                 const selected = selectedIndex === index;
                 return (
-                  <Button
+                  <Pressable
                     key={`${segment.label}-${index}`}
-                    label={`${segment.label}`}
                     onPress={() => setSelectedSegment(index)}
                     disabled={spinning || loading}
-                    variant={selected ? 'primary' : 'ghost'}
-                    size="sm"
-                    fullWidth
-                    style={{ borderColor: segment.color }}
-                  />
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={({ pressed }) => [styles.segmentChip,
+                      { borderColor: selected ? colors.gold : `${segment.color}55`,
+                        backgroundColor: selected ? 'rgba(244,189,85,0.16)' : `${segment.color}18` },
+                      pressed && { opacity: 0.75 }]}>
+                    <View style={[styles.segmentDot, { backgroundColor: segment.color }]} />
+                    <AppText variant="label" color={selected ? colors.gold : colors.text}>{segment.label}</AppText>
+                    <AppText variant="micro" color={colors.textSecondary}>
+                      {formatPercent((segment.probability ?? 0) * 100)}
+                    </AppText>
+                  </Pressable>
                 );
               })}
-            </ResponsiveGrid>
+            </View>
             <View style={styles.selectedMeta}>
-              <AppText variant="caption" color={colors.textSecondary}>
-                الخانة المحددة: <AppText variant="caption" color={colors.gold}>{segments[selectedIndex]?.label ?? '-'}</AppText>
-              </AppText>
-              <AppText variant="caption" color={colors.textSecondary}>
-                احتمال {formatPercent((segments[selectedIndex]?.probability ?? 0) * 100)}
-              </AppText>
+              <View style={styles.metaChip}><AppText variant="micro" color={colors.textSecondary}>
+                الخانة: <AppText variant="micro" color={colors.gold}>{segments[selectedIndex]?.label ?? '-'}</AppText>
+              </AppText></View>
+              <View style={styles.metaChip}><AppText variant="micro" color={colors.textSecondary}>
+                الاحتمال: <AppText variant="micro" color={colors.teal}>{formatPercent((segments[selectedIndex]?.probability ?? 0) * 100)}</AppText>
+              </AppText></View>
             </View>
 
             <GameBetControl value={betAmount} balance={profile?.balance_gold ?? 0} disabled={spinning || loading} onChange={setBetAmount} />
@@ -245,20 +280,18 @@ export default function WheelGame() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: space.lg, paddingBottom: space.xxxl, gap: space.md },
-  wheelWrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: space.sm },
+  wheelWrap: { alignItems: 'center', justifyContent: 'center', paddingVertical: space.md },
   wheelGlow: { position: 'absolute', backgroundColor: colors.goldHaze },
+  wheelRim: {
+    position: 'absolute', borderWidth: 1, borderColor: colors.goldLine,
+    backgroundColor: 'transparent', opacity: 0.8,
+  },
+  pointerWrap: { position: 'absolute', top: -6, zIndex: 2 },
   pointer: {
-    position: 'absolute',
-    top: -2,
-    width: 0,
-    height: 0,
-    borderLeftWidth: 12,
-    borderRightWidth: 12,
-    borderTopWidth: 22,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
+    width: 0, height: 0,
+    borderLeftWidth: 12, borderRightWidth: 12, borderTopWidth: 22,
+    borderLeftColor: 'transparent', borderRightColor: 'transparent',
     borderTopColor: colors.gold,
-    zIndex: 2,
   },
   wheel: {
     overflow: 'hidden',
@@ -267,6 +300,17 @@ const styles = StyleSheet.create({
   },
   controlCard: { gap: space.md },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
-  segmentGrid: { marginTop: 2 },
-  selectedMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
+  segmentGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  segmentChip: {
+    width: '31%', minHeight: 64, flexGrow: 1, gap: 2,
+    alignItems: 'center', justifyContent: 'center', borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  segmentDot: { width: 8, height: 8, borderRadius: 4, marginBottom: 2 },
+  selectedMeta: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
+  metaChip: {
+    flexGrow: 1, alignItems: 'center', justifyContent: 'center',
+    paddingVertical: 8, paddingHorizontal: space.sm, borderRadius: radius.sm,
+    backgroundColor: 'rgba(0,0,0,0.24)', borderWidth: 1, borderColor: colors.borderSoft,
+  },
 });
