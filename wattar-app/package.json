@@ -8,7 +8,9 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "export:web": "expo export --platform web",
+    "serve:dist": "npx -y serve dist -l 8082 -s --no-clipboard"
   },
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",
