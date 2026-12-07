@@ -14,6 +14,7 @@ import { AppText, Avatar, LevelBadge, LiveDot, ProgressRing, EmptyState, IconTil
 import { Sheet } from '@/components/ui/Sheet';
 import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, Easing } from 'react-native-reanimated';
 import * as ImagePicker from 'expo-image-picker';
+import { IS_PLAY_STORE_BUILD } from '@/lib/appChannel';
 
 type DepositMethodCode = 'usdt' | 'sham_cash' | 'syriatel_cash' | 'agent';
 
@@ -193,7 +194,9 @@ export default function WalletScreen() {
   const minWithdrawalUsd = Number(walletOptions?.min_withdrawal_usd ?? 0);
   const isHost = walletOptions?.is_verified_host === true;
   const isAgent = walletOptions?.is_agent === true;
-  const canWithdraw = Boolean(walletOptions?.withdrawals_enabled) && (isHost || isAgent);
+  /* نسخة Google Play: واجهة السحب النقدي مخفية كلياً (متطلب سياسات المتجر —
+     صرف المضيفين/الوكلاء يديره المكتب عبر الإدارة خارج التطبيق). */
+  const canWithdraw = !IS_PLAY_STORE_BUILD && Boolean(walletOptions?.withdrawals_enabled) && (isHost || isAgent);
   const diamondCoinValue = Math.floor(diamondBalance * coinPerDiamond);
 
   const eligibilityHint = useMemo(() => {
@@ -204,6 +207,20 @@ export default function WalletScreen() {
 
   const handleRefresh = () => {
     void loadWallet();
+  };
+
+  /* نسخة Google Play: الشحن عبر Google Play Billing فقط (سياسة المتجر).
+     التكامل الفعلي بالمكتبة والمنتجات يُفعَّل عند توفر حساب Play والمنتجات — PLAY_STORE_PLAN.md.
+     النسخة الكاملة: قنوات الشحن اليدوية الحالية (وكلاء/تحويل). */
+  const handleDepositPress = () => {
+    if (IS_PLAY_STORE_BUILD) {
+      Alert.alert(
+        'شحن عبر Google Play',
+        'سيتم تفعيل شراء Coin مباشرة عبر متجر Google Play قريباً.',
+      );
+      return;
+    }
+    if (methods.length) setDepositVisible(true);
   };
 
   return (
@@ -339,8 +356,8 @@ export default function WalletScreen() {
             <Reveal index={1}>
               <View style={styles.quickNav}>
                 <Pressable
-                  onPress={methods.length ? () => setDepositVisible(true) : undefined}
-                  disabled={!methods.length}
+                  onPress={IS_PLAY_STORE_BUILD || methods.length ? handleDepositPress : undefined}
+                  disabled={!IS_PLAY_STORE_BUILD && !methods.length}
                   accessibilityRole="button"
                   accessibilityLabel="شحن Coin"
                   style={({ pressed }) => [styles.quickNavChip, { borderColor: colors.goldLine, backgroundColor: colors.goldSoft }, pressed && { opacity: 0.7 }]}>
@@ -356,6 +373,7 @@ export default function WalletScreen() {
                   <ArrowRightLeft size={16} color={colors.teal} />
                   <AppText variant="micro" color={colors.teal}>تحويل</AppText>
                 </Pressable>
+                {!IS_PLAY_STORE_BUILD && (
                 <Pressable
                   onPress={canWithdraw ? () => setWithdrawalVisible(true) : undefined}
                   disabled={!canWithdraw}
@@ -365,9 +383,10 @@ export default function WalletScreen() {
                   <ArrowUpFromLine size={16} color={colors.primary} />
                   <AppText variant="micro" color={colors.primary}>سحب</AppText>
                 </Pressable>
+                )}
               </View>
               <View style={styles.quickActions}>
-                <Card padded onPress={methods.length ? () => setDepositVisible(true) : undefined} style={styles.quickAction} glowColor={colors.goldGlow}>
+                <Card padded onPress={IS_PLAY_STORE_BUILD || methods.length ? handleDepositPress : undefined} style={styles.quickAction} glowColor={colors.goldGlow}>
                   <View style={styles.quickContent}>
                     <IconTile color={colors.gold} size={42} radiusSize="md">
                       <ArrowDownToLine size={20} color={colors.gold} />
@@ -375,7 +394,9 @@ export default function WalletScreen() {
                     <View style={styles.quickText}>
                       <AppText variant="title">شحن Coin</AppText>
                       <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
-                        1$ = {Number(walletOptions?.coins_per_usd ?? 3000).toLocaleString()} Coin
+                        {IS_PLAY_STORE_BUILD
+                          ? 'عبر Google Play'
+                          : `1$ = ${Number(walletOptions?.coins_per_usd ?? 3000).toLocaleString()} Coin`}
                       </AppText>
                     </View>
                     <ChevronLeft size={17} color={colors.textMuted} />
@@ -397,6 +418,7 @@ export default function WalletScreen() {
                   </View>
                 </Card>
 
+                {!IS_PLAY_STORE_BUILD && (
                 <Card padded onPress={canWithdraw ? () => setWithdrawalVisible(true) : undefined} style={styles.quickAction} glowColor={colors.primaryGlow}>
                   <View style={styles.quickContent}>
                     <IconTile color={colors.primary} size={42} radiusSize="md">
@@ -413,6 +435,7 @@ export default function WalletScreen() {
                     <ChevronLeft size={17} color={colors.textMuted} />
                   </View>
                 </Card>
+                )}
               </View>
             </Reveal>
 

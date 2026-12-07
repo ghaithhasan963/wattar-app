@@ -22,6 +22,15 @@
         "buildType": "app-bundle"
       },
       "autoIncrement": true
+    },
+    "production-playstore": {
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_APP_CHANNEL": "playstore"
+      }
     }
   },
   "submit": {
