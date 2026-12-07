@@ -76,7 +76,10 @@ try {
     Write-Host "Deploying $functionName..."
     Push-Location $tempRoot
     try {
-      $deployOutput = & npx --yes supabase@latest functions deploy $functionName --no-verify-jwt --use-api --remote=$ProjectRef @confirmationArgs 2>&1
+      # JWT verification must stay ENABLED — wallet/game/gift functions receive the
+      # user's token via callFunction (src/lib/supabase.ts). Deploying with
+      # --no-verify-jwt would expose the wallet to unauthenticated calls.
+      $deployOutput = & npx --yes supabase@latest functions deploy $functionName --use-api --remote=$ProjectRef @confirmationArgs 2>&1
       if ($LASTEXITCODE -ne 0) {
         throw "Supabase CLI failed while deploying $functionName (exit code $LASTEXITCODE). Output: $deployOutput"
       }
