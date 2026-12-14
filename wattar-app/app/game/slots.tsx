@@ -4,6 +4,7 @@
  * التصميم: خزانة ماكينة سلوتس بريميوم (إطار ذهبي، مصابيح نيون، عمود جانبي، بكرات زجاجية).
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredMount } from '@/lib/useDeferredMount';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -274,6 +275,7 @@ export default function SlotsGame() {
 
   const [betAmount, setBetAmount] = useState('100');
   const [grid, setGrid] = useState<string[][]>(DEFAULT_GRID);
+  const decorReady = useDeferredMount();
   const [strips, setStrips] = useState<string[][]>([]);
   const [spinning, setSpinning] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -400,22 +402,28 @@ export default function SlotsGame() {
     return () => spin.stop();
   }, [bigWin, raysSpin, reduceMotion]);
 
-  /* عدّاد الفوز التصاعدي. */
+  /* عدّاد الفوز التصاعدي — تحديثات مُكمَّمة ~18/ث بدل كل إطار: كل تحديث يعيد رسم الشاشة كاملة */
   useEffect(() => {
-    if (!bigWin || reduceMotion) {
-      if (bigWin) setShownPayout(bigWin.payout);
+    if (!bigWin) {
+      setShownPayout(0);
       return;
     }
-    let raf = 0;
+    if (reduceMotion) {
+      setShownPayout(bigWin.payout);
+      return;
+    }
     const start = Date.now();
     const duration = 1100;
-    const step = () => {
+    const tick = () => {
       const t = Math.min(1, (Date.now() - start) / duration);
       setShownPayout(Math.round(bigWin.payout * (1 - Math.pow(1 - t, 3))));
-      if (t < 1) raf = requestAnimationFrame(step);
+      return t < 1;
     };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    tick();
+    const iv = setInterval(() => {
+      if (!tick()) clearInterval(iv);
+    }, 55);
+    return () => clearInterval(iv);
   }, [bigWin, reduceMotion]);
 
   /* رش العملات من الخزنة عند الفوز. */
@@ -642,27 +650,31 @@ export default function SlotsGame() {
 
   return (
     <Screen style={styles.screen}>
-      {/* خلفية ambient: بنفسجي عميق + وهجات نيون + أيقونات عائمة */}
+      {/* خلفية ambient: بنفسجي عميق + وهجات نيون + أيقونات عائمة (التزيين يُؤجَّل بعد انتقال التنقل) */}
       <View style={[StyleSheet.absoluteFill, styles.ambWrap]} pointerEvents="none">
         <LinearGradient colors={['#1B0A33', '#2B1152', '#140726']} style={StyleSheet.absoluteFill} />
-        {/* أشعة مسرح ذهبية من الزاويتين العلويتين */}
-        <LinearGradient colors={['rgba(233,180,90,0.32)', 'rgba(233,180,90,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.beamL} />
-        <LinearGradient colors={['rgba(233,180,90,0.32)', 'rgba(233,180,90,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.beamR} />
-        {/* توهجات نيون */}
-        <LinearGradient colors={['rgba(244,189,85,0.16)', 'rgba(244,189,85,0)']} style={styles.ambGlowGold} />
-        <LinearGradient colors={['rgba(169,71,245,0.26)', 'rgba(169,71,245,0)']} style={styles.ambGlowPurple} />
-        {/* أرضية متوهجة */}
-        <LinearGradient colors={['rgba(169,71,245,0)', 'rgba(169,71,245,0.22)', 'rgba(244,189,85,0.08)']} style={styles.floorGlow} />
-        {/* لمعات */}
-        {SPARKLE_POS.map((p, i) => (
-          <View key={i} style={[styles.sparkle, { top: p.t, left: p.l, backgroundColor: i % 2 ? 'rgba(244,189,85,0.6)' : 'rgba(230,210,255,0.5)' }]} />
-        ))}
-        <AmbientIcon anim={ambient} name="slotsCoin" size={22} style={{ top: '13%', left: 14 }} />
-        <AmbientIcon anim={ambient} name="gem" size={20} style={{ top: '21%', right: 16 }} flip />
-        <AmbientIcon anim={ambient} name="slotsCherries" size={20} style={{ top: '42%', left: 10 }} flip />
-        <AmbientIcon anim={ambient} name="slotsStar" size={18} style={{ top: '56%', right: 12 }} />
-        <AmbientIcon anim={ambient} name="slotsBellGold" size={20} style={{ top: '72%', left: 16 }} />
-        <AmbientIcon anim={ambient} name="slotsLuckyCoin" size={22} style={{ top: '86%', right: 14 }} flip />
+        {decorReady ? (
+          <>
+            {/* أشعة مسرح ذهبية من الزاويتين العلويتين */}
+            <LinearGradient colors={['rgba(233,180,90,0.32)', 'rgba(233,180,90,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.beamL} />
+            <LinearGradient colors={['rgba(233,180,90,0.32)', 'rgba(233,180,90,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.beamR} />
+            {/* توهجات نيون */}
+            <LinearGradient colors={['rgba(244,189,85,0.16)', 'rgba(244,189,85,0)']} style={styles.ambGlowGold} />
+            <LinearGradient colors={['rgba(169,71,245,0.26)', 'rgba(169,71,245,0)']} style={styles.ambGlowPurple} />
+            {/* أرضية متوهجة */}
+            <LinearGradient colors={['rgba(169,71,245,0)', 'rgba(169,71,245,0.22)', 'rgba(244,189,85,0.08)']} style={styles.floorGlow} />
+            {/* لمعات */}
+            {SPARKLE_POS.map((p, i) => (
+              <View key={i} style={[styles.sparkle, { top: p.t, left: p.l, backgroundColor: i % 2 ? 'rgba(244,189,85,0.6)' : 'rgba(230,210,255,0.5)' }]} />
+            ))}
+            <AmbientIcon anim={ambient} name="slotsCoin" size={22} style={{ top: '13%', left: 14 }} />
+            <AmbientIcon anim={ambient} name="gem" size={20} style={{ top: '21%', right: 16 }} flip />
+            <AmbientIcon anim={ambient} name="slotsCherries" size={20} style={{ top: '42%', left: 10 }} flip />
+            <AmbientIcon anim={ambient} name="slotsStar" size={18} style={{ top: '56%', right: 12 }} />
+            <AmbientIcon anim={ambient} name="slotsBellGold" size={20} style={{ top: '72%', left: 16 }} />
+            <AmbientIcon anim={ambient} name="slotsLuckyCoin" size={22} style={{ top: '86%', right: 14 }} flip />
+          </>
+        ) : null}
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Reveal index={0}>

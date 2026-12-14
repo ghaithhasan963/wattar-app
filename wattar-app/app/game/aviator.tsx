@@ -8,6 +8,7 @@
  *   بروتوكول جولات من الخادم قبل تمكينه.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredMount } from '@/lib/useDeferredMount';
 import {
   View, TextInput, StyleSheet, Animated, Easing, Alert, ScrollView, Pressable,
 } from 'react-native';
@@ -264,6 +265,7 @@ export default function AviatorGame() {
   const rtp = game?.declared_rtp ?? 95;
   const maxMultiplier = game?.max_multiplier ?? 1000;
   const [betAmount, setBetAmount] = useState('100');
+  const decorReady = useDeferredMount();
   const [cashoutMult, setCashoutMult] = useState('2.0');
 
   /* حالة الجولة المباشرة */
@@ -320,6 +322,8 @@ export default function AviatorGame() {
   /* آخر قيم مرسومة فعلاً — تكميم التحديثات لتقليل إعادة رسم الشاشة الكاملة */
   const lastProgressRendered = useRef(0);
   const lastCountdownRendered = useRef(WAIT_SECONDS);
+  /* طابع زمني لآخر إيداع رسم — سقف زمني يمنع أكثر من ~14 إعادة رسم كاملة بالثانية */
+  const lastRenderCommitTs = useRef(0);
 
   /* refs الجولة الحالية — داخل المؤقتات دون إعادة تركيب */
   const crashRef = useRef<{ point: number; startTs: number } | null>(null);
@@ -537,6 +541,7 @@ export default function AviatorGame() {
     lastRendered.current = 1;
     lastProgressRendered.current = 0;
     lastCountdownRendered.current = WAIT_SECONDS;
+    lastRenderCommitTs.current = 0;
     setRoundCrash(null);
     setMultiplier(1);
     setFlightProgress(0);
@@ -617,13 +622,18 @@ export default function AviatorGame() {
           return;
         }
         lastMultRef.current = m;
-        if (Math.abs(m - lastRendered.current) >= 0.01) {
+        /* سقف الرسم ~70ms: المضاعف/الذيل/الشارات إعادة رسم كاملة للشاشة — على الهاتف
+           كل تحديث state يعيد بناء الشجرة الضخمة؛ منطق الانهيار والسحب التلقائي أعلاه
+           يبقى دقيقاً كل tick بغض النظر عن الرسم، والطيارة نفسها 60fps عبر Animated */
+        const nowTs = Date.now();
+        const commitDue = nowTs - lastRenderCommitTs.current >= 70;
+        if (commitDue && Math.abs(m - lastRendered.current) >= 0.01) {
+          lastRenderCommitTs.current = nowTs;
           lastRendered.current = m;
           setMultiplier(m);
         }
-        /* تكميم 0.02: حوالي 50 تحديثاً لكل رحلة بدل ~60/ثانية — الذيل يتقدم بخطوات غير محسوسة
-           والطيارة نفسها تبقى 60fps لأنها مدفوعة بـflightAnim (Animated) لا بحالة React */
-        if (Math.abs(ratio - lastProgressRendered.current) >= 0.02) {
+        /* تكميم 0.04 (مع نفس السقف الزمني): حوالي 25 تحديثاً لكل رحلة بدل ~60/ثانية — الذيل يتقدم بخطوات غير محسوسة */
+        if (commitDue && Math.abs(ratio - lastProgressRendered.current) >= 0.04) {
           lastProgressRendered.current = ratio;
           setFlightProgress(ratio);
         }
@@ -770,22 +780,26 @@ export default function AviatorGame() {
   return (
     <Screen style={styles.screen}>
       <StatusBar style="light" />
-      {/* خلفية ambient */}
+      {/* خلفية ambient — القاعدة دائماً والتزيين بعد استقرار انتقال التنقل */}
       <View style={[StyleSheet.absoluteFill, styles.ambWrap]} pointerEvents="none">
         <LinearGradient colors={['#1B0A33', '#2B1152', '#140726']} style={StyleSheet.absoluteFill} />
-        <LinearGradient colors={['rgba(233,180,90,0.32)', 'rgba(233,180,90,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.beamL} />
-        <LinearGradient colors={['rgba(233,180,90,0.32)', 'rgba(233,180,90,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.beamR} />
-        <LinearGradient colors={['rgba(244,189,85,0.16)', 'rgba(244,189,85,0)']} style={styles.ambGlowGold} />
-        <LinearGradient colors={['rgba(169,71,245,0.26)', 'rgba(169,71,245,0)']} style={styles.ambGlowPurple} />
-        <LinearGradient colors={['rgba(169,71,245,0)', 'rgba(169,71,245,0.22)', 'rgba(244,189,85,0.08)']} style={styles.floorGlow} />
-        {SKY_SPARKLES.map((p, i) => (
-          <View key={i} style={[styles.sparkle, { top: p.t, left: p.l, backgroundColor: i % 2 ? 'rgba(244,189,85,0.6)' : 'rgba(230,210,255,0.5)' }]} />
-        ))}
-        <AmbientIcon anim={ambient} name="planeGlider" size={26} style={{ top: '10%', right: 14 }} />
-        <AmbientIcon anim={ambient} name="gem" size={20} style={{ top: '24%', left: 12 }} flip />
-        <AmbientIcon anim={ambient} name="slotsCoin" size={20} style={{ top: '46%', right: 12 }} />
-        <AmbientIcon anim={ambient} name="slotsStar" size={18} style={{ top: '60%', left: 14 }} flip />
-        <AmbientIcon anim={ambient} name="slotsLuckyCoin" size={22} style={{ top: '78%', right: 16 }} />
+        {decorReady ? (
+          <>
+            <LinearGradient colors={['rgba(233,180,90,0.32)', 'rgba(233,180,90,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.beamL} />
+            <LinearGradient colors={['rgba(233,180,90,0.32)', 'rgba(233,180,90,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.beamR} />
+            <LinearGradient colors={['rgba(244,189,85,0.16)', 'rgba(244,189,85,0)']} style={styles.ambGlowGold} />
+            <LinearGradient colors={['rgba(169,71,245,0.26)', 'rgba(169,71,245,0)']} style={styles.ambGlowPurple} />
+            <LinearGradient colors={['rgba(169,71,245,0)', 'rgba(169,71,245,0.22)', 'rgba(244,189,85,0.08)']} style={styles.floorGlow} />
+            {SKY_SPARKLES.map((p, i) => (
+              <View key={i} style={[styles.sparkle, { top: p.t, left: p.l, backgroundColor: i % 2 ? 'rgba(244,189,85,0.6)' : 'rgba(230,210,255,0.5)' }]} />
+            ))}
+            <AmbientIcon anim={ambient} name="planeGlider" size={26} style={{ top: '10%', right: 14 }} />
+            <AmbientIcon anim={ambient} name="gem" size={20} style={{ top: '24%', left: 12 }} flip />
+            <AmbientIcon anim={ambient} name="slotsCoin" size={20} style={{ top: '46%', right: 12 }} />
+            <AmbientIcon anim={ambient} name="slotsStar" size={18} style={{ top: '60%', left: 14 }} flip />
+            <AmbientIcon anim={ambient} name="slotsLuckyCoin" size={22} style={{ top: '78%', right: 16 }} />
+          </>
+        ) : null}
       </View>
       <ScrollView
         style={styles.scroll}

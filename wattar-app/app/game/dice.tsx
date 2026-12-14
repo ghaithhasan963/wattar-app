@@ -58,7 +58,7 @@ export default function DiceGame() {
   // وجوه متتابعة أثناء الدوران فقط (مؤثر بصري، لا علاقة له بالنتيجة).
   useEffect(() => {
     if (!rolling || reduceMotion) return;
-    const timer = setInterval(() => setRollingFace((face) => (face % 6) + 1), 75);
+    const timer = setInterval(() => setRollingFace((face) => (face % 6) + 1), 90);
     return () => clearInterval(timer);
   }, [reduceMotion, rolling]);
 

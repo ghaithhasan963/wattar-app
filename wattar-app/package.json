@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "export:web": "expo export --platform web",
-    "serve:dist": "npx -y serve dist -l 8082 -s --no-clipboard"
+    "serve:dist": "npx -y serve dist -l 8082 -s --no-clipboard",
+    "gen:ambient": "node scripts/gen-ambient.mjs"
   },
   "dependencies": {
     "@config-plugins/react-native-webrtc": "^15.0.2",
