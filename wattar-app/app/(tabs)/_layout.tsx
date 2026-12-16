@@ -15,6 +15,7 @@ import type { ReactNode } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuthStore } from '@/store/auth';
+import { repeatAnimation } from '@/lib/repeatingAnimation';
 import { colors, fonts, shadow } from '@/lib/theme';
 
 const ACTIVE_TINT = colors.text;
@@ -171,13 +172,12 @@ function HomeTabIcon({ focused, reduce }: { focused: boolean; reduce: boolean })
       pulse.setValue(0);
       return;
     }
-    const loop = Animated.loop(
+    const loop = repeatAnimation(() =>
       Animated.sequence([
         Animated.timing(pulse, { toValue: 1, duration: 1050, useNativeDriver: true }),
         Animated.timing(pulse, { toValue: 0, duration: 1050, useNativeDriver: true }),
       ]),
     );
-    loop.start();
     return () => loop.stop();
   }, [focused, reduce, pulse]);
 

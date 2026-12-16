@@ -28,6 +28,7 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
+import { repeatAnimation } from '@/lib/repeatingAnimation';
 import { useAuthStore } from '@/store/auth';
 import { colors, fonts, gradients, radius, shadow, space } from '@/lib/theme';
 import { CurrencyIcon } from '@/components/CurrencyIcon';
@@ -97,13 +98,12 @@ export default function HomeScreen() {
       createPulse.setValue(0);
       return;
     }
-    const loop = Animated.loop(
+    const loop = repeatAnimation(() =>
       Animated.sequence([
         Animated.timing(createPulse, { toValue: 1, duration: 1150, useNativeDriver: true }),
         Animated.timing(createPulse, { toValue: 0, duration: 1150, useNativeDriver: true }),
       ]),
     );
-    loop.start();
     return () => loop.stop();
   }, [reduce, createPulse]);
 

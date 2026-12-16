@@ -16,6 +16,7 @@ import {
 } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
+import { repeatAnimation } from '@/lib/repeatingAnimation';
 import { colors, radius, space } from '@/lib/theme';
 import { AppText, Button, EmptyState, Reveal, Skeleton } from '@/components/ui';
 import { GameHeader } from '@/components/GameHeader';
@@ -54,10 +55,10 @@ function WinCelebration({ reduced }: { reduced: boolean }) {
   useEffect(() => {
     if (reduced) return undefined;
     Animated.timing(fade, { toValue: 1, duration: 350, useNativeDriver: true }).start();
-    const loop = Animated.loop(
-      Animated.timing(spin, { toValue: 1, duration: 8000, easing: Easing.linear, useNativeDriver: true }),
+    const loop = repeatAnimation(
+      () => Animated.timing(spin, { toValue: 1, duration: 8000, easing: Easing.linear, useNativeDriver: true }),
+      () => spin.setValue(0),
     );
-    loop.start();
     return () => loop.stop();
   }, [fade, spin, reduced]);
   const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
@@ -95,16 +96,14 @@ export function PartyMatchView({ matchId }: { matchId: string }) {
 
   useEffect(() => {
     if (reduced) return undefined;
-    const loop = Animated.loop(Animated.sequence([
+    const loop = repeatAnimation(() => Animated.sequence([
       Animated.timing(ambient, { toValue: 1, duration: 3200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(ambient, { toValue: 0, duration: 3200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    const pulse = Animated.loop(Animated.sequence([
+    const pulse = repeatAnimation(() => Animated.sequence([
       Animated.timing(turnPulse, { toValue: 1, duration: 720, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(turnPulse, { toValue: 0, duration: 720, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    loop.start();
-    pulse.start();
     return () => { loop.stop(); pulse.stop(); };
   }, [ambient, turnPulse, reduced]);
 
@@ -614,16 +613,18 @@ function LudoDie({ value, active, rolling, reduced }: {
 }) {
   const [face, setFace] = useState<number>(value ?? 1);
   const shake = useRef(new Animated.Value(0)).current;
+  const previousCleanup = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!rolling) { setFace(value ?? 1); shake.setValue(0); return undefined; }
     const timer = setInterval(() => setFace((c) => (c % 6) + 1), 90);
     if (!reduced) {
-      Animated.loop(Animated.sequence([
+      const shakeLoop = repeatAnimation(() => Animated.sequence([
         Animated.timing(shake, { toValue: 1, duration: 90, useNativeDriver: true }),
         Animated.timing(shake, { toValue: -1, duration: 90, useNativeDriver: true }),
-      ])).start();
+      ]));
+      previousCleanup.current = () => shakeLoop.stop();
     }
-    return () => clearInterval(timer);
+    return () => { clearInterval(timer); previousCleanup.current?.(); previousCleanup.current = null; };
   }, [rolling, value, reduced, shake]);
   const rotate = shake.interpolate({ inputRange: [-1, 1], outputRange: ['-8deg', '8deg'] });
   return (

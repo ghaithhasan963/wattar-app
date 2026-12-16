@@ -10,6 +10,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { Minus, Plus, TrendingUp, TrendingDown } from 'lucide-react-native';
 import { callFunction } from '@/lib/supabase';
+import { repeatAnimation } from '@/lib/repeatingAnimation';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
 import { colors, radius, space } from '@/lib/theme';
@@ -102,8 +103,8 @@ export default function DiceGame() {
     setResult(null);
     resultScale.setValue(0);
 
-    const rollAnimation = Animated.loop(
-      Animated.parallel([
+    const rollAnimation = reduceMotion ? null : repeatAnimation(
+      () => Animated.parallel([
         Animated.sequence([
           Animated.timing(dieRotation, { toValue: 1, duration: 380, easing: Easing.linear, useNativeDriver: true }),
           Animated.timing(dieRotation, { toValue: 0, duration: 380, easing: Easing.linear, useNativeDriver: true }),
@@ -117,7 +118,6 @@ export default function DiceGame() {
 
     try {
       setRolling(true);
-      if (!reduceMotion) rollAnimation.start();
       const response = await callFunction<DiceResponse>('game-dice', {
         bet_amount: bet,
         target: targetValue,
@@ -138,7 +138,7 @@ export default function DiceGame() {
         throw new Error('لم تصل نتيجة النرد بشكل صحيح.');
       }
 
-      rollAnimation.stop();
+      rollAnimation?.stop();
       if (!reduceMotion) {
         await new Promise<void>((resolve) => {
           Animated.sequence([
@@ -161,7 +161,7 @@ export default function DiceGame() {
     } catch (err: unknown) {
       Alert.alert('خطأ', err instanceof Error ? err.message : 'تعذر إكمال الجولة.');
     } finally {
-      rollAnimation.stop();
+      rollAnimation?.stop();
       dieRotation.stopAnimation();
       dieBounce.stopAnimation();
       dieRotation.setValue(0);

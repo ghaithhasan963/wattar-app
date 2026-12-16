@@ -20,6 +20,7 @@ import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { syncSocialPushRegistration, watchPushTokenRotation } from '@/lib/notifications';
+import { repeatAnimation } from '@/lib/repeatingAnimation';
 import { supabase } from '@/lib/supabase';
 import { colors, fonts } from '@/lib/theme';
 
@@ -193,7 +194,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (appReady || reduceMotion) return;
-    const animation = Animated.loop(
+    const animation = repeatAnimation(() =>
       Animated.sequence([
         Animated.timing(pulse, {
           toValue: 1,
@@ -209,7 +210,6 @@ export default function RootLayout() {
         }),
       ]),
     );
-    animation.start();
     return () => animation.stop();
   }, [appReady, pulse, reduceMotion]);
 

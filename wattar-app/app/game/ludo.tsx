@@ -17,6 +17,7 @@ import { PartyLobby } from '@/components/PartyLobby';
 import { usePublicGames } from '@/hooks/usePublicGames';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
+import { repeatAnimation } from '@/lib/repeatingAnimation';
 import { colors, radius, shadow, space } from '@/lib/theme';
 import {
   LUDO_BASE_ORIGIN,
@@ -110,16 +111,14 @@ export default function LudoGame() {
 
   useEffect(() => {
     if (reduceMotion) return undefined;
-    const loop = Animated.loop(Animated.sequence([
+    const loop = repeatAnimation(() => Animated.sequence([
       Animated.timing(ambient, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(ambient, { toValue: 0, duration: 2600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    const glow = Animated.loop(Animated.sequence([
+    const glow = repeatAnimation(() => Animated.sequence([
       Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(pulse, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    loop.start();
-    glow.start();
     return () => { loop.stop(); glow.stop(); };
   }, [ambient, pulse, reduceMotion]);
 
@@ -127,13 +126,15 @@ export default function LudoGame() {
     if (!isPreview || reduceMotion) return undefined;
     /* قطعة توضيحية تدور حول المسار — بلا أي رهان أو تسوية */
     lapAnim.setValue(0);
-    const lap = Animated.loop(Animated.timing(lapAnim, {
-      toValue: LUDO_TRACK.length - 1,
-      duration: DEMO_LAP_SECONDS * 1000,
-      easing: Easing.linear,
-      useNativeDriver: true,
-    }));
-    lap.start();
+    const lap = repeatAnimation(
+      () => Animated.timing(lapAnim, {
+        toValue: LUDO_TRACK.length - 1,
+        duration: DEMO_LAP_SECONDS * 1000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
+      () => lapAnim.setValue(0),
+    );
     const die = setInterval(() => {
       setDieFace(1 + Math.floor(Math.random() * 6));
       dieSpin.setValue(0);

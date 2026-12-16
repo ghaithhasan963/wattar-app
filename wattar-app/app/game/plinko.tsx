@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { callFunction } from '@/lib/supabase';
+import { repeatAnimation, type RepeatHandle } from '@/lib/repeatingAnimation';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
 import { colors, radius, space } from '@/lib/theme';
@@ -84,17 +85,16 @@ export default function PlinkoGame() {
   /* كرة الانتظار: تظهر وتقفز فوق اللوح فور النقر بينما مسار السيرفر في الطريق */
   const [pending, setPending] = useState(false);
   const ballBob = useRef(new Animated.Value(0)).current;
-  const pendingLoopRef = useRef<Animated.CompositeAnimation | null>(null);
+  const pendingLoopRef = useRef<RepeatHandle | null>(null);
   const ballBobY = ballBob.interpolate({ inputRange: [0, 1], outputRange: [0, -9] });
 
   /* نبض متواصل للكرة أثناء السقوط — أنيميشن وظيفي بلا 3D */
   useEffect(() => {
     if (!dropping || reduceMotion) { ballGlow.setValue(1); return undefined; }
-    const loop = Animated.loop(Animated.sequence([
+    const loop = repeatAnimation(() => Animated.sequence([
       Animated.timing(ballGlow, { toValue: 1.4, duration: 160, useNativeDriver: true }),
       Animated.timing(ballGlow, { toValue: 1, duration: 160, useNativeDriver: true }),
     ]));
-    loop.start();
     return () => loop.stop();
   }, [dropping, reduceMotion, ballGlow]);
   const validBet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
@@ -130,12 +130,11 @@ export default function PlinkoGame() {
     /* feedback فوري: الكرة تقفز فوق نقطة الإسقاط حتى يصل مسار السيرفر */
     if (!reduceMotion) {
       setPending(true);
-      const bob = Animated.loop(Animated.sequence([
+      const bob = repeatAnimation(() => Animated.sequence([
         Animated.timing(ballBob, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true }),
         Animated.timing(ballBob, { toValue: 0, duration: 240, easing: Easing.in(Easing.quad), useNativeDriver: true }),
       ]));
       pendingLoopRef.current = bob;
-      bob.start();
     }
 
     try {

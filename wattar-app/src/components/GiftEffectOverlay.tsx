@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { repeatAnimation } from '@/lib/repeatingAnimation';
 import { colors, fonts } from '@/lib/theme';
 
 export interface GiftEffectPayload {
@@ -140,15 +141,13 @@ export function GiftEffectOverlay({ effect, onDone }: Props) {
     opacity.setValue(0);
     glow.setValue(0);
 
+    const glowRepeat = repeatAnimation(() => Animated.sequence([
+      Animated.timing(glow, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      Animated.timing(glow, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+    ]));
     const animation = Animated.parallel([
       Animated.timing(opacity, { toValue: 1, duration: 220, useNativeDriver: true }),
       Animated.spring(scale, { toValue: 1, friction: 5, tension: 70, useNativeDriver: true }),
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(glow, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-          Animated.timing(glow, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        ]),
-      ),
     ]);
     animation.start();
 
@@ -159,6 +158,7 @@ export function GiftEffectOverlay({ effect, onDone }: Props) {
     return () => {
       clearTimeout(fadeOut);
       animation.stop();
+      glowRepeat.stop();
     };
   }, [effect, duration, opacity, scale, glow, onDone]);
 

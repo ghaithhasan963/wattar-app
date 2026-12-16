@@ -12,6 +12,7 @@ import { GameHistoryCard, GameOddsCard, GameTestModeRow } from '@/components/Gam
 import { GameResultBanner, GameStage } from '@/components/GameStage';
 import { usePublicGames } from '@/hooks/usePublicGames';
 import { callFunction } from '@/lib/supabase';
+import { repeatAnimation, type RepeatHandle } from '@/lib/repeatingAnimation';
 import { useAuthStore } from '@/store/auth';
 import { formatPercent, GameSegment, newIdempotencyKey, toWheelSegments } from '@/lib/gameConfig';
 import { wheelTargetRotation } from '@/lib/gameVisuals';
@@ -48,28 +49,28 @@ export default function WheelGame() {
   const [loading, setLoading] = useState(false);
   const currentRotation = useRef(0);
   /* حلقة دوران الانتظار: تدور فوراً عند النقر حتى يصل رد السيرفر ثم تتباطأ على القطعة الفائزة */
-  const idleSpinRef = useRef<Animated.CompositeAnimation | null>(null);
+  const idleSpinRef = useRef<RepeatHandle | null>(null);
+  /* هدف الدورة الحالية لدوران الانتظار — يتقدم 360° كل دورة (تكرار يدوي بلا قفزة) */
+  const idleTargetRef = useRef(0);
   const pointerShake = useRef(new Animated.Value(0)).current;
   const haloPulse = useRef(new Animated.Value(0)).current;
 
   /* المؤشر يرتجف أثناء الدوران، والهالة تنبض بهدوء — أنيميشن وظيفي بلا 3D */
   useEffect(() => {
     if (!spinning || reduceMotion) { pointerShake.setValue(0); return undefined; }
-    const loop = Animated.loop(Animated.sequence([
+    const loop = repeatAnimation(() => Animated.sequence([
       Animated.timing(pointerShake, { toValue: 1, duration: 70, useNativeDriver: true }),
       Animated.timing(pointerShake, { toValue: -1, duration: 70, useNativeDriver: true }),
     ]));
-    loop.start();
     return () => loop.stop();
   }, [spinning, reduceMotion, pointerShake]);
 
   useEffect(() => {
     if (reduceMotion) return undefined;
-    const loop = Animated.loop(Animated.sequence([
+    const loop = repeatAnimation(() => Animated.sequence([
       Animated.timing(haloPulse, { toValue: 1, duration: 1900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(haloPulse, { toValue: 0, duration: 1900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    loop.start();
     return () => loop.stop();
   }, [reduceMotion, haloPulse]);
 
@@ -92,13 +93,15 @@ export default function WheelGame() {
     setResult(null);
     setErrorMessage(null);
 
-    /* دوران فوري عند النقر — لفة 360° كاملة تعود لنقطة البداية فلا قفزة مرئية بين الدورات */
+    /* دوران فوري عند النقر — كل دورة 360° تُعاد يدوياً من موضع الإكمال فلا قفزة مرئية */
     if (!reduceMotion) {
-      const loop = Animated.loop(Animated.timing(rotation, {
-        toValue: currentRotation.current + 360, duration: 900, easing: Easing.linear, useNativeDriver: true,
-      }));
-      idleSpinRef.current = loop;
-      loop.start();
+      idleTargetRef.current = currentRotation.current;
+      idleSpinRef.current = repeatAnimation(
+        () => Animated.timing(rotation, {
+          toValue: idleTargetRef.current + 360, duration: 900, easing: Easing.linear, useNativeDriver: true,
+        }),
+        () => { idleTargetRef.current += 360; },
+      );
     }
 
     try {
@@ -125,8 +128,11 @@ export default function WheelGame() {
 
       setLoading(false);
       setSpinning(true);
+      /* القاعدة = أقصى القيمة المسجلة والهدف الحالي للحلقة — قيمة مطلقة
+         تضمن دوراناً أمامياً من أي موضع توقف عنده دوران الانتظار */
+      const fromBase = Math.max(currentRotation.current, idleTargetRef.current);
       const newRotation = wheelTargetRotation(
-        currentRotation.current,
+        fromBase,
         winningSegment,
         segments.length,
         reduceMotion ? 1 : 6,
@@ -139,6 +145,7 @@ export default function WheelGame() {
         useNativeDriver: true,
       }).start(() => {
         currentRotation.current = newRotation;
+        idleTargetRef.current = newRotation;
         setSpinning(false);
         setResult({ won: response.is_win, payout: response.payout, segment: winningSegment });
         setHistoryKey((key) => key + 1);

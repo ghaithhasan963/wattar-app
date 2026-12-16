@@ -17,6 +17,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Minus, Plus, X } from 'lucide-react-native';
 import { Circle, Path, Svg } from 'react-native-svg';
 import { callFunction } from '@/lib/supabase';
+import { repeatAnimation, type RepeatHandle } from '@/lib/repeatingAnimation';
 import { useAuthStore } from '@/store/auth';
 import { usePreferencesStore } from '@/store/preferences';
 import { colors, fonts, gradients, radius, shadow, space } from '@/lib/theme';
@@ -301,6 +302,8 @@ export default function AviatorGame() {
   const crashFlash = useRef(new Animated.Value(0)).current;
   const shakeX = useRef(new Animated.Value(0)).current;
   const raysSpin = useRef(new Animated.Value(0)).current;
+  /* مقبض تكرار شعاعات الفوز (يدوي بدل Animated.loop) */
+  const raysRepeatRef = useRef<RepeatHandle | null>(null);
   const winPulse = useRef(new Animated.Value(0)).current;
   const chestBob = useRef(new Animated.Value(0)).current;
   const chestPunch = useRef(new Animated.Value(0)).current;
@@ -409,7 +412,11 @@ export default function AviatorGame() {
   const triggerWinEffects = useCallback(() => {
     if (reduceMotion) return;
     raysSpin.setValue(0);
-    Animated.loop(Animated.timing(raysSpin, { toValue: 1, duration: 6000, easing: Easing.linear, useNativeDriver: true })).start();
+    raysRepeatRef.current?.stop();
+    raysRepeatRef.current = repeatAnimation(
+      () => Animated.timing(raysSpin, { toValue: 1, duration: 6000, easing: Easing.linear, useNativeDriver: true }),
+      () => raysSpin.setValue(0),
+    );
     Animated.sequence([
       Animated.timing(winPulse, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }),
       Animated.spring(winPulse, { toValue: 0, speed: 14, bounciness: 10, useNativeDriver: true }),
@@ -426,6 +433,9 @@ export default function AviatorGame() {
       Animated.timing(v, { toValue: 1, duration: 1, useNativeDriver: true }),
     ]))).start();
   }, [reduceMotion, raysSpin, winPulse, winFlash, chestPunch, coinAnims]);
+
+  /* إيقاف تكرار شعاعات الفوز عند إلغاء تركيب الشاشة */
+  useEffect(() => () => raysRepeatRef.current?.stop(), []);
 
   const triggerCrashEffects = useCallback(() => {
     if (reduceMotion) return;
@@ -664,8 +674,10 @@ export default function AviatorGame() {
       launchSpin.setValue(0);
       return undefined;
     }
-    const loop = Animated.loop(Animated.timing(launchSpin, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: true }));
-    loop.start();
+    const loop = repeatAnimation(
+      () => Animated.timing(launchSpin, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: true }),
+      () => launchSpin.setValue(0),
+    );
     return () => loop.stop();
   }, [phase, launchSpin, reduceMotion]);
 
@@ -675,11 +687,10 @@ export default function AviatorGame() {
       glowPulse.setValue(0.35);
       return undefined;
     }
-    const loop = Animated.loop(Animated.sequence([
+    const loop = repeatAnimation(() => Animated.sequence([
       Animated.timing(glowPulse, { toValue: 1, duration: 520, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(glowPulse, { toValue: 0.35, duration: 520, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    loop.start();
     return () => loop.stop();
   }, [phase, glowPulse, reduceMotion]);
 
@@ -690,8 +701,10 @@ export default function AviatorGame() {
       return undefined;
     }
     cloudsAnim.setValue(0);
-    const loop = Animated.loop(Animated.timing(cloudsAnim, { toValue: 1, duration: 4200, easing: Easing.linear, useNativeDriver: true }));
-    loop.start();
+    const loop = repeatAnimation(
+      () => Animated.timing(cloudsAnim, { toValue: 1, duration: 4200, easing: Easing.linear, useNativeDriver: true }),
+      () => cloudsAnim.setValue(0),
+    );
     return () => loop.stop();
   }, [phase, cloudsAnim, reduceMotion]);
 
@@ -701,31 +714,28 @@ export default function AviatorGame() {
       countdownPulse.setValue(0);
       return undefined;
     }
-    const loop = Animated.loop(Animated.sequence([
+    const loop = repeatAnimation(() => Animated.sequence([
       Animated.timing(countdownPulse, { toValue: 1, duration: 600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(countdownPulse, { toValue: 0, duration: 600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    loop.start();
     return () => loop.stop();
   }, [phase, countdownPulse, reduceMotion]);
 
   /* خلفية ambient + تنفس الخزنة */
   useEffect(() => {
     if (reduceMotion) return undefined;
-    const loop = Animated.loop(Animated.sequence([
+    const loop = repeatAnimation(() => Animated.sequence([
       Animated.timing(ambient, { toValue: 1, duration: 2800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(ambient, { toValue: 0, duration: 2800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    loop.start();
     return () => loop.stop();
   }, [ambient, reduceMotion]);
   useEffect(() => {
     if (reduceMotion) return undefined;
-    const bob = Animated.loop(Animated.sequence([
+    const bob = repeatAnimation(() => Animated.sequence([
       Animated.timing(chestBob, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(chestBob, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    bob.start();
     return () => bob.stop();
   }, [chestBob, reduceMotion]);
 

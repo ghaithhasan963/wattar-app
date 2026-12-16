@@ -16,6 +16,7 @@ import { GameHeader } from '@/components/GameHeader';
 import { GameHistoryCard, GameOddsCard, GameTestModeRow } from '@/components/GamePanels';
 import { usePublicGames } from '@/hooks/usePublicGames';
 import { callFunction } from '@/lib/supabase';
+import { repeatAnimation, type RepeatHandle } from '@/lib/repeatingAnimation';
 import { useAuthStore } from '@/store/auth';
 import { DEFAULT_SLOTS_PAYLINES, formatPercent, newIdempotencyKey, toSlotsConfig } from '@/lib/gameConfig';
 import { colors, fonts, gradients, radius, shadow, space } from '@/lib/theme';
@@ -288,7 +289,7 @@ export default function SlotsGame() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const reelAnim = useRef(Array.from({ length: COLS }, () => new Animated.Value(0))).current;
   /* حلقات «لف الانتظار»: تدور فوراً عند النقر بينما النتيجة في الطريق، ثم تُهبط على النتيجة */
-  const idleAnims = useRef<Array<Animated.CompositeAnimation | null>>([null, null, null, null]);
+  const idleAnims = useRef<Array<RepeatHandle | null>>([null, null, null, null]);
   const winPulse = useRef(new Animated.Value(0)).current;
   const lightA = useRef(new Animated.Value(0)).current;
   const lightB = useRef(new Animated.Value(1)).current;
@@ -321,16 +322,14 @@ export default function SlotsGame() {
     winPop.setValue(0);
     Animated.spring(winPop, { toValue: 1, speed: 7, bounciness: 12, useNativeDriver: true }).start();
     /* دورة حياة مستمرة: صعود/نزول + تأرجح + دوران عمقي — إحساس ثلاثي الأبعاد حي */
-    const life = Animated.loop(Animated.sequence([
+    const life = repeatAnimation(() => Animated.sequence([
       Animated.timing(winLife, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(winLife, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    life.start();
-    const glow = Animated.loop(Animated.sequence([
+    const glow = repeatAnimation(() => Animated.sequence([
       Animated.timing(premGlow, { toValue: 1, duration: 480, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(premGlow, { toValue: 0.2, duration: 480, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    glow.start();
     return () => { life.stop(); glow.stop(); };
   }, [result, reduceMotion, winPop, winLife, premGlow]);
 
@@ -339,22 +338,20 @@ export default function SlotsGame() {
       linePulse.setValue(1);
       return;
     }
-    const loop = Animated.loop(Animated.sequence([
+    const loop = repeatAnimation(() => Animated.sequence([
       Animated.timing(linePulse, { toValue: 0.55, duration: 520, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(linePulse, { toValue: 1, duration: 520, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    loop.start();
     return () => loop.stop();
   }, [result, linePulse, reduceMotion]);
 
   /* خلفية ambient: أيقونات تطفو ببطء (تتجمد مع reduceMotion). */
   useEffect(() => {
     if (reduceMotion) return;
-    const loop = Animated.loop(Animated.sequence([
+    const loop = repeatAnimation(() => Animated.sequence([
       Animated.timing(ambient, { toValue: 1, duration: 2800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(ambient, { toValue: 0, duration: 2800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    loop.start();
     return () => loop.stop();
   }, [ambient, reduceMotion]);
 
@@ -364,8 +361,11 @@ export default function SlotsGame() {
       spinIcon.setValue(0);
       return;
     }
-    const loop = Animated.loop(Animated.timing(spinIcon, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: true }));
-    loop.start();
+    /* دوران: كل دورة تُعاد من 0 (تكرار يدوي بدل Animated.loop) */
+    const loop = repeatAnimation(
+      () => Animated.timing(spinIcon, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: true }),
+      () => spinIcon.setValue(0),
+    );
     return () => loop.stop();
   }, [spinning, loading, spinIcon, reduceMotion]);
 
@@ -376,33 +376,32 @@ export default function SlotsGame() {
       lightB.setValue(0);
       return;
     }
-    const loop = (v: Animated.Value) => Animated.loop(Animated.sequence([
+    const make = (v: Animated.Value) => () => Animated.sequence([
       Animated.timing(v, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(v, { toValue: 0, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-    ]));
-    const a = loop(lightA);
-    const b = loop(lightB);
-    a.start();
-    b.start();
+    ]);
+    const a = repeatAnimation(make(lightA));
+    const b = repeatAnimation(make(lightB));
     return () => { a.stop(); b.stop(); };
   }, [lightA, lightB, reduceMotion]);
 
   /* تنفّس الخزنة الساكن + دوران الشعاعات أثناء الفوز الكبير (تتجمد مع reduceMotion). */
   useEffect(() => {
     if (reduceMotion) return;
-    const bob = Animated.loop(Animated.sequence([
+    const bob = repeatAnimation(() => Animated.sequence([
       Animated.timing(chestBob, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(chestBob, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    bob.start();
     return () => bob.stop();
   }, [chestBob, reduceMotion]);
 
   useEffect(() => {
     if (!bigWin || reduceMotion) return;
     raysSpin.setValue(0);
-    const spin = Animated.loop(Animated.timing(raysSpin, { toValue: 1, duration: 6000, easing: Easing.linear, useNativeDriver: true }));
-    spin.start();
+    const spin = repeatAnimation(
+      () => Animated.timing(raysSpin, { toValue: 1, duration: 6000, easing: Easing.linear, useNativeDriver: true }),
+      () => raysSpin.setValue(0),
+    );
     return () => spin.stop();
   }, [bigWin, raysSpin, reduceMotion]);
 
@@ -498,11 +497,10 @@ export default function SlotsGame() {
           setStrips(Array.from({ length: COLS }, idleStrip));
           setSpinning(true);
           reelAnim.forEach((v, i) => {
-            const loop = Animated.loop(Animated.timing(v, {
-              toValue: 1, duration: 420 + i * 70, easing: Easing.linear, useNativeDriver: true,
-            }));
-            idleAnims.current[i] = loop;
-            loop.start();
+            idleAnims.current[i] = repeatAnimation(
+              () => Animated.timing(v, { toValue: 1, duration: 420 + i * 70, easing: Easing.linear, useNativeDriver: true }),
+              () => v.setValue(0),
+            );
           });
         }
         res = await callFunction<SlotsResponse>('game-slots', {

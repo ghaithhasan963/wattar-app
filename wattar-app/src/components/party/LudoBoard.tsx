@@ -7,6 +7,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { repeatAnimation } from '@/lib/repeatingAnimation';
 import { colors, radius } from '@/lib/theme';
 import { AppText } from '@/components/ui/AppText';
 import { Trophy } from 'lucide-react-native';
@@ -75,11 +76,10 @@ function MovingToken({
       ring.setValue(0);
       return undefined;
     }
-    const loop = Animated.loop(Animated.sequence([
+    const loop = repeatAnimation(() => Animated.sequence([
       Animated.timing(ring, { toValue: 1, duration: 650, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
       Animated.timing(ring, { toValue: 0, duration: 650, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
     ]));
-    loop.start();
     return () => loop.stop();
   }, [movable, reduced, ring]);
 
