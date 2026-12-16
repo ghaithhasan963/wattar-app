@@ -81,6 +81,11 @@ export default function PlinkoGame() {
   const ballX = useRef(new Animated.Value(0)).current;
   const ballY = useRef(new Animated.Value(0)).current;
   const ballGlow = useRef(new Animated.Value(1)).current;
+  /* كرة الانتظار: تظهر وتقفز فوق اللوح فور النقر بينما مسار السيرفر في الطريق */
+  const [pending, setPending] = useState(false);
+  const ballBob = useRef(new Animated.Value(0)).current;
+  const pendingLoopRef = useRef<Animated.CompositeAnimation | null>(null);
+  const ballBobY = ballBob.interpolate({ inputRange: [0, 1], outputRange: [0, -9] });
 
   /* نبض متواصل للكرة أثناء السقوط — أنيميشن وظيفي بلا 3D */
   useEffect(() => {
@@ -122,6 +127,17 @@ export default function PlinkoGame() {
     ballX.setValue(0);
     ballY.setValue(0);
 
+    /* feedback فوري: الكرة تقفز فوق نقطة الإسقاط حتى يصل مسار السيرفر */
+    if (!reduceMotion) {
+      setPending(true);
+      const bob = Animated.loop(Animated.sequence([
+        Animated.timing(ballBob, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(ballBob, { toValue: 0, duration: 240, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+      ]));
+      pendingLoopRef.current = bob;
+      bob.start();
+    }
+
     try {
       const response = await callFunction<PlinkoResponse>('game-plinko', {
         bet_amount: bet,
@@ -145,6 +161,11 @@ export default function PlinkoGame() {
       ) {
         throw new Error('لم تصل نتيجة بلانغو بشكل صحيح.');
       }
+
+      pendingLoopRef.current?.stop();
+      pendingLoopRef.current = null;
+      ballBob.setValue(0);
+      setPending(false);
 
       setLoading(false);
       setDropping(true);
@@ -184,6 +205,10 @@ export default function PlinkoGame() {
       ballY.setValue(0);
       Alert.alert('خطأ', err instanceof Error ? err.message : 'تعذر إكمال الجولة.');
     } finally {
+      pendingLoopRef.current?.stop();
+      pendingLoopRef.current = null;
+      ballBob.setValue(0);
+      setPending(false);
       setDropping(false);
       setLoading(false);
     }
@@ -242,7 +267,7 @@ export default function PlinkoGame() {
                   />
                 ))}
 
-                {dropping && (
+                {(dropping || pending) && (
                   <Animated.View
                     pointerEvents="none"
                     style={[
@@ -250,7 +275,7 @@ export default function PlinkoGame() {
                       {
                         left: width / 2 - 7,
                         opacity: ballGlow,
-                        transform: [{ translateX: ballX }, { translateY: ballY }],
+                        transform: [{ translateX: ballX }, { translateY: ballY }, { translateY: ballBobY }],
                       },
                     ]}
                   />

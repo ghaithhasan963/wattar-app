@@ -39,6 +39,8 @@ const GAP = 6;
 const COLS = 4;
 const ROWS = 4;
 const STRIP_LEN = 12;
+/* أدنى زمن لف محسوس — حتى لا تومض الجولة ولو جاء رد الخادم فوراً */
+const MIN_SPIN_MS = 800;
 const DEFAULT_GRID = [
   ['🍋', '🍇', '🍀', '🔷'],
   ['🍒', '🔔', '🍋', '🍇'],
@@ -285,6 +287,8 @@ export default function SlotsGame() {
   const [historyKey, setHistoryKey] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const reelAnim = useRef(Array.from({ length: COLS }, () => new Animated.Value(0))).current;
+  /* حلقات «لف الانتظار»: تدور فوراً عند النقر بينما النتيجة في الطريق، ثم تُهبط على النتيجة */
+  const idleAnims = useRef<Array<Animated.CompositeAnimation | null>>([null, null, null, null]);
   const winPulse = useRef(new Animated.Value(0)).current;
   const lightA = useRef(new Animated.Value(0)).current;
   const lightB = useRef(new Animated.Value(1)).current;
@@ -458,6 +462,12 @@ export default function SlotsGame() {
   /* PREVIEW-ONLY: بالمعاينة نحاكي اللف محلياً بدل الخادم — يُحذف قبل أي التزام. */
   const isPreview = (globalThis as unknown as { __WATTAR_PREVIEW__?: boolean }).__WATTAR_PREVIEW__ === true;
 
+  /* إيقاف حلقات لف الانتظار — تُستدعى عند وصول النتيجة أو عند الخطأ */
+  const stopIdleSpin = () => {
+    idleAnims.current.forEach((a) => a?.stop());
+    idleAnims.current = [null, null, null, null];
+  };
+
   const spin = async () => {
     const bet = parseValidGameBet(betAmount, profile?.balance_gold ?? 0);
     if (bet === null || loading || spinning) return;
@@ -468,6 +478,7 @@ export default function SlotsGame() {
 
     setLoading(true); setResult(null); setErrorMessage(null); setBigWin(null); winPulse.setValue(0);
     reelAnim.forEach((v) => v.setValue(0));
+    const spinStartTs = Date.now();
     try {
       let res: SlotsResponse;
       if (isPreview) {
@@ -475,6 +486,25 @@ export default function SlotsGame() {
         const bonus = buyBonus && config.bonusBuy.enabled;
         res = previewEvaluate(previewGrid(bonus), bet, bonus, config.paylines);
       } else {
+        /* اللف المرئي يبدأ فوراً عند النقر (حلقة بكرات سلسة) — على شبكة هاتف بطيء
+           البكرات تدور بدل زر ميت ثوانٍ، والنتيجة تهبطها على نتيجتها متى وصلت.
+           نهاية شريط الانتظار = بدايته → دوران مستمر بلا قفزة مرئية. */
+        if (!reduceMotion) {
+          const idleStrip = () => {
+            const head = Array.from({ length: ROWS }, () => pool[Math.floor(Math.random() * pool.length)]);
+            const mid = Array.from({ length: ROWS }, () => pool[Math.floor(Math.random() * pool.length)]);
+            return [...head, ...mid, ...head];
+          };
+          setStrips(Array.from({ length: COLS }, idleStrip));
+          setSpinning(true);
+          reelAnim.forEach((v, i) => {
+            const loop = Animated.loop(Animated.timing(v, {
+              toValue: 1, duration: 420 + i * 70, easing: Easing.linear, useNativeDriver: true,
+            }));
+            idleAnims.current[i] = loop;
+            loop.start();
+          });
+        }
         res = await callFunction<SlotsResponse>('game-slots', {
           bet_amount: bet,
           buy_bonus: buyBonus && config.bonusBuy.enabled,
@@ -486,12 +516,20 @@ export default function SlotsGame() {
         }
       }
 
+      /* أدنى زمن لف أثناء انتظار الرد — الحلقات ما زالت تدور فلا تجميد */
+      const elapsed = Date.now() - spinStartTs;
+      if (!reduceMotion && elapsed < MIN_SPIN_MS) {
+        await new Promise<void>((resolve) => setTimeout(resolve, MIN_SPIN_MS - elapsed));
+      }
+      stopIdleSpin();
+
       setLoading(false);
       if (reduceMotion) {
         setStrips([]); setGrid(res.grid); setResult(res); setHistoryKey((k) => k + 1);
         void loadProfile().catch(() => {}); return;
       }
 
+      reelAnim.forEach((v) => v.setValue(0));
       setStrips(res.grid.map((column, c) => spinStrip(pool, grid[c] ?? column, column, STRIP_LEN)));
       setSpinning(true);
       await new Promise<void>((resolve) => {
@@ -531,6 +569,7 @@ export default function SlotsGame() {
       }
       void loadProfile().catch(() => {});
     } catch (e: unknown) {
+      stopIdleSpin();
       reelAnim.forEach((v) => v.setValue(0));
       setStrips([]); setSpinning(false); setLoading(false); setResult(null);
       setErrorMessage(e instanceof Error ? e.message : 'تعذر إكمال الجولة.');
@@ -726,7 +765,7 @@ export default function SlotsGame() {
 
                 {/* إطار البكرات */}
                 <View style={styles.reelFrame}>
-                  <Animated.View style={[styles.grid, { transform: [{ scale: winScale }] }]}>
+                  <Animated.View style={[styles.grid, { width: gridW, transform: [{ scale: winScale }] }]}>
                   {Array.from({ length: COLS }).map((_, colIdx) => {
                     const strip = strips[colIdx];
                     const anim = reelAnim[colIdx];
@@ -1083,7 +1122,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: 'rgba(122,75,200,0.45)',
-    alignSelf: 'stretch',
+    /* عرض الشبكة = محتواها بالضبط (يُمرَّر inline كعرض gridW) وتتوسّط بالإطار —
+       إحداثيات خطوط الفوز (SVG) تفترض ذلك؛ وتمدّدها السابق كان يزيح البكرات
+       إلى طرف والخطوط تُحسب من الحافة الأخرى (انزياح مرئي على الهاتف) */
+    alignSelf: 'center',
     ...shadow.card,
   },
   reel: { overflow: 'hidden', borderRadius: radius.sm },

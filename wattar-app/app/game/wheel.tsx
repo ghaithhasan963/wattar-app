@@ -47,6 +47,8 @@ export default function WheelGame() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const currentRotation = useRef(0);
+  /* حلقة دوران الانتظار: تدور فوراً عند النقر حتى يصل رد السيرفر ثم تتباطأ على القطعة الفائزة */
+  const idleSpinRef = useRef<Animated.CompositeAnimation | null>(null);
   const pointerShake = useRef(new Animated.Value(0)).current;
   const haloPulse = useRef(new Animated.Value(0)).current;
 
@@ -90,6 +92,15 @@ export default function WheelGame() {
     setResult(null);
     setErrorMessage(null);
 
+    /* دوران فوري عند النقر — لفة 360° كاملة تعود لنقطة البداية فلا قفزة مرئية بين الدورات */
+    if (!reduceMotion) {
+      const loop = Animated.loop(Animated.timing(rotation, {
+        toValue: currentRotation.current + 360, duration: 900, easing: Easing.linear, useNativeDriver: true,
+      }));
+      idleSpinRef.current = loop;
+      loop.start();
+    }
+
     try {
       const response = await callFunction<WheelResponse>('game-wheel', {
         bet_amount: bet,
@@ -106,6 +117,11 @@ export default function WheelGame() {
         || !Number.isFinite(response.payout)
         || response.payout < 0
       ) throw new Error('لم تصل نتيجة العجلة بشكل صحيح.');
+
+      /* إيقاف دوران الانتظار والتباطؤ على القطعة الفائزة — الهدف قيمة مطلقة
+         فتُكمل العجلة من موضعها الحالي وتستقر على القطعة الصحيحة مهما كان الطور */
+      idleSpinRef.current?.stop();
+      idleSpinRef.current = null;
 
       setLoading(false);
       setSpinning(true);
@@ -129,6 +145,8 @@ export default function WheelGame() {
         void loadProfile().catch(() => {});
       });
     } catch (err: unknown) {
+      idleSpinRef.current?.stop();
+      idleSpinRef.current = null;
       setLoading(false);
       setErrorMessage(err instanceof Error ? err.message : 'تعذر إكمال الجولة.');
     }
