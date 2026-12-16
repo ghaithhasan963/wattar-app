@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
+import Constants from 'expo-constants';
 import { Bell, ChevronLeft, Globe, HelpCircle, KeyRound, LogOut, MessageCircle, Shield, ShieldAlert, Smartphone, Sparkles, Trash2, User } from 'lucide-react-native';
 import { useAuthStore } from '@/store/auth';
 import { ChatTextSize, usePreferencesStore } from '@/store/preferences';
@@ -298,7 +299,8 @@ export default function SettingsScreen() {
             />
 
             <AppText variant="caption" color={colors.textSecondary} align="center" style={styles.version}>
-              Wattar · نسخة تجريبية 1.0.0
+              Wattar · نسخة تجريبية {Constants.expoConfig?.version ?? '1.0.0'}
+              {Constants.expoConfig?.android?.versionCode != null ? ` · بناء ${Constants.expoConfig.android.versionCode}` : ''}
             </AppText>
           </Reveal>
         </ScrollView>
