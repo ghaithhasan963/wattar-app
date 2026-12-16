@@ -163,7 +163,7 @@ jobs:
         run: npm test
 
       - name: Stamp build version (versionCode = run number)
-        run: node -e "const fs=require('fs');const p='wattar-app/app.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.expo.version='1.0.'+process.env.GITHUB_RUN_NUMBER;j.expo.android=j.expo.android||{};j.expo.android.versionCode=Number(process.env.GITHUB_RUN_NUMBER);fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n');console.log('version',j.expo.version,'versionCode',j.expo.android.versionCode);"
+        run: node -e "const fs=require('fs');const p='app.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.expo.version='1.0.'+process.env.GITHUB_RUN_NUMBER;j.expo.android=j.expo.android||{};j.expo.android.versionCode=Number(process.env.GITHUB_RUN_NUMBER);fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n');console.log('version',j.expo.version,'versionCode',j.expo.android.versionCode);"
 
       - name: Generate Android project
         env:
