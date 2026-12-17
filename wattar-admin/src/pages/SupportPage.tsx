@@ -3,6 +3,7 @@ import { Headset, Loader2, RefreshCw, Send, UserPlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { callFunction, supabase } from '@/lib/supabase';
 import { StaffRole, useAuthStore } from '@/store/auth';
+import { getErrorMessage } from '@/lib/errors';
 
 type TicketStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
 type TicketPriority = 'low' | 'normal' | 'high';
@@ -95,7 +96,7 @@ export function SupportPage() {
         setMessages([]);
       }
     } catch (loadError: unknown) {
-      const message = loadError instanceof Error ? loadError.message : 'تعذر تحميل طلبات الدعم.';
+      const message = getErrorMessage(loadError, 'تعذر تحميل طلبات الدعم.');
       setError(message);
       if (showLoader) toast.error(message);
     } finally {
@@ -114,7 +115,7 @@ export function SupportPage() {
       if (queryError) throw queryError;
       setMessages((data ?? []) as TicketMessage[]);
     } catch (loadError: unknown) {
-      const message = loadError instanceof Error ? loadError.message : 'تعذر تحميل رسائل الطلب.';
+      const message = getErrorMessage(loadError, 'تعذر تحميل رسائل الطلب.');
       setError(message);
       toast.error(message);
     } finally {
@@ -144,7 +145,7 @@ export function SupportPage() {
       setDraft('');
       await Promise.all([loadMessages(selectedId), loadQueue(false)]);
     } catch (sendError: unknown) {
-      toast.error(sendError instanceof Error ? sendError.message : 'تعذر إرسال الرد.');
+      toast.error(getErrorMessage(sendError, 'تعذر إرسال الرد.'));
     } finally {
       setSending(false);
     }
@@ -169,7 +170,7 @@ export function SupportPage() {
       await loadQueue(false);
       toast.success('حُفظت حالة الطلب وأولويته.');
     } catch (updateError: unknown) {
-      toast.error(updateError instanceof Error ? updateError.message : 'تعذر تحديث الطلب.');
+      toast.error(getErrorMessage(updateError, 'تعذر تحديث الطلب.'));
     } finally {
       setSavingTicket(false);
     }
@@ -401,7 +402,7 @@ function CreateSupportStaffModal({ onClose }: { onClose: () => void }) {
       toast.success('أُنشئ حساب الدعم بصلاحيات محدودة.');
       onClose();
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر إنشاء حساب الدعم.');
+      toast.error(getErrorMessage(error, 'تعذر إنشاء حساب الدعم.'));
     } finally {
       setLoading(false);
     }

@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { canAccess, useAuthStore } from '@/store/auth';
 import { Toggle } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 interface MembershipPlan {
   id: string;
@@ -50,7 +51,7 @@ export function MembershipsPage() {
       if (error) throw error;
       setPlans((data ?? []) as MembershipPlan[]);
     } catch (caught: unknown) {
-      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل الخطط');
+      setLoadError(getErrorMessage(caught, 'تعذر تحميل الخطط'));
     } finally {
       setLoading(false);
     }
@@ -92,7 +93,7 @@ export function MembershipsPage() {
       toast.success('تم حفظ الخطة وتسجيل التغيير في سجل الإدارة');
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ الخطة');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ الخطة'));
     } finally {
       setSavingId(null);
     }
@@ -127,7 +128,7 @@ export function MembershipsPage() {
       await load();
       toast.success('تم إنشاء الخطة وتسجيلها في سجل الإدارة');
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر إنشاء الخطة');
+      toast.error(getErrorMessage(caught, 'تعذر إنشاء الخطة'));
     } finally {
       setCreating(false);
     }

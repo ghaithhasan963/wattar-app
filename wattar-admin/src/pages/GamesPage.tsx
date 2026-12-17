@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { canAccess, useAuthStore } from '@/store/auth';
 import { Toggle } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 interface GameStats {
   rounds: number;
@@ -243,7 +244,7 @@ export function GamesPage() {
       });
       setSelected((current) => current || configList[0]?.game_type || '');
     } catch (caught: unknown) {
-      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل إعدادات الألعاب');
+      setLoadError(getErrorMessage(caught, 'تعذر تحميل إعدادات الألعاب'));
     } finally {
       setLoading(false);
     }
@@ -267,7 +268,7 @@ export function GamesPage() {
       setRounds(Array.isArray(data) ? (data as GameRoundRow[]) : []);
     } catch (caught: unknown) {
       setRounds([]);
-      toast.error(caught instanceof Error ? caught.message : 'تعذر تحميل سجل الجولات');
+      toast.error(getErrorMessage(caught, 'تعذر تحميل سجل الجولات'));
     } finally {
       setLoadingRounds(false);
     }
@@ -363,7 +364,7 @@ export function GamesPage() {
     try {
       payload = buildPayload(draft);
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'بيانات غير صالحة');
+      toast.error(getErrorMessage(caught, 'بيانات غير صالحة'));
       return;
     }
     setBusy(selected);
@@ -379,7 +380,7 @@ export function GamesPage() {
       setReasons((prev) => ({ ...prev, [selected]: '' }));
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ الإعدادات');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ الإعدادات'));
     } finally {
       setBusy(null);
     }
@@ -406,7 +407,7 @@ export function GamesPage() {
       setReasons((prev) => ({ ...prev, [row.game_type]: '' }));
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر تغيير حالة اللعبة');
+      toast.error(getErrorMessage(caught, 'تعذر تغيير حالة اللعبة'));
     } finally {
       setBusy(null);
     }
@@ -441,7 +442,7 @@ export function GamesPage() {
       setReasons((prev) => ({ ...prev, [selected]: '' }));
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ العرض');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ العرض'));
     } finally {
       setBusy(null);
     }

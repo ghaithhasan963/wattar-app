@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import { Segmented } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 type VerificationStatus = 'pending' | 'approved' | 'rejected';
 
@@ -71,7 +72,7 @@ export function GenderVerificationPage() {
       }));
       setRequests(withUrls);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'تعذر تحميل طلبات توثيق الجنس');
+      toast.error(getErrorMessage(err, 'تعذر تحميل طلبات توثيق الجنس'));
     } finally {
       setLoading(false);
     }
@@ -98,7 +99,7 @@ export function GenderVerificationPage() {
       toast.success(status === 'approved' ? 'تم قبول توثيق الجنس' : 'تم رفض طلب التوثيق');
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'تعذر مراجعة الطلب');
+      toast.error(getErrorMessage(err, 'تعذر مراجعة الطلب'));
     } finally {
       setBusyId(null);
     }

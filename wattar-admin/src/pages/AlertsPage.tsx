@@ -7,6 +7,7 @@ import { Bell, Loader2, RefreshCw, ShieldAlert, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { PageHeader, SectionCard, EmptyState, Badge } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 interface AlertRow {
   id: string;
@@ -54,7 +55,7 @@ export function AlertsPage() {
       if (queryError) throw queryError;
       setAlerts((data ?? []) as AlertRow[]);
     } catch (loadError: unknown) {
-      const message = loadError instanceof Error ? loadError.message : 'تعذر تحميل التنبيهات.';
+      const message = getErrorMessage(loadError, 'تعذر تحميل التنبيهات.');
       setError(message);
       toast.error(message);
     } finally {
@@ -76,7 +77,7 @@ export function AlertsPage() {
       setAlerts((rows) => rows.map((a) => (a.id === id ? { ...a, is_read: true } : a)));
       toast.success('تم تحديد التنبيه كمقروء.');
     } catch (markError: unknown) {
-      toast.error(markError instanceof Error ? markError.message : 'تعذر تحديد التنبيه.');
+      toast.error(getErrorMessage(markError, 'تعذر تحديد التنبيه.'));
     }
   };
 
@@ -87,7 +88,7 @@ export function AlertsPage() {
       setAlerts((rows) => rows.filter((a) => a.id !== id));
       toast.success('تم تجاهل التنبيه.');
     } catch (dismissError: unknown) {
-      toast.error(dismissError instanceof Error ? dismissError.message : 'تعذر تجاهل التنبيه.');
+      toast.error(getErrorMessage(dismissError, 'تعذر تجاهل التنبيه.'));
     }
   };
 

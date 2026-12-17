@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { canAccess, useAuthStore } from '@/store/auth';
 import { Toggle } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 interface StickerRow {
   id: string;
@@ -150,7 +151,7 @@ export function StickerPacksPage() {
         ),
       );
     } catch (caught: unknown) {
-      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل حزم الملصقات.');
+      setLoadError(getErrorMessage(caught, 'تعذر تحميل حزم الملصقات.'));
     } finally {
       setLoading(false);
     }
@@ -227,7 +228,7 @@ export function StickerPacksPage() {
       setCreateReason('');
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر إنشاء الحزمة');
+      toast.error(getErrorMessage(caught, 'تعذر إنشاء الحزمة'));
     } finally {
       setCreating(false);
     }
@@ -278,7 +279,7 @@ export function StickerPacksPage() {
       setReasons((prev) => ({ ...prev, [pack.id]: '' }));
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ الحزمة');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ الحزمة'));
     } finally {
       setSavingId(null);
     }
@@ -315,7 +316,7 @@ export function StickerPacksPage() {
       setReasons((prev) => ({ ...prev, [pack.id]: '' }));
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر أرشفة الحزمة');
+      toast.error(getErrorMessage(caught, 'تعذر أرشفة الحزمة'));
     } finally {
       setSavingId(null);
     }
@@ -364,7 +365,7 @@ export function StickerPacksPage() {
       setReasons((prev) => ({ ...prev, [sticker.id]: '' }));
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ الملصق');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ الملصق'));
     } finally {
       setSavingId(null);
     }
@@ -413,7 +414,7 @@ export function StickerPacksPage() {
       setReasons((prev) => ({ ...prev, [`new:${packId}`]: '' }));
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر إضافة الملصق');
+      toast.error(getErrorMessage(caught, 'تعذر إضافة الملصق'));
     } finally {
       setAddingTo(null);
     }

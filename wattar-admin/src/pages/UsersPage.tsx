@@ -13,6 +13,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth';
 import { PageHeader, SelectField } from '@/components/ui';
 import { UserDetailDrawer } from '@/components/UserDetailDrawer';
+import { getErrorMessage } from '@/lib/errors';
 
 interface UserRow {
   id: string;
@@ -149,7 +150,7 @@ export function UsersPage() {
       setStatusTarget('suspended');
       await load();
     } catch (err: any) {
-      toast.error(err instanceof Error ? err.message : 'تعذر تحديث حالة الحساب');
+      toast.error(getErrorMessage(err, 'تعذر تحديث حالة الحساب'));
     } finally {
       setProcessing(false);
     }
@@ -177,7 +178,7 @@ export function UsersPage() {
       setAccountUser(null);
       await load();
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تنفيذ إجراء الحساب');
+      toast.error(getErrorMessage(error, 'تعذر تنفيذ إجراء الحساب'));
     } finally {
       setProcessing(false);
     }

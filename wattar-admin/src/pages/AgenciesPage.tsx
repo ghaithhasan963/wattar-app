@@ -28,6 +28,7 @@ import { clearIdempotencyKey, stableIdempotencyKey } from '@/lib/idempotency';
 import { PageHeader, SectionCard, SelectField, Segmented, Toggle, Badge, EmptyState, TextField, NumberField } from '@/components/ui';
 import { ReasonPickerModal } from '@/components/ReasonPicker';
 import { LedgerModal } from '@/components/LedgerModal';
+import { getErrorMessage } from '@/lib/errors';
 
 interface Agency {
   id: string;
@@ -213,7 +214,7 @@ export function AgenciesPage() {
         setManagers({});
       }
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تحميل بيانات الوكالات.');
+      toast.error(getErrorMessage(error, 'تعذر تحميل بيانات الوكالات.'));
     } finally {
       setLoading(false);
     }
@@ -231,7 +232,7 @@ export function AgenciesPage() {
       await load();
       return true;
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تنفيذ الإجراء.');
+      toast.error(getErrorMessage(error, 'تعذر تنفيذ الإجراء.'));
       return false;
     } finally {
       setBusy(null);

@@ -25,6 +25,7 @@ import { supabase } from '@/lib/supabase';
 import { clearIdempotencyKey, stableIdempotencyKey } from '@/lib/idempotency';
 import { queryClient } from '@/lib/queryClient';
 import { canAccess, useAuthStore } from '@/store/auth';
+import { getErrorMessage } from '@/lib/errors';
 
 type Currency = 'gold' | 'diamond' | 'conv_gold' | 'promo_dia';
 
@@ -193,7 +194,7 @@ export function UserDetailDrawer({ userId, onClose }: { userId: string; onClose:
       if (rpcError) throw rpcError;
       setDetail(data as UserDetail);
     } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : 'تعذر تحميل تفاصيل المستخدم.');
+      setError(getErrorMessage(caught, 'تعذر تحميل تفاصيل المستخدم.'));
     } finally {
       setLoading(false);
     }
@@ -240,7 +241,7 @@ export function UserDetailDrawer({ userId, onClose }: { userId: string; onClose:
       // تحديث جدول المستخدمين خلف الدرج حتى لا يعرض رصيداً قديماً.
       void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر تعديل الرصيد.');
+      toast.error(getErrorMessage(caught, 'تعذر تعديل الرصيد.'));
     } finally {
       setBusy(false);
     }
@@ -267,7 +268,7 @@ export function UserDetailDrawer({ userId, onClose }: { userId: string; onClose:
       await load();
       void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر عكس القيد.');
+      toast.error(getErrorMessage(caught, 'تعذر عكس القيد.'));
     } finally {
       setBusy(false);
     }

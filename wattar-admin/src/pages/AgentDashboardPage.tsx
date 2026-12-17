@@ -30,6 +30,7 @@ import { clearIdempotencyKey, stableIdempotencyKey } from '@/lib/idempotency';
 import { useAuthStore } from '@/store/auth';
 import { Badge, EmptyState, NumberField, Segmented, TextField } from '@/components/ui';
 import { ReasonPickerModal } from '@/components/ReasonPicker';
+import { getErrorMessage } from '@/lib/errors';
 
 const depositRejectReasons = [
   'لم يصل المبلغ إلى محفظة الوكيل',
@@ -343,7 +344,7 @@ export function AgentDashboardPage() {
       setReport((reportResult.data ?? null) as AgentReport | null);
       setLastUpdatedAt(new Date());
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'تعذر تحميل لوحة الوكيل.';
+      const message = getErrorMessage(error, 'تعذر تحميل لوحة الوكيل.');
       setDashboardError(message);
       toast.error(message);
     } finally {
@@ -364,7 +365,7 @@ export function AgentDashboardPage() {
       setCustomers((current) => [...current, ...page]);
       setHasMoreCustomers(page.length === customerPageSize);
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تحميل بقية العملاء.');
+      toast.error(getErrorMessage(error, 'تعذر تحميل بقية العملاء.'));
     } finally {
       setLoadingMoreCustomers(false);
     }
@@ -410,7 +411,7 @@ export function AgentDashboardPage() {
         return [...current, ...fresh];
       });
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تحميل طلبات الشحن الأقدم.');
+      toast.error(getErrorMessage(error, 'تعذر تحميل طلبات الشحن الأقدم.'));
     } finally {
       setLoadingMoreDeposits(false);
     }
@@ -435,7 +436,7 @@ export function AgentDashboardPage() {
         return [...current, ...fresh];
       });
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تحميل طلبات السحب الأقدم.');
+      toast.error(getErrorMessage(error, 'تعذر تحميل طلبات السحب الأقدم.'));
     } finally {
       setLoadingMoreWithdrawals(false);
     }
@@ -458,7 +459,7 @@ export function AgentDashboardPage() {
       });
       setLedgerTotal(payload?.total ?? ledgerTotal);
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تحميل بقية الدفتر.');
+      toast.error(getErrorMessage(error, 'تعذر تحميل بقية الدفتر.'));
     } finally {
       setLoadingMoreLedger(false);
     }
@@ -503,7 +504,7 @@ export function AgentDashboardPage() {
         if (!listError) setFunding((list ?? []) as FundingRequest[]);
       }
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر إرسال طلب التمويل.');
+      toast.error(getErrorMessage(error, 'تعذر إرسال طلب التمويل.'));
     } finally {
       setProcessingId(null);
     }
@@ -518,7 +519,7 @@ export function AgentDashboardPage() {
       const { data: list, error: listError } = await supabase.rpc('list_my_funding_requests');
       if (!listError) setFunding((list ?? []) as FundingRequest[]);
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر إلغاء طلب التمويل.');
+      toast.error(getErrorMessage(error, 'تعذر إلغاء طلب التمويل.'));
     } finally {
       setProcessingId(null);
     }
@@ -546,7 +547,7 @@ export function AgentDashboardPage() {
       toast.success(action === 'approve' ? 'تم اعتماد طلب الشحن.' : 'تم رفض طلب الشحن.');
       await loadDashboard();
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر معالجة طلب الشحن.');
+      toast.error(getErrorMessage(error, 'تعذر معالجة طلب الشحن.'));
     } finally {
       setProcessingId(null);
     }
@@ -621,7 +622,7 @@ export function AgentDashboardPage() {
       if (approved) {
         toast.error('نُفّذ الإجراء على الطلب بنجاح، لكن تعذر تحديث القائمة — حدّثها يدوياً.');
       } else {
-        toast.error(error instanceof Error ? error.message : 'تعذر معالجة طلب السحب.');
+        toast.error(getErrorMessage(error, 'تعذر معالجة طلب السحب.'));
       }
     } finally {
       setProcessingId(null);

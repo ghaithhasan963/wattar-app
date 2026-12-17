@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { canAccess, useAuthStore } from '@/store/auth';
 import { Toggle } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 type MissionEvent = 'daily_grant' | 'story_post' | 'gift_sent' | 'gift_received' | 'following';
 
@@ -66,7 +67,7 @@ export function MissionsPage() {
       if (error) throw error;
       setMissions((data ?? []) as DailyMission[]);
     } catch (caught: unknown) {
-      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل المهمات');
+      setLoadError(getErrorMessage(caught, 'تعذر تحميل المهمات'));
     } finally {
       setLoading(false);
     }
@@ -111,7 +112,7 @@ export function MissionsPage() {
       // تنبيه: هذه الكتابة مباشرة على الجدول (بلا RPC تدقيق) — لا نزعم أنها في سجل الإدارة.
       toast.success('تم حفظ المهمة');
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ المهمة');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ المهمة'));
     } finally {
       setSavingId(null);
     }
@@ -148,7 +149,7 @@ export function MissionsPage() {
       // كتابة مباشرة بلا RPC تدقيق — لا نزعم تسجيلاً في سجل الإدارة.
       toast.success('تم إنشاء المهمة');
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر إنشاء المهمة');
+      toast.error(getErrorMessage(caught, 'تعذر إنشاء المهمة'));
     } finally {
       setCreating(false);
     }

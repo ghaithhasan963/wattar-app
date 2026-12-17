@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { supabase, callFunction } from '@/lib/supabase';
 import { Segmented } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 const durationChoices = [
   { label: 'ساعة', value: 60 },
@@ -70,7 +71,7 @@ export function UserReportsPage() {
       }));
       setReports(normalized);
     } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : 'تعذر تحميل البلاغات.');
+      setError(getErrorMessage(caught, 'تعذر تحميل البلاغات.'));
     } finally {
       setLoading(false);
     }
@@ -118,7 +119,7 @@ export function UserReportsPage() {
         await load();
         return true;
       } catch (caught: unknown) {
-        toast.error(caught instanceof Error ? caught.message : 'فشلت المراجعة');
+        toast.error(getErrorMessage(caught, 'فشلت المراجعة'));
         return false;
       } finally {
         setBusy(false);

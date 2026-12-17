@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { getErrorMessage } from '@/lib/errors';
 
 interface ActivityRow {
   id: number;
@@ -95,7 +96,7 @@ export function PlatformActivityPage() {
         subject: Array.isArray(row.subject) ? row.subject[0] ?? null : row.subject,
       })));
     } catch (caught: unknown) {
-      const message = caught instanceof Error ? caught.message : 'تعذر تحميل سجل النشاط.';
+      const message = getErrorMessage(caught, 'تعذر تحميل سجل النشاط.');
       setError(message);
       toast.error(message);
     } finally {

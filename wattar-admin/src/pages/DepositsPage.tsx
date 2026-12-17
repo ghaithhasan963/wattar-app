@@ -8,6 +8,7 @@ import { buildIlikeOr } from '@/lib/search';
 import { Check, X, Eye, Loader2, Search, MessageCircleQuestion, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader, SelectField } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 const rejectReasons = [
   'لم تصل الحوالة إلى حسابنا',
@@ -110,7 +111,7 @@ export function DepositsPage() {
       if (seq !== loadSeq.current) return;
       setDeposits(normalized as Deposit[]);
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تحميل طلبات الشحن');
+      toast.error(getErrorMessage(error, 'تعذر تحميل طلبات الشحن'));
       setDeposits([]);
     } finally {
       setLoading(false);

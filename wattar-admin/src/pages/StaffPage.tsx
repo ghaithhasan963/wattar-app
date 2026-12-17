@@ -13,6 +13,7 @@ import { STAFF_ROLE_LABELS, canAccess, useAuthStore } from '@/store/auth';
 import { UserPicker, PickedUser } from '@/components/UserPicker';
 import { ReasonPickerModal } from '@/components/ReasonPicker';
 import { PageHeader, SectionCard, Badge, EmptyState, Segmented, SelectField, TextField } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 type StaffRoleKey = 'finance' | 'moderator' | 'support' | 'operations';
 
@@ -126,7 +127,7 @@ export function StaffPage() {
       if (queryError) throw queryError;
       setStaff((data ?? []) as StaffRow[]);
     } catch (loadError: unknown) {
-      const message = loadError instanceof Error ? loadError.message : 'تعذر تحميل قائمة الموظفين.';
+      const message = getErrorMessage(loadError, 'تعذر تحميل قائمة الموظفين.');
       setError(message);
       toast.error(message);
     } finally {
@@ -142,7 +143,7 @@ export function StaffPage() {
       if (queryError) throw queryError;
       setMatrix((data ?? []) as MatrixRow[]);
     } catch (loadError: unknown) {
-      toast.error(loadError instanceof Error ? loadError.message : 'تعذر تحميل مصفوفة الصلاحيات.');
+      toast.error(getErrorMessage(loadError, 'تعذر تحميل مصفوفة الصلاحيات.'));
     } finally {
       setMatrixLoading(false);
     }
@@ -186,7 +187,7 @@ export function StaffPage() {
       setGrantTarget(null);
       await loadStaff(false);
     } catch (grantError: unknown) {
-      toast.error(grantError instanceof Error ? grantError.message : 'تعذر منح الدور.');
+      toast.error(getErrorMessage(grantError, 'تعذر منح الدور.'));
     } finally {
       setGranting(false);
     }
@@ -205,7 +206,7 @@ export function StaffPage() {
       setRevokeTarget(null);
       await loadStaff(false);
     } catch (revokeError: unknown) {
-      toast.error(revokeError instanceof Error ? revokeError.message : 'تعذر سحب الدور.');
+      toast.error(getErrorMessage(revokeError, 'تعذر سحب الدور.'));
     } finally {
       setRevoking(false);
     }
@@ -229,7 +230,7 @@ export function StaffPage() {
       toast.success(`تم تحديث صلاحية «${permission}» لدور ${STAFF_ROLE_LABELS[role] ?? role}.`);
       setPendingMatrixChange(null);
     } catch (saveError: unknown) {
-      toast.error(saveError instanceof Error ? saveError.message : 'تعذر تعديل المصفوفة.');
+      toast.error(getErrorMessage(saveError, 'تعذر تعديل المصفوفة.'));
     } finally {
       setMatrixSaving(null);
     }
@@ -244,7 +245,7 @@ export function StaffPage() {
       setTotpCode('');
       toast.info('أنشئنا سراً جديداً — أدخله في تطبيق المصادقة ثم أكّده بالرمز الحالي.');
     } catch (beginError: unknown) {
-      toast.error(beginError instanceof Error ? beginError.message : 'تعذر بدء تفعيل التحقق بخطوتين.');
+      toast.error(getErrorMessage(beginError, 'تعذر بدء تفعيل التحقق بخطوتين.'));
     } finally {
       setTotpBusy(false);
     }
@@ -265,7 +266,7 @@ export function StaffPage() {
       setTotpCode('');
       await loadProfile();
     } catch (confirmError: unknown) {
-      toast.error(confirmError instanceof Error ? confirmError.message : 'رمز غير صالح.');
+      toast.error(getErrorMessage(confirmError, 'رمز غير صالح.'));
     } finally {
       setTotpBusy(false);
     }
@@ -284,7 +285,7 @@ export function StaffPage() {
       setTotpCode('');
       await loadProfile();
     } catch (disableError: unknown) {
-      toast.error(disableError instanceof Error ? disableError.message : 'تعذر تعطيل التحقق بخطوتين.');
+      toast.error(getErrorMessage(disableError, 'تعذر تعطيل التحقق بخطوتين.'));
     } finally {
       setTotpBusy(false);
     }
@@ -489,7 +490,7 @@ export function StaffPage() {
                 setTotpCode('');
                 await loadProfile();
               } catch (verifyError: unknown) {
-                toast.error(verifyError instanceof Error ? verifyError.message : 'رمز غير صالح.');
+                toast.error(getErrorMessage(verifyError, 'رمز غير صالح.'));
               } finally {
                 setTotpBusy(false);
               }

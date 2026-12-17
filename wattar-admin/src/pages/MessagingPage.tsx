@@ -6,6 +6,7 @@ import { validateMessagingSettings, type MessagingSettings } from '@/lib/messagi
 import { Toggle } from '@/components/ui';
 import { UserPicker, type PickedUser } from '@/components/UserPicker';
 import { ReasonPickerModal } from '@/components/ReasonPicker';
+import { getErrorMessage } from '@/lib/errors';
 
 interface HostProgramMember {
   user_id: string;
@@ -93,7 +94,7 @@ export function MessagingPage() {
       setCommissions((commissionsResult.data ?? []) as HostCommission[]);
       setTemplates((templatesResult.data ?? []) as HostIntroTemplate[]);
     } catch (caught: unknown) {
-      const message = caught instanceof Error ? caught.message : 'تعذر تحميل إعدادات الرسائل.';
+      const message = getErrorMessage(caught, 'تعذر تحميل إعدادات الرسائل.');
       setError(message);
       toast.error(message);
     } finally {
@@ -119,7 +120,7 @@ export function MessagingPage() {
       await load();
       toast.success(templateId === null ? 'أُضيفت الافتتاحية وسُجلت في سجل الإدارة.' : 'حُدثت الافتتاحية.');
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ الافتتاحية.');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ الافتتاحية.'));
     } finally {
       setTemplateBusyId(null);
     }
@@ -150,7 +151,7 @@ export function MessagingPage() {
       toast.success('حُفظت الإعدادات وسُجل التغيير في سجل الإدارة.');
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ إعدادات الرسائل.');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ إعدادات الرسائل.'));
     } finally {
       setSaving(false);
     }
@@ -196,7 +197,7 @@ export function MessagingPage() {
       setPickedUser(null);
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر تحديث عضوية المضيفة.');
+      toast.error(getErrorMessage(caught, 'تعذر تحديث عضوية المضيفة.'));
     } finally {
       setProcessingId(null);
     }

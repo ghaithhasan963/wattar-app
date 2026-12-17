@@ -6,6 +6,7 @@
 import { create } from 'zustand';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
+import { getErrorMessage } from '@/lib/errors';
 
 /** يُسجَّل مستمع onAuthStateChange مرة واحدة فقط عبر استدعاءات initialize المتكررة. */
 let authListenerBound = false;
@@ -141,7 +142,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const profile = await loadStaffProfile(session.user.id);
       set({ session, user: session.user, profile });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'تعذر التحقق من حساب الإدارة.';
+      const message = getErrorMessage(err, 'تعذر التحقق من حساب الإدارة.');
       await supabase.auth.signOut();
       set({ session: null, user: null, profile: null, error: message });
     } finally {
@@ -223,7 +224,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ session, user, profile, initialized: true });
     } catch (err: unknown) {
       await supabase.auth.signOut();
-      const message = err instanceof Error ? err.message : 'تعذر تسجيل الدخول إلى لوحة الإدارة.';
+      const message = getErrorMessage(err, 'تعذر تسجيل الدخول إلى لوحة الإدارة.');
       set({ session: null, user: null, profile: null, initialized: true, error: message });
       throw err;
     } finally {
@@ -239,7 +240,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
       if (error) throw error;
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'تعذر إرسال رابط إعادة تعيين كلمة المرور.';
+      const message = getErrorMessage(err, 'تعذر إرسال رابط إعادة تعيين كلمة المرور.');
       set({ error: message });
       throw err;
     } finally {

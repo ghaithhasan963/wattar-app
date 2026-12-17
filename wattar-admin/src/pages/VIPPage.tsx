@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { canAccess, useAuthStore } from '@/store/auth';
 import { Toggle } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 interface VipTier {
   tier: number;
@@ -78,7 +79,7 @@ export function VIPPage() {
       setTiers(((tiersRes.data ?? []) as VipTier[]).map((t) => ({ ...t, perks: Array.isArray(t.perks) ? t.perks : [] })));
       setSubs((subsRes.data ?? []) as unknown as VipSubscriptionRow[]);
     } catch (caught: unknown) {
-      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات VIP');
+      setLoadError(getErrorMessage(caught, 'تعذر تحميل بيانات VIP'));
     } finally {
       setLoading(false);
     }
@@ -144,7 +145,7 @@ export function VIPPage() {
       toast.success(`تم حفظ ${nameAr} وتسجيل التغيير في سجل الإدارة`);
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ الدرجة');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ الدرجة'));
     } finally {
       setSavingTier(null);
     }

@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { canAccess, useAuthStore } from '@/store/auth';
 import { Toggle } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 interface CampaignRow {
   id: string;
@@ -224,7 +225,7 @@ export function NotificationsPage() {
       setTypes(typeList);
       setTypeDrafts(Object.fromEntries(typeList.map((row) => [row.event_type, toTypeDraft(row)])));
     } catch (caught: unknown) {
-      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات الإشعارات.');
+      setLoadError(getErrorMessage(caught, 'تعذر تحميل بيانات الإشعارات.'));
     } finally {
       setLoading(false);
     }
@@ -307,7 +308,7 @@ export function NotificationsPage() {
       resetForm();
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ الحملة');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ الحملة'));
     } finally {
       setSavingCampaign(false);
     }
@@ -326,7 +327,7 @@ export function NotificationsPage() {
       else toast.success(`أُرسلت الحملة إلى ${result?.recipients ?? 0} مستخدماً`);
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر إرسال الحملة');
+      toast.error(getErrorMessage(caught, 'تعذر إرسال الحملة'));
     } finally {
       setBusyId(null);
     }
@@ -351,7 +352,7 @@ export function NotificationsPage() {
       setRowReasons((prev) => ({ ...prev, [row.id]: '' }));
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر إلغاء الحملة');
+      toast.error(getErrorMessage(caught, 'تعذر إلغاء الحملة'));
     } finally {
       setBusyId(null);
     }
@@ -391,7 +392,7 @@ export function NotificationsPage() {
       setRowReasons((prev) => ({ ...prev, [row.event_type]: '' }));
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ النوع');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ النوع'));
     } finally {
       setSavingType(null);
     }
@@ -437,7 +438,7 @@ export function NotificationsPage() {
       setNewTypeReason('');
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر إضافة النوع');
+      toast.error(getErrorMessage(caught, 'تعذر إضافة النوع'));
     } finally {
       setSavingType(null);
     }

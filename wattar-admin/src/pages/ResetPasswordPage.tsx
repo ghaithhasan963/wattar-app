@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { getErrorMessage } from '@/lib/errors';
 
 export function ResetPasswordPage() {
   const navigate = useNavigate();
@@ -21,7 +22,7 @@ export function ResetPasswordPage() {
       setReady(true);
     }).catch((sessionError: unknown) => {
       if (!active) return;
-      setError(sessionError instanceof Error ? sessionError.message : 'تعذر التحقق من رابط الاستعادة.');
+      setError(getErrorMessage(sessionError, 'تعذر التحقق من رابط الاستعادة.'));
       setReady(true);
     });
     return () => { active = false; };
@@ -45,7 +46,7 @@ export function ResetPasswordPage() {
       if (updateError) throw updateError;
       navigate('/', { replace: true });
     } catch (updateError: unknown) {
-      setError(updateError instanceof Error ? updateError.message : 'تعذر تحديث كلمة المرور.');
+      setError(getErrorMessage(updateError, 'تعذر تحديث كلمة المرور.'));
     } finally {
       setLoading(false);
     }

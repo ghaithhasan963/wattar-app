@@ -35,6 +35,7 @@ import { supabase } from '@/lib/supabase';
 import { queryClient } from '@/lib/queryClient';
 import { clsx } from 'clsx';
 import { toast } from 'sonner';
+import { getErrorMessage } from '@/lib/errors';
 
 interface NavItem {
   to: string;
@@ -145,7 +146,7 @@ export function Layout({ children }: { children: ReactNode }) {
       queryClient.clear();
       navigate('/login');
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تسجيل الخروج');
+      toast.error(getErrorMessage(error, 'تعذر تسجيل الخروج'));
     }
   };
 

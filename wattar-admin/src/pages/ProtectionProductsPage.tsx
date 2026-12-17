@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { canAccess, useAuthStore } from '@/store/auth';
 import { Toggle } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 interface ProtectionProduct {
   id: string;
@@ -68,7 +69,7 @@ export function ProtectionProductsPage() {
       setProducts((productsRes.data ?? []) as unknown as ProtectionProduct[]);
       setRows((rowsRes.data ?? []) as unknown as ProtectionRow[]);
     } catch (caught: unknown) {
-      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل منتجات الحماية');
+      setLoadError(getErrorMessage(caught, 'تعذر تحميل منتجات الحماية'));
     } finally {
       setLoading(false);
     }
@@ -123,7 +124,7 @@ export function ProtectionProductsPage() {
       toast.success(`تم حفظ ${nameAr} وتسجيل التغيير في سجل الإدارة`);
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ المنتج');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ المنتج'));
     } finally {
       setSavingId(null);
     }

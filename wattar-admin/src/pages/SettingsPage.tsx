@@ -31,6 +31,7 @@ import {
   TextField,
   Toggle,
 } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 interface Setting {
   key: string;
@@ -264,7 +265,7 @@ export function SettingsPage() {
         });
       }
     } catch (err: unknown) {
-      setLoadError(err instanceof Error ? err.message : 'تعذر تحميل الإعدادات');
+      setLoadError(getErrorMessage(err, 'تعذر تحميل الإعدادات'));
     } finally {
       setLoading(false);
     }
@@ -281,7 +282,7 @@ export function SettingsPage() {
       if (error) throw error;
       setDepositMethods((data ?? []) as DepositMethod[]);
     } catch (err: unknown) {
-      setMethodsError(err instanceof Error ? err.message : 'تعذر تحميل وسائل الشحن');
+      setMethodsError(getErrorMessage(err, 'تعذر تحميل وسائل الشحن'));
     } finally {
       setMethodsLoading(false);
     }
@@ -439,7 +440,7 @@ export function SettingsPage() {
       toast.success('تم حفظ وسيلة الشحن');
       await loadDepositMethods();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'تعذر حفظ وسيلة الشحن');
+      toast.error(getErrorMessage(err, 'تعذر حفظ وسيلة الشحن'));
     } finally {
       setSavingMethod(null);
     }

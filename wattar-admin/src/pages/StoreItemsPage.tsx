@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { canAccess, useAuthStore } from '@/store/auth';
 import { Toggle } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 const giftTypes = [
   { value: 'normal', label: 'عادية' },
@@ -218,7 +219,7 @@ export function StoreItemsPage() {
       setGifts((giftsRes.data ?? []) as Gift[]);
       setCampaigns((campaignsRes.data ?? []) as Campaign[]);
     } catch (caught: unknown) {
-      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل كتالوج الهدايا');
+      setLoadError(getErrorMessage(caught, 'تعذر تحميل كتالوج الهدايا'));
     } finally {
       setLoading(false);
     }
@@ -318,7 +319,7 @@ export function StoreItemsPage() {
       await load();
       toast.success('تم حفظ الهدية وتسجيل التغيير في سجل التدقيق');
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ الهدية');
+      toast.error(getErrorMessage(caught, 'تعذر حفظ الهدية'));
     } finally {
       setSavingId(null);
     }
@@ -369,7 +370,7 @@ export function StoreItemsPage() {
       await load();
       toast.success('تمت إضافة الهدية — تظهر في التطبيق فوراً بلا تعديل كود');
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذرت إضافة الهدية');
+      toast.error(getErrorMessage(caught, 'تعذرت إضافة الهدية'));
     } finally {
       setCreating(false);
     }
@@ -393,7 +394,7 @@ export function StoreItemsPage() {
       await load();
       toast.success('أُزيلت من العرض مع إبقاء كل السجلات التاريخية');
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذرت أرشفة الهدية');
+      toast.error(getErrorMessage(caught, 'تعذرت أرشفة الهدية'));
     } finally {
       setArchivingId(null);
     }
@@ -431,7 +432,7 @@ export function StoreItemsPage() {
       await load();
       toast.success('أُنشئت الحملة — اربط بها الهدايا ليُطبّق خصمها تلقائياً');
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر إنشاء الحملة');
+      toast.error(getErrorMessage(caught, 'تعذر إنشاء الحملة'));
     } finally {
       setSavingCampaign(false);
     }
@@ -464,7 +465,7 @@ export function StoreItemsPage() {
       await load();
       toast.success('حُدّثت حالة الحملة');
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر تحديث الحملة');
+      toast.error(getErrorMessage(caught, 'تعذر تحديث الحملة'));
     } finally {
       setSavingCampaign(false);
     }

@@ -3,6 +3,7 @@ import { BadgeCheck, Check, Loader2, RefreshCw, Search, ShieldOff, UserPlus, X }
 import { toast } from 'sonner';
 import { callFunction, supabase } from '@/lib/supabase';
 import { ReasonPickerModal } from '@/components/ReasonPicker';
+import { getErrorMessage } from '@/lib/errors';
 
 const approveNotes = [
   'بدون ملاحظة',
@@ -111,7 +112,7 @@ export function HostApplicationsPage() {
         user: Array.isArray(row.user) ? row.user[0] ?? null : row.user,
       })));
     } catch (caught: unknown) {
-      const message = caught instanceof Error ? caught.message : 'تعذر تحميل طلبات التوثيق.';
+      const message = getErrorMessage(caught, 'تعذر تحميل طلبات التوثيق.');
       setError(message);
       toast.error(message);
     } finally {
@@ -156,7 +157,7 @@ export function HostApplicationsPage() {
         };
       }));
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر تحميل الحسابات الموثقة.');
+      toast.error(getErrorMessage(caught, 'تعذر تحميل الحسابات الموثقة.'));
     }
   }, []);
 
@@ -188,7 +189,7 @@ export function HostApplicationsPage() {
       }
       setCandidate(data as HostCandidate);
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر البحث عن الحساب.');
+      toast.error(getErrorMessage(caught, 'تعذر البحث عن الحساب.'));
     } finally {
       setSearching(false);
     }
@@ -208,7 +209,7 @@ export function HostApplicationsPage() {
       toast.success('أُنشئ الحساب بحالة توثيق معلّقة. بعد إكمال الملف وتأكيد العمر يمكنك مراجعة توثيقه.');
       await loadHosts();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر إنشاء حساب التوثيق.');
+      toast.error(getErrorMessage(caught, 'تعذر إنشاء حساب التوثيق.'));
     } finally {
       setCreatingHost(false);
     }
@@ -236,7 +237,7 @@ export function HostApplicationsPage() {
       setAssignmentReason('');
       await Promise.all([load(), loadHosts()]);
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذر تنفيذ إجراء التوثيق.');
+      toast.error(getErrorMessage(caught, 'تعذر تنفيذ إجراء التوثيق.'));
     } finally {
       setHostActionId(null);
     }
@@ -260,7 +261,7 @@ export function HostApplicationsPage() {
       toast.success(approve ? 'تم توثيق الحساب.' : 'تم رفض الطلب وتسجيل سبب المراجعة.');
       await load();
     } catch (caught: unknown) {
-      toast.error(caught instanceof Error ? caught.message : 'تعذرت مراجعة الطلب.');
+      toast.error(getErrorMessage(caught, 'تعذرت مراجعة الطلب.'));
     } finally {
       setProcessingId(null);
     }

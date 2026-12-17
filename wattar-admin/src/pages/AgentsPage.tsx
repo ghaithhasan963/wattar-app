@@ -23,6 +23,7 @@ import { Badge, EmptyState, NumberField, Segmented, Toggle } from '@/components/
 import { ReasonPickerModal } from '@/components/ReasonPicker';
 import { LedgerModal } from '@/components/LedgerModal';
 import { clearIdempotencyKey, stableIdempotencyKey } from '@/lib/idempotency';
+import { getErrorMessage } from '@/lib/errors';
 
 const suspendReasons = [
   'مخالفة شروط العمل كوسيط',
@@ -149,7 +150,7 @@ export function AgentsPage() {
         agency: Array.isArray(row.agency) ? row.agency[0] ?? null : row.agency,
       })));
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تحميل الوكلاء.');
+      toast.error(getErrorMessage(error, 'تعذر تحميل الوكلاء.'));
     } finally {
       setLoading(false);
     }
@@ -183,7 +184,7 @@ export function AgentsPage() {
       );
       await load();
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تحديث حالة الوكيل.');
+      toast.error(getErrorMessage(error, 'تعذر تحديث حالة الوكيل.'));
     } finally {
       setProcessingAgentId(null);
     }
@@ -405,7 +406,7 @@ export function AgentsPage() {
                 toast.success(target.wallet_frozen_at ? 'تم فك تجميد المحفظة.' : 'تم تجميد المحفظة.');
                 await load();
               } catch (error: unknown) {
-                toast.error(error instanceof Error ? error.message : 'تعذر تحديث حالة المحفظة.');
+                toast.error(getErrorMessage(error, 'تعذر تحديث حالة المحفظة.'));
               } finally {
                 setProcessingAgentId(null);
               }
@@ -542,7 +543,7 @@ function AgentSettingsModal({ agent, onClose, onSaved }: { agent: Agent; onClose
       if (settingsSaved) {
         toast.error('حُفظت العمولة والصلاحيات، لكن تعذر حفظ الحدود والائتمان — أعد المحاولة لإكمال حفظ الحدود.');
       } else {
-        toast.error(error instanceof Error ? error.message : 'تعذر حفظ إعدادات الوكيل.');
+        toast.error(getErrorMessage(error, 'تعذر حفظ إعدادات الوكيل.'));
       }
     } finally {
       setLoading(false);
@@ -683,7 +684,7 @@ function AdjustWalletModal({ agent, onClose, onSaved }: { agent: Agent; onClose:
       clearIdempotencyKey(fingerprint);
       onSaved();
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تنفيذ التسوية.');
+      toast.error(getErrorMessage(error, 'تعذر تنفيذ التسوية.'));
     } finally {
       setLoading(false);
     }

@@ -13,6 +13,7 @@ import { supabase, callFunction } from '@/lib/supabase';
 import { ReasonPickerModal } from '@/components/ReasonPicker';
 import { UserPicker, PickedUser } from '@/components/UserPicker';
 import { Toggle } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 type WordTab = 'words' | 'settings' | 'penalties' | 'appeals' | 'exceptions';
 
@@ -169,7 +170,7 @@ export function ModerationPage() {
       setAppeals(((results[3].data ?? []) as Array<AppealRow & { user: AppealRow['user'] | AppealRow['user'][] }>).map((a) => ({ ...a, user: Array.isArray(a.user) ? a.user[0] ?? null : a.user })));
       setExceptions((results[4].data ?? []) as ExceptionRow[]);
     } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : 'تعذر تحميل البيانات.');
+      setError(getErrorMessage(caught, 'تعذر تحميل البيانات.'));
     } finally {
       setLoading(false);
     }
@@ -187,7 +188,7 @@ export function ModerationPage() {
         toast.success(successMessage);
         await load();
       } catch (caught: unknown) {
-        toast.error(caught instanceof Error ? caught.message : 'فشل الإجراء');
+        toast.error(getErrorMessage(caught, 'فشل الإجراء'));
       } finally {
         setBusy(false);
       }

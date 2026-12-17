@@ -8,6 +8,7 @@ import { useAuthStore } from '@/store/auth';
 import { Mic, Users, X, Eye, Lock, Shield, Volume2, VolumeX, Clock, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { PageHeader, SectionCard, Badge } from '@/components/ui';
+import { getErrorMessage } from '@/lib/errors';
 
 type RoomStatus = 'waiting' | 'live' | 'closed';
 
@@ -160,7 +161,7 @@ export function RoomsPage() {
         void loadRoomDetail(roomId);
       }
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'فشل الإجراء');
+      toast.error(getErrorMessage(error, 'فشل الإجراء'));
     } finally {
       setManaging(null);
     }
@@ -237,7 +238,7 @@ export function RoomsPage() {
       loadRooms();
       void loadRoomDetail(managingRoom.id);
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'فشل تعيين كلمة المرور');
+      toast.error(getErrorMessage(error, 'فشل تعيين كلمة المرور'));
     } finally {
       setManaging(null);
     }
@@ -257,7 +258,7 @@ export function RoomsPage() {
       toast.success('تم رفع الحظر');
       void loadRoomDetail(managingRoom.id);
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'فشل رفع الحظر');
+      toast.error(getErrorMessage(error, 'فشل رفع الحظر'));
     } finally {
       setManaging(null);
     }
