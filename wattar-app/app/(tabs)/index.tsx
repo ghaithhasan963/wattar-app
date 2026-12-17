@@ -428,15 +428,6 @@ export default function HomeScreen() {
             <AppText style={styles.sectionTitle}>الغرف المباشرة</AppText>
             <LiveDot size={6} />
           </View>
-          <Pressable
-            onPress={() => router.push('/stories')}
-            accessibilityRole="button"
-            accessibilityLabel="عرض كل الغرف"
-            style={({ pressed }) => [styles.viewAllPill, pressed && { opacity: 0.8 }]}
-          >
-            <AppText style={styles.viewAllText}>عرض الكل</AppText>
-            <ArrowLeft size={13} color={colors.primaryLight} />
-          </Pressable>
         </View>
 
         {loading && rooms.length === 0 ? (
@@ -521,9 +512,9 @@ export default function HomeScreen() {
             compact={tight}
             onPress={() => router.push('/membership')}
           />
-          <SectionTile icon={<Icon3D name="headphones" size={tight ? 32 : 38} />} label="موسيقى وطرب" compact={tight} onPress={() => router.push('/stories')} />
+          <SectionTile icon={<Icon3D name="star" size={tight ? 32 : 38} />} label="لحظات المجتمع" compact={tight} onPress={() => router.push('/stories')} />
           <SectionTile icon={<Icon3D name="gamepad" size={tight ? 32 : 38} />} label="ألعاب وتحديات" compact={tight} onPress={() => router.push('/(tabs)/games')} />
-          <SectionTile icon={<Icon3D name="users" size={tight ? 32 : 38} />} label="مجتمع واتر" compact={tight} onPress={() => router.push('/(tabs)/friends')} />
+          <SectionTile icon={<Icon3D name="users" size={tight ? 32 : 38} />} label="الأصدقاء" compact={tight} onPress={() => router.push('/(tabs)/friends')} />
           <SectionTile icon={<Icon3D name="chat" size={tight ? 32 : 38} />} label="محادثات عامة" compact={tight} onPress={() => router.push('/random-voice')} />
         </View>
 
@@ -989,19 +980,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sectionTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 15, lineHeight: 22 },
-
-  viewAllPill: {
-    flexDirection: 'row-reverse',
-    alignItems: 'center',
-    gap: 5,
-    height: 36,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(169,71,245,0.14)',
-    borderWidth: 1,
-    borderColor: colors.primaryGlow,
-  },
-  viewAllText: { color: colors.primaryLight, fontFamily: fonts.semibold, fontSize: 10.5, lineHeight: 16 },
 
   /* — الغرف — */
   roomsRow: { flexDirection: 'row', alignItems: 'stretch', gap: 9, paddingVertical: 14, paddingBottom: 4 },

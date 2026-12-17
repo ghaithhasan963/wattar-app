@@ -20,6 +20,8 @@ export interface EquippedState {
 }
 
 interface CacheEntry {
+  /** نربط الذاكرة بالمستخدم حتى لا يرث حساب جديد مميزات الحساب السابق بعد الخروج. */
+  userId: string | null;
   state: EquippedState;
   fetchedAt: number;
 }
@@ -58,11 +60,13 @@ async function loadEquipped(): Promise<EquippedState> {
 }
 
 async function getEquipped(force = false): Promise<EquippedState> {
-  if (!force && cache && Date.now() - cache.fetchedAt < TTL_MS) return cache.state;
+  const { data: { session } } = await supabase.auth.getSession();
+  const userId = session?.user?.id ?? null;
+  if (!force && cache && cache.userId === userId && Date.now() - cache.fetchedAt < TTL_MS) return cache.state;
   if (!inflight) {
     inflight = loadEquipped()
       .then((state) => {
-        cache = { state, fetchedAt: Date.now() };
+        cache = { userId, state, fetchedAt: Date.now() };
         return state;
       })
       .finally(() => {

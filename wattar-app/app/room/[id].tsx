@@ -136,6 +136,7 @@ export default function RoomScreen() {
   }>>([]);
   const [myPendingRequest, setMyPendingRequest] = useState(false);
   const [requestingSeat, setRequestingSeat] = useState(false);
+  const [seatBusy, setSeatBusy] = useState(false);
   const [moderatorIds, setModeratorIds] = useState<string[]>([]);
   const [auditLog, setAuditLog] = useState<Array<{
     action: string; actor_role: string; created_at: string; duration_minutes: number | null; reason: string | null;
@@ -675,9 +676,15 @@ export default function RoomScreen() {
         resubscribeTimerRef.current = setTimeout(() => {
           resubscribeTimerRef.current = null;
           if (disposed) return;
-          channelsRef.current.forEach((channel) => { try { supabase.removeChannel(channel); } catch { /* noop */ } });
+          /* removeChannel غير متزامن — ننتظر اكتمال الإزالة قبل إعادة البناء
+             حتى لا يعيد supabase نفس القناة (نفس topic) ويُربط الحدثان مرتين. */
+          const stale = channelsRef.current;
           channelsRef.current = [];
-          buildChannels();
+          void Promise.all(
+            stale.map((channel) => supabase.removeChannel(channel).catch(() => {})),
+          ).then(() => {
+            if (!disposed) buildChannels();
+          });
         }, 3000);
       };
 
@@ -727,7 +734,14 @@ export default function RoomScreen() {
         .on('postgres_changes',
           { event: '*', schema: 'public', table: 'room_seats', filter: `room_id=eq.${id}` },
           (payload) => {
-            applySeatPayload(payload.new as Seat);
+            /* DELETE يصل الصف القديم في payload.old وpayload.new فارغ — لا تصنّفه مقعداً صالحاً. */
+            if (payload.eventType === 'DELETE') {
+              const removedId = (payload.old as { id?: string }).id;
+              if (removedId) removeSeatById(removedId);
+              return;
+            }
+            const nextSeat = payload.new as Seat;
+            if (nextSeat?.id) applySeatPayload(nextSeat);
           }
         )
         .on('postgres_changes',
@@ -849,6 +863,18 @@ export default function RoomScreen() {
     }
   };
 
+  // حذف مقعد محلياً عند وصول حدث DELETE من القناة الفورية
+  const removeSeatById = (seatId: string) => {
+    const nextSeats = seatsRef.current.filter(seat => seat.id !== seatId);
+    if (nextSeats.length === seatsRef.current.length) return;
+    seatsRef.current = nextSeats;
+    setSeats(nextSeats);
+    const myOccupied = nextSeats.find(
+      seat => seat.user_id === profile?.id && seat.status === 'occupied',
+    );
+    setMySeat(myOccupied?.seat_index ?? null);
+  };
+
   // مزامنة دورية خفيفة: تضمن وصول الرسائل حتى لو تعطل الاتصال الفوري
   const syncNewMessages = async () => {
     if (!id) return;
@@ -949,16 +975,21 @@ export default function RoomScreen() {
 
 
   const leaveSeat = async () => {
-    if (!profile || mySeat === null) return;
+    if (!profile || mySeat === null || seatBusy) return;
     const seat = seats.find(s => s.seat_index === mySeat);
     if (!seat) return;
 
-    const { error } = await supabase.rpc('leave_room_seat', { p_room_id: id });
-    if (error) {
-      Alert.alert('خطأ', error.message || 'تعذر ترك المقعد. حاول مرة أخرى.');
-      return;
+    setSeatBusy(true);
+    try {
+      const { error } = await supabase.rpc('leave_room_seat', { p_room_id: id });
+      if (error) {
+        Alert.alert('خطأ', error.message || 'تعذر ترك المقعد. حاول مرة أخرى.');
+        return;
+      }
+      setMySeat(null);
+    } finally {
+      setSeatBusy(false);
     }
-    setMySeat(null);
   };
 
   const requestMySeat = async () => {
@@ -1347,7 +1378,7 @@ export default function RoomScreen() {
   }, [voiceGate]);
 
   const takeSeat = async (seatIndex: number) => {
-    if (!profile) return;
+    if (!profile || seatBusy) return;
     const seat = seats.find(s => s.seat_index === seatIndex);
     if (!seat) return;
     if (seat.status === 'locked') {
@@ -1365,15 +1396,20 @@ export default function RoomScreen() {
     }
     if (seat.status !== 'empty') return;
 
-    const { error } = await supabase.rpc('claim_room_seat', {
-      p_room_id: id,
-      p_seat_index: seatIndex,
-    });
+    setSeatBusy(true);
+    try {
+      const { error } = await supabase.rpc('claim_room_seat', {
+        p_room_id: id,
+        p_seat_index: seatIndex,
+      });
 
-    if (error) {
-      Alert.alert('خطأ', error.message || 'فشل احتلال المقعد');
-    } else {
-      setMySeat(seatIndex);
+      if (error) {
+        Alert.alert('خطأ', error.message || 'فشل احتلال المقعد');
+      } else {
+        setMySeat(seatIndex);
+      }
+    } finally {
+      setSeatBusy(false);
     }
   };
 
@@ -2441,13 +2477,16 @@ function GiftsModal({
     let active = true;
     (async () => {
       try {
-        const { data, error } = await supabase
-          .from('gifts')
-          .select('*')
-          .eq('is_active', true)
-          .order('sort_order');
+        /* نفس مصدر المتجر: get_public_gift_store يعيد السعر الفعلي بعد خصم الحملات
+           (price) بدل السعر الأساسي (price_gold) — نوحّده في price_gold لبقية المكوّن. */
+        const { data, error } = await supabase.rpc('get_public_gift_store');
         if (error) throw error;
-        if (active) setGifts(data ?? []);
+        if (active) {
+          const rows = ((data ?? []) as Array<Record<string, unknown>>)
+            .filter((gift) => gift.available !== false)
+            .map((gift) => ({ ...gift, price_gold: Number(gift.price ?? gift.base_price ?? 0) }));
+          setGifts(rows as any[]);
+        }
       } catch (error: unknown) {
         if (active) {
           setGiftsError(error instanceof Error ? error.message : 'تعذر تحميل قائمة الهدايا.');
@@ -2502,7 +2541,8 @@ function GiftsModal({
   });
   const availableBalance = profile?.balance_gold ?? 0;
   const giftPrice = Number(selectedGiftRecord?.price_gold ?? 0);
-  const isSymbolicGift = Boolean(selectedGiftRecord?.is_symbolic) || giftTab === 'bag';
+  /* الهدايا الرمزية سعرها 0 ولا يمرّرها متجر RPC بوصف is_symbolic — السعر الصفري كافٍ للتمييز. */
+  const isSymbolicGift = Boolean(selectedGiftRecord?.is_symbolic) || giftPrice <= 0 || giftTab === 'bag';
   const canAffordGift = isSymbolicGift ? true : giftPrice <= availableBalance;
 
   const sendGift = async () => {
@@ -2510,12 +2550,20 @@ function GiftsModal({
     if (isSymbolicGift) {
       setSending(true);
       try {
+        /* نفس نمط المسار المدفوع: مفتاح idempotency محفوظ عند الفشل حتى لا تُستهلك
+           هدية الحقيبة مرتين عند إعادة المحاولة بعد انقطاع الشبكة. */
+        const fingerprint = `${receiver.id}:${selectedGift}:${roomId}:symbolic`;
+        const idempotencyKey = giftAttempt?.fingerprint === fingerprint
+          ? giftAttempt.key
+          : `gift-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        setGiftAttempt({ fingerprint, key: idempotencyKey });
         await callFunction('gift-send-symbolic', {
           to_user_id: receiver.id,
           gift_id: selectedGift,
           room_id: roomId,
           quantity: 1,
-        });
+        }, idempotencyKey);
+        setGiftAttempt(null);
         onGiftSent({
           emoji: selectedGiftRecord?.icon_emoji ?? '🎁',
           name: selectedGiftRecord?.name_ar ?? selectedGiftRecord?.name ?? 'هدية رمزية',

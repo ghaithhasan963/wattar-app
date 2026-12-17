@@ -179,7 +179,7 @@ export default function WheelGame() {
             subtitle={game?.description ?? 'اختر خانتك، ثم أدر العجلة. كل خانة لها احتمال وعائد معلن.'}
             balance={profile?.balance_gold ?? 0}
             accent={colors.gold}
-            badge={`RTP ${formatPercent(game?.declared_rtp != null ? game.declared_rtp * 100 : 0)}`}
+            badge={`RTP ${formatPercent(game?.declared_rtp != null ? game.declared_rtp : 0)}`}
           />
         </Reveal>
 

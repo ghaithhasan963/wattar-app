@@ -720,7 +720,7 @@ export default function SlotsGame() {
             subtitle={game?.description ?? '4 أعمدة × 4 صفوف — خطوط دفع وشراء بونص'}
             balance={profile?.balance_gold ?? 0}
             accent={colors.gold}
-            badge={`RTP ${formatPercent(game?.declared_rtp != null ? game.declared_rtp * 100 : 0)}`}
+            badge={`RTP ${formatPercent(game?.declared_rtp != null ? game.declared_rtp : 0)}`}
           />
         </Reveal>
 

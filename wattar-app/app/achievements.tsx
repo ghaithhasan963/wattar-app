@@ -98,7 +98,7 @@ export default function AchievementsScreen() {
                   {total ? `${unlocked.length} من ${total} إنجاز` : 'إنجازاتك في Wattar'}
                 </AppText>
                 <AppText variant="caption" color={colors.textSecondary} style={styles.heroCopy}>
-                  إنجازاتك تُحسب تلقائياً من نشاطك: الهدايا، المستوى، القصص، الغرف، المتابعون، VIP والولاء. لا تُشترى ولا تُحوَّل إلى رصيد.
+                  إنجازاتك تُحسب تلقائياً من نشاطك: الهدايا، المستوى، اللحظات، الغرف، المتابعون، VIP والولاء. لا تُشترى ولا تُحوَّل إلى رصيد.
                 </AppText>
                 <View style={styles.heroTrack}>
                   <View style={[styles.heroFill, { width: `${Math.round(ratio * 100)}%` }]} />
@@ -154,7 +154,7 @@ export default function AchievementsScreen() {
                     <EmptyState
                       icon={<Sparkles size={24} color={colors.textSecondary} />}
                       title="لم تفتح إنجازاً بعد"
-                      caption="ابدأ بإرسال هدية أو نشر قصة لفتح أول إنجاز."
+                      caption="ابدأ بإرسال هدية أو نشر لحظة لفتح أول إنجاز."
                     />
                   </Card>
                 </Reveal>

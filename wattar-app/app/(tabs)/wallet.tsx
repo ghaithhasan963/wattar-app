@@ -538,7 +538,7 @@ export default function WalletScreen() {
                 />
                 {transactions.length ? (
                   transactions.map((item, idx) => {
-                    const isDiamond = item.currency === 'diamond' || item.currency === 'promo_dia';
+                    const isDiamond = item.currency === 'diamond';
                     return (
                       <View key={item.id} style={[styles.transactionRow, idx < transactions.length - 1 && styles.separator]}>
                         <View
@@ -961,10 +961,11 @@ function ConversionSheet({
     setAttempt({ fingerprint, key });
     setLoading(true);
     try {
-      await supabase.rpc('convert_my_diamonds_to_coins', {
+      const { error: convertError } = await supabase.rpc('convert_my_diamonds_to_coins', {
         p_amount_diamond: diamonds,
         p_idempotency_key: key,
       });
+      if (convertError) throw convertError;
       setAttempt(null);
       setAmount('');
       Alert.alert('تم التحويل', `أُضيف ${coins.toLocaleString()} Coin إلى رصيدك.`);

@@ -297,7 +297,7 @@ function GameCard({ game, onPress }: { game: PublicGame; onPress: () => void }) 
             </AppText>
             <View style={styles.badgeRow}>
               <View style={styles.rtpPill}>
-                <AppText variant="micro" color={colors.teal}>RTP {formatPercent(game.declared_rtp * 100)}</AppText>
+                <AppText variant="micro" color={colors.teal}>RTP {formatPercent(game.declared_rtp)}</AppText>
               </View>
               {game.test_mode_enabled ? (
                 <View style={styles.testPill}>

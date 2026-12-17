@@ -71,7 +71,7 @@ export default function StoriesScreen() {
       }));
       setStories(signedStories.filter((story): story is Story => story !== null));
     } catch (caught: unknown) {
-      setError(caught instanceof Error ? caught.message : 'تعذر تحميل القصص.');
+      setError(caught instanceof Error ? caught.message : 'تعذر تحميل اللحظات.');
     } finally {
       setLoading(false);
     }
@@ -89,7 +89,7 @@ export default function StoriesScreen() {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        Alert.alert('إذن الصور مطلوب', 'اسمح بالوصول إلى الصور والفيديوهات لاختيار قصة.');
+        Alert.alert('إذن الصور مطلوب', 'اسمح بالوصول إلى الصور والفيديوهات لنشر لحظة.');
         return;
       }
 
@@ -141,13 +141,13 @@ export default function StoriesScreen() {
       uploadedPath = null;
       setCaption('');
       await loadStories();
-      Alert.alert('تم نشر القصة', 'ستبقى قصتك متاحة لمدة 24 ساعة.');
+      Alert.alert('تم نشر اللحظة', 'ستبقى لحظتك متاحة لمدة 24 ساعة.');
     } catch (caught: unknown) {
       if (uploadedPath && !storyCreated) {
         const { error: cleanupError } = await supabase.storage.from(STORY_BUCKET).remove([uploadedPath]);
         if (cleanupError) console.warn('[Wattar] Story upload cleanup failed:', cleanupError.message);
       }
-      Alert.alert('تعذر نشر القصة', caught instanceof Error ? caught.message : 'حاول مرة أخرى.');
+      Alert.alert('تعذر نشر اللحظة', caught instanceof Error ? caught.message : 'حاول مرة أخرى.');
     } finally {
       setUploading(false);
     }
@@ -159,13 +159,13 @@ export default function StoriesScreen() {
         p_story_id: story.story_id,
       });
       if (deleteError) throw deleteError;
-      if (typeof mediaPath !== 'string') throw new Error('لم يتم إرجاع مسار ملف القصة');
+      if (typeof mediaPath !== 'string') throw new Error('لم يتم إرجاع مسار ملف اللحظة');
       const { error: storageError } = await supabase.storage.from(STORY_BUCKET).remove([mediaPath]);
       if (storageError) throw storageError;
       setSelectedStory(null);
       await loadStories();
     } catch (caught: unknown) {
-      Alert.alert('تعذر حذف القصة', caught instanceof Error ? caught.message : 'حاول مرة أخرى.');
+      Alert.alert('تعذر حذف اللحظة', caught instanceof Error ? caught.message : 'حاول مرة أخرى.');
     }
   };
 
@@ -176,7 +176,7 @@ export default function StoriesScreen() {
           <IconButton size={40} onPress={() => router.back()} accessibilityLabel="رجوع">
             <ChevronRight size={20} color={colors.text} />
           </IconButton>
-          <AppText variant="h2" style={styles.title}>قصص المجتمع</AppText>
+          <AppText variant="h2" style={styles.title}>لحظات المجتمع</AppText>
           <View style={styles.headerSpacer} />
         </View>
 
@@ -190,10 +190,10 @@ export default function StoriesScreen() {
                 style={styles.createGlow}
                 pointerEvents="none"
               />
-              <GlowBadge label="قصة جديدة" color={colors.gold} />
+              <GlowBadge label="لحظة جديدة" color={colors.gold} />
               <AppText variant="h2" align="right">شارك لحظتك</AppText>
               <AppText variant="caption" color={colors.textSecondary} align="right" style={styles.createDescription}>
-                صورة أو فيديو حتى 30 ثانية. تختفي القصة بعد 24 ساعة.
+                صورة أو فيديو حتى 30 ثانية. تختفي اللحظة بعد 24 ساعة.
               </AppText>
               <TextInput
                 style={styles.captionInput}
@@ -218,7 +218,7 @@ export default function StoriesScreen() {
           </Reveal>
 
           <Reveal index={1}>
-            <AppText variant="label" color={colors.text} align="right" style={styles.sectionTitle}>القصص النشطة</AppText>
+            <AppText variant="label" color={colors.text} align="right" style={styles.sectionTitle}>اللحظات النشطة</AppText>
           </Reveal>
 
           {loading ? (
@@ -233,8 +233,8 @@ export default function StoriesScreen() {
               <Card padded>
                 <EmptyState
                   icon={<CirclePlay size={26} color={colors.primary} />}
-                  title="لا توجد قصص نشطة بعد"
-                  caption="انشر أول قصة لتبدأ المشاركة مع المجتمع."
+                  title="لا توجد لحظات نشطة بعد"
+                  caption="انشر أول لحظة لتبدأ المشاركة مع المجتمع."
                 />
               </Card>
             </Reveal>
@@ -258,7 +258,7 @@ export default function StoriesScreen() {
                   />
                   <View style={styles.storyCopy}>
                     <AppText variant="label" color={colors.text} align="right" numberOfLines={1}>{story.display_name || story.username}</AppText>
-                    <AppText variant="caption" color={colors.textSecondary} align="right" numberOfLines={2}>{story.caption || 'شارك قصة جديدة'}</AppText>
+                    <AppText variant="caption" color={colors.textSecondary} align="right" numberOfLines={2}>{story.caption || 'شارك لحظة جديدة'}</AppText>
                     <AppText variant="micro" color={colors.gold} align="right">
                       تنتهي {new Date(story.expires_at).toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' })}
                     </AppText>
@@ -301,11 +301,11 @@ export default function StoriesScreen() {
                 </AppText>
               </View>
               {selectedStory.user_id === user?.id && (
-                <IconButton size={38} onPress={() => void deleteStory(selectedStory)} accessibilityLabel="حذف القصة">
+                <IconButton size={38} onPress={() => void deleteStory(selectedStory)} accessibilityLabel="حذف اللحظة">
                   <Trash2 size={18} color={colors.danger} />
                 </IconButton>
               )}
-              <IconButton size={38} onPress={() => setSelectedStory(null)} accessibilityLabel="إغلاق القصة">
+              <IconButton size={38} onPress={() => setSelectedStory(null)} accessibilityLabel="إغلاق اللحظة">
                 <X size={19} color={colors.text} />
               </IconButton>
             </View>

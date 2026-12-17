@@ -351,7 +351,7 @@ export default function PlinkoGame() {
             <View style={styles.riskMetaRow}>
               <View style={styles.riskMetaChip}>
                 <AppText variant="micro" color={colors.textSecondary}>
-                  RTP <AppText variant="micro" color={colors.teal}>{formatPercent(game?.declared_rtp != null ? game.declared_rtp * 100 : 0)}</AppText>
+                  RTP <AppText variant="micro" color={colors.teal}>{formatPercent(game?.declared_rtp != null ? game.declared_rtp : 0)}</AppText>
                 </AppText>
               </View>
               <View style={styles.riskMetaChip}>

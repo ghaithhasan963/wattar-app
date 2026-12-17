@@ -465,7 +465,10 @@ export default function AviatorGame() {
     const current = betRef.current;
     if (!current || outcomeRef.current) return;
     const won = atMult >= current.target - 1e-9;
-    const payout = won ? Math.round(current.amount * atMult) : 0;
+    /* بالإنتاج نعرض العائد المُسجَّل من الخادم كما هو؛ بالمعاينة نحسبه محلياً. */
+    const payout = isPreview
+      ? (won ? Math.round(current.amount * atMult) : 0)
+      : (won ? current.payout : 0);
     const result: BetOutcome = { won, atMult, payout };
     outcomeRef.current = result;
     setOutcome(result);

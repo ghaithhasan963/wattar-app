@@ -188,9 +188,9 @@ export default function ProtectionScreen() {
                     <AppText variant="caption" color={p.active ? colors.teal : colors.textSecondary} align="right" style={styles.activeTitle}>
                       {kindLabels[p.kind] ?? p.kind} —{' '}
                       {p.active
-                        ? p.permanent
+                        ? p.permanent || !p.expires_at
                           ? 'دائم'
-                          : `ينتهي في ${new Date(p.expires_at as string).toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' })}`
+                          : `ينتهي في ${new Date(p.expires_at).toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' })}`
                         : 'منتهي'}
                     </AppText>
                   </View>

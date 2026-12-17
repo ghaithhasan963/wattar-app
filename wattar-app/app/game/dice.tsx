@@ -275,7 +275,7 @@ export default function DiceGame() {
             <View style={styles.metricsRow}>
               <GameMetric label="احتمال الفوز" value={formatPercent(quote.pWin * 100)} accent={colors.teal} />
               <GameMetric label="المضاعف" value={`×${quote.multiplier.toFixed(2)}`} accent={colors.gold} />
-              <GameMetric label="RTP" value={formatPercent(rtp * 100)} accent={colors.text} />
+              <GameMetric label="RTP" value={formatPercent(rtp)} accent={colors.text} />
             </View>
 
             {result ? (
