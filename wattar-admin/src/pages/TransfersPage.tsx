@@ -3,6 +3,7 @@
  */
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { toast } from 'sonner';
 
 interface Transfer {
   id: string;
@@ -26,7 +27,7 @@ export function TransfersPage() {
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error: queryError } = await supabase
       .from('transfers')
       .select(`
         id, amount_gold, fee_gold, net_gold, note, status, created_at,
@@ -35,6 +36,12 @@ export function TransfersPage() {
       `)
       .order('created_at', { ascending: false })
       .limit(100);
+    if (queryError) {
+      toast.error(queryError.message);
+      setTransfers([]);
+      setLoading(false);
+      return;
+    }
     setTransfers(((data ?? []) as any[]).map(t => ({
       ...t,
       from_user: Array.isArray(t.from_user) ? t.from_user[0] ?? null : t.from_user,

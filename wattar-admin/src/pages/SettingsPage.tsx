@@ -290,11 +290,15 @@ export function SettingsPage() {
   const persist = async (key: string, value: any) => {
     setSavingKey(key);
     try {
-      const { error } = await supabase
+      const { error, count } = await supabase
         .from('admin_settings')
-        .update({ value })
+        .update({ value }, { count: 'exact' })
         .eq('key', key);
       if (error) throw error;
+      // تحديث بلا صفوف مطابقة ليس خطأً في PostgREST — بدونه نُظهر نجاحاً كاذباً.
+      if ((count ?? 0) === 0) {
+        throw new Error('سجل الإعداد غير موجود في قاعدة البيانات (التهيئة غير مطبقة؟) — لم يُحفظ شيء.');
+      }
       setSettings((current) => current.map((setting) => setting.key === key ? { ...setting, value } : setting));
       setDrafts((current) => ({ ...current, [key]: typeof value === 'object' ? '' : String(value) }));
       toast.success('تم حفظ الإعداد');
@@ -416,7 +420,7 @@ export function SettingsPage() {
 
     setSavingMethod(item.method);
     try {
-      const { error } = await supabase
+      const { error, count } = await supabase
         .from('deposit_methods')
         .update({
           name_ar: item.name_ar.trim(),
@@ -426,9 +430,12 @@ export function SettingsPage() {
           max_amount_usd: maxAmount,
           exchange_rate_usd_to_coins: exchangeRate,
           updated_at: new Date().toISOString(),
-        })
+        }, { count: 'exact' })
         .eq('method', item.method);
       if (error) throw error;
+      if ((count ?? 0) === 0) {
+        throw new Error('صف وسيلة الشحن غير موجود في قاعدة البيانات — لم يُحفظ شيء.');
+      }
       toast.success('تم حفظ وسيلة الشحن');
       await loadDepositMethods();
     } catch (err: unknown) {
@@ -451,11 +458,14 @@ export function SettingsPage() {
     }
     setSavingWallets(true);
     try {
-      const { error } = await supabase
+      const { error, count } = await supabase
         .from('admin_settings')
-        .update({ value: { trc20: trc20 || null, bep20: bep20 || null } })
+        .update({ value: { trc20: trc20 || null, bep20: bep20 || null } }, { count: 'exact' })
         .eq('key', 'usdt_wallets');
       if (error) throw error;
+      if ((count ?? 0) === 0) {
+        throw new Error('سجل usdt_wallets غير موجود — طبّق ترحيل محفظة Wattar v2 أولًا. لم تُحفظ العناوين.');
+      }
       toast.success('تم حفظ محافظ استلام USDT');
     } catch (err: any) {
       toast.error(err?.message ?? 'تعذر حفظ المحافظ');
@@ -801,10 +811,13 @@ function MethodsSection({
   onSaveWallets: () => void;
   savingWallets: boolean;
 }) {
+  // M-3: «مخصص» حالة عرض محلية — السنتينل -1 لا يُكتب في المسودة،
+  // وإلا ظل الحقل المخصص مستعصياً (النقر كان يكتب 3000 صامتة).
+  const [customRateMode, setCustomRateMode] = useState<Record<string, boolean>>({});
   return (
     <SectionCard
       title="وسائل الشحن اليدوي"
-      description="فعّل الطريقة بمفتاح واحد، واختر الحدود وسعر التحويل من قائمة جاهزة."
+      description="اضبط الحدود وسعر التحويل ثم اضغط «حفظ الوسيلة» للتطبيق — مفتاح التفعيل وحده لا يحفظ."
       icon={ArrowDownToLine}
     >
       {loading ? (
@@ -827,6 +840,7 @@ function MethodsSection({
                 </div>
                 <Toggle
                   label=""
+                  description="يتطلب الضغط على «حفظ الوسيلة» للتطبيق"
                   checked={method.is_enabled}
                   onChange={(checked) => onChange(method.method, { is_enabled: checked })}
                 />
@@ -869,17 +883,25 @@ function MethodsSection({
                     { label: '1000 Coin/$', value: 1000 },
                     { label: 'مخصص', value: -1 },
                   ]}
-                  value={method.exchange_rate_usd_to_coins ?? 0}
-                  onChange={(value) => onChange(method.method, {
-                    exchange_rate_usd_to_coins: value === 0 ? null : value === -1 ? 3000 : Number(value),
-                  })}
+                  value={customRateMode[method.method] ? -1 : (method.exchange_rate_usd_to_coins ?? 0)}
+                  onChange={(value) => {
+                    if (value === -1) {
+                      setCustomRateMode((current) => ({ ...current, [method.method]: true }));
+                      return;
+                    }
+                    setCustomRateMode((current) => ({ ...current, [method.method]: false }));
+                    onChange(method.method, { exchange_rate_usd_to_coins: value === 0 ? null : Number(value) });
+                  }}
                   columns={2}
                 />
-                {method.exchange_rate_usd_to_coins !== null && method.exchange_rate_usd_to_coins !== 3000 && method.exchange_rate_usd_to_coins !== 1000 ? (
+                {customRateMode[method.method]
+                  || (method.exchange_rate_usd_to_coins !== null
+                    && method.exchange_rate_usd_to_coins !== 3000
+                    && method.exchange_rate_usd_to_coins !== 1000) ? (
                   <div className="mt-2">
                     <NumberField
                       label="سعر مخصص"
-                      value={String(method.exchange_rate_usd_to_coins)}
+                      value={String(method.exchange_rate_usd_to_coins ?? '')}
                       onChange={(value) => onChange(method.method, { exchange_rate_usd_to_coins: Number(value) })}
                       unit="Coin/$"
                       min={1}

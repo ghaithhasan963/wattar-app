@@ -7,6 +7,9 @@ import { create } from 'zustand';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 
+/** يُسجَّل مستمع onAuthStateChange مرة واحدة فقط عبر استدعاءات initialize المتكررة. */
+let authListenerBound = false;
+
 interface AuthState {
   session: Session | null;
   user: User | null;
@@ -95,6 +98,10 @@ async function loadStaffProfile(userId: string): Promise<StaffProfile> {
   }
 
   const staff = (staffResult.error ? null : staffResult.data) as StaffProfileRpc | null;
+  // RBAC يفشل مقفلاً للأدوار الإدارية: خطأ جلب ملف الموظفين لا يمنح صلاحيات كاملة صامتة.
+  if (staffResult.error && ['admin', 'super_admin'].includes(profile.role)) {
+    throw new Error('تعذر التحقق من صلاحيات الموظفين لهذا الحساب. حاول مجددًا، وإذا تكرر الخطأ تواصل مع الإدارة العليا.');
+  }
   const legacyAllowed = ['admin', 'super_admin', 'agent', 'agency_manager', 'support'].includes(profile.role);
   if (!legacyAllowed && !staff?.staff_role) {
     throw new Error('هذا الحساب غير مخوّل بدخول لوحة الموظفين.');
@@ -139,6 +146,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       set({ session: null, user: null, profile: null, error: message });
     } finally {
       set({ initialized: true, loading: false });
+    }
+
+    // M-7: مزامنة الجلسة — بدون هذا يبقى المتجر ممسوكاً بجلسة «زومبي» بعد
+    // انتهاء صلاحية التوكن أو خروج من تبويب آخر، فتفشل كل الاستعلامات بصمت.
+    if (!authListenerBound) {
+      authListenerBound = true;
+      supabase.auth.onAuthStateChange((event, newSession) => {
+        if (event === 'SIGNED_OUT') {
+          useAuthStore.setState({ session: null, user: null, profile: null });
+          return;
+        }
+        if (event === 'SIGNED_IN' && newSession?.user && newSession.user.id !== useAuthStore.getState().user?.id) {
+          // دخول من تبويب آخر بحساب مختلف — نعيد تحميل ملف الصلاحيات.
+          void useAuthStore.getState().loadProfile().catch(() => undefined);
+        }
+      });
     }
   },
 

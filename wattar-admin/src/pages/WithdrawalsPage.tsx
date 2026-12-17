@@ -81,13 +81,19 @@ export function WithdrawalsPage() {
       .from('diamond_withdrawals')
       .select(`
         id, amount_usd, amount_diamond, net_usd, fee_usd, method,
-        payout_details, status, created_at,
+        payout_details, external_ref, status, created_at,
         user:users!diamond_withdrawals_user_id_fkey(username, display_name)
       `)
       .order('created_at', { ascending: false })
       .limit(50);
     if (filter !== 'all') query = query.eq('status', filter);
-    const { data } = await query;
+    const { data, error: queryError } = await query;
+    if (queryError) {
+      toast.error(queryError.message);
+      setWithdrawals([]);
+      setLoading(false);
+      return;
+    }
     setWithdrawals(((data ?? []) as any[]).map(w => ({
       ...w,
       user: Array.isArray(w.user) ? w.user[0] ?? null : w.user,
@@ -246,7 +252,12 @@ export function WithdrawalsPage() {
                           </button>
                         )}
                         <button
-                          onClick={() => setSelected(wd)}
+                          onClick={() => {
+                            // تصفير حالة الإثبات/المرجع عند فتح طلب آخر — لا تسرّب بين الطلبات.
+                            setProofFile(null);
+                            setExternalRef('');
+                            setSelected(wd);
+                          }}
                           className="rounded-lg p-2 text-blue-400 hover:bg-blue-500/10"
                           title="معالجة"
                         >

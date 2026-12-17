@@ -79,6 +79,11 @@ const grantReasonOptions = [
 
 export function StaffPage() {
   const profile = useAuthStore((state) => state.profile);
+  // فقط الفائق نفسه يمكنه منح دور الإدارة العليا — السيرفر يرفض غيره، فلا نعرض الخيار أصلاً.
+  const isSuperActor = profile?.role === 'super_admin' || profile?.staffRole === 'super_admin';
+  const visibleGrantableRoles = isSuperActor
+    ? grantableRoles
+    : grantableRoles.filter((r) => r.value !== 'super_admin');
   const loadProfile = useAuthStore((state) => state.loadProfile);
 
   const canManage = canAccess(profile, 'staff.manage');
@@ -351,7 +356,12 @@ export function StaffPage() {
                   role: null,
                   status: null,
                 });
-                setGrantRole((row.staff_role as StaffRoleKey) ?? 'support');
+                // لا نُسبق super_admin لفاعل غير فائق — فشل مضمون من السيرفر.
+                setGrantRole(
+                  row.staff_role === 'super_admin' && !isSuperActor
+                    ? 'support'
+                    : (row.staff_role as StaffRoleKey) ?? 'support',
+                );
                 setShowGrantReason(true);
               }}
               className="rounded-lg border border-wattar-500/30 bg-wattar-500/10 px-3 py-1.5 text-xs font-medium text-wattar-300 transition hover:bg-wattar-500/20"
@@ -552,7 +562,7 @@ export function StaffPage() {
             <div>
               <span className="mb-1.5 block text-sm font-medium text-gray-200">الدور الوظيفي</span>
               <Segmented
-                options={grantableRoles}
+                options={visibleGrantableRoles}
                 value={grantRole}
                 onChange={(value) => setGrantRole(value)}
                 columns={3}

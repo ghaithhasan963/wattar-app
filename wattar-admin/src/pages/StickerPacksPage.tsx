@@ -291,7 +291,8 @@ export function StickerPacksPage() {
       toast.error(reasonError);
       return;
     }
-    const draft = packDrafts[pack.id] ?? toPackDraft(pack);
+    // الأرشفة تعتمد الصف المخزّن فقط — لا نكتب مسودة غير محفوظة/غير متحققة معها (M-9).
+    const draft = toPackDraft(pack);
     setSavingId(pack.id);
     try {
       const { error } = await supabase.rpc('admin_upsert_sticker_pack', {

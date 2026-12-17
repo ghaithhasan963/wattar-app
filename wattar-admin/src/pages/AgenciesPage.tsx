@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callFunction, supabase } from '@/lib/supabase';
+import { clearIdempotencyKey, stableIdempotencyKey } from '@/lib/idempotency';
 import { PageHeader, SectionCard, SelectField, Segmented, Toggle, Badge, EmptyState, TextField, NumberField } from '@/components/ui';
 import { ReasonPickerModal } from '@/components/ReasonPicker';
 import { LedgerModal } from '@/components/LedgerModal';
@@ -200,10 +201,11 @@ export function AgenciesPage() {
 
       const ownerIds = [...new Set(agencyRows.map((row) => row.owner_user_id).filter(Boolean))] as string[];
       if (ownerIds.length > 0) {
-        const { data: users } = await supabase
+        const { data: users, error: usersError } = await supabase
           .from('users')
           .select('id, username, display_name, phone, role')
           .in('id', ownerIds);
+        if (usersError) throw usersError;
         const map: Record<string, UserOption> = {};
         ((users ?? []) as UserOption[]).forEach((user) => { map[user.id] = user; });
         setManagers(map);
@@ -869,9 +871,11 @@ function ManageAgencyModal({
   const [managerOptions, setManagerOptions] = useState<UserOption[]>([]);
   const [managerTarget, setManagerTarget] = useState<UserOption | null>(null);
 
-  const [amount, setAmount] = useState('');
+  const [creditAmount, setCreditAmount] = useState('');
+  const [transferAmount, setTransferAmount] = useState('');
   const [walletReason, setWalletReason] = useState(walletReasons[0]);
-  const [targetAgent, setTargetAgent] = useState('');
+  const [attachAgentId, setAttachAgentId] = useState('');
+  const [transferAgentId, setTransferAgentId] = useState('');
 
   const [agentLedger, setAgentLedger] = useState<AgencyAgent | null>(null);
   const [agentFreeze, setAgentFreeze] = useState<AgencyAgent | null>(null);
@@ -956,20 +960,32 @@ function ManageAgencyModal({
               </div>
               <button
                 type="button"
-                disabled={busy === identifier}
-                onClick={() => void onCall({
-                  action: 'update',
-                  agency_id: agency.id,
-                  name: name.trim(),
-                  commission_rate: Number(commission) || 0,
-                  agent_commission_rate: Number(agentCommission) || 0,
-                  daily_deposit_limit_usd: Number(depositLimit) || 0,
-                  daily_withdrawal_limit_usd: Number(withdrawLimit) || 0,
-                  max_agents: Number(maxAgents) || 0,
-                  can_approve_hosts: approveHosts,
-                  can_create_agents: createAgents,
-                  reason: 'تعديل إعدادات الوكالة',
-                }, 'تم تحديث إعدادات الوكالة.', identifier)}
+                disabled={busy !== null}
+                onClick={() => {
+                  const commissionValue = Number(commission) || 0;
+                  const agentCommissionValue = Number(agentCommission) || 0;
+                  if (commissionValue < 0 || commissionValue > 100 || agentCommissionValue < 0 || agentCommissionValue > 100) {
+                    toast.error('النسبة المئوية للعمولة يجب أن تكون بين 0 و 100.');
+                    return;
+                  }
+                  if (Number(depositLimit) < 0 || Number(withdrawLimit) < 0 || Number(maxAgents) < 0) {
+                    toast.error('الحدود اليومية وعدد الوكلاء لا تقبل قيماً سالبة.');
+                    return;
+                  }
+                  void onCall({
+                    action: 'update',
+                    agency_id: agency.id,
+                    name: name.trim(),
+                    commission_rate: commissionValue,
+                    agent_commission_rate: agentCommissionValue,
+                    daily_deposit_limit_usd: Number(depositLimit) || 0,
+                    daily_withdrawal_limit_usd: Number(withdrawLimit) || 0,
+                    max_agents: Number(maxAgents) || 0,
+                    can_approve_hosts: approveHosts,
+                    can_create_agents: createAgents,
+                    reason: 'تعديل إعدادات الوكالة',
+                  }, 'تم تحديث إعدادات الوكالة.', identifier);
+                }}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-wattar-600 py-2.5 text-sm font-semibold text-white transition hover:bg-wattar-500 disabled:opacity-50"
               >
                 {busy === identifier ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
@@ -988,7 +1004,7 @@ function ManageAgencyModal({
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        disabled={busy === identifier}
+                        disabled={busy !== null}
                         onClick={() => void onCall(
                           { action: 'assign_manager', agency_id: agency.id, user_id: managerTarget.id, reason: 'تعيين مدير وكالة' },
                           'تم تعيين مدير الوكالة.',
@@ -1074,7 +1090,7 @@ function ManageAgencyModal({
                         </button>
                         <button
                           type="button"
-                          disabled={busy === identifier}
+                          disabled={busy !== null}
                           onClick={() => void onCall(
                             { action: 'assign_agent', agent_id: agent.id, agency_id: null, reason: 'فصل الوكيل عن الوكالة' },
                             'تم فصل الوكيل عن الوكالة.',
@@ -1097,8 +1113,8 @@ function ManageAgencyModal({
                     <div className="flex-1">
                       <SelectField
                         label="الوكيل"
-                        value={targetAgent}
-                        onChange={setTargetAgent}
+                        value={attachAgentId}
+                        onChange={setAttachAgentId}
                         options={[
                           { value: '', label: 'اختر وكيلاً…' },
                           ...unassigned.map((agent) => ({
@@ -1110,12 +1126,12 @@ function ManageAgencyModal({
                     </div>
                     <button
                       type="button"
-                      disabled={!targetAgent || busy === identifier}
+                      disabled={!attachAgentId || busy !== null}
                       onClick={() => void onCall(
-                        { action: 'assign_agent', agent_id: targetAgent, agency_id: agency.id, reason: 'ضم وكيل إلى الوكالة' },
+                        { action: 'assign_agent', agent_id: attachAgentId, agency_id: agency.id, reason: 'ضم وكيل إلى الوكالة' },
                         'تم ضم الوكيل إلى الوكالة.',
                         identifier,
-                      ).then((ok) => { if (ok) setTargetAgent(''); })}
+                      ).then((ok) => { if (ok) setAttachAgentId(''); })}
                       className="h-[42px] rounded-xl bg-wattar-600 px-4 text-xs font-semibold text-white transition hover:bg-wattar-500 disabled:opacity-50"
                     >
                       ضم
@@ -1147,17 +1163,22 @@ function ManageAgencyModal({
               <div className="space-y-3 rounded-xl border border-white/[0.07] p-3">
                 <p className="text-sm font-medium text-gray-200">شحن محفظة الوكالة</p>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <NumberField label="المبلغ" value={amount} onChange={setAmount} unit="$" min={1} />
+                  <NumberField label="المبلغ" value={creditAmount} onChange={setCreditAmount} unit="$" min={1} />
                   <SelectField label="سبب التمويل" value={walletReason} onChange={setWalletReason} options={walletReasons.map((reason) => ({ value: reason, label: reason }))} />
                 </div>
                 <button
                   type="button"
-                  disabled={!Number(amount) || busy === identifier}
-                  onClick={() => void onCall(
-                    { action: 'credit_agency', agency_id: agency.id, amount_usd: Number(amount), reason: walletReason, idempotency_key: crypto.randomUUID() },
-                    'تم شحن محفظة الوكالة بقيد في الدفتر.',
-                    identifier,
-                  ).then((ok) => { if (ok) setAmount(''); })}
+                  disabled={!(Number(creditAmount) > 0) || busy !== null}
+                  onClick={() => {
+                    const amt = Number(creditAmount) || 0;
+                    if (!(amt > 0)) return;
+                    const fingerprint = `credit-agency-${agency.id}-${amt}-${walletReason}`;
+                    void onCall(
+                      { action: 'credit_agency', agency_id: agency.id, amount_usd: amt, reason: walletReason, idempotency_key: stableIdempotencyKey(fingerprint) },
+                      'تم شحن محفظة الوكالة بقيد في الدفتر.',
+                      identifier,
+                    ).then((ok) => { if (ok) { clearIdempotencyKey(fingerprint); setCreditAmount(''); } });
+                  }}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-600 disabled:opacity-50"
                 >
                   <Wallet size={16} />
@@ -1171,8 +1192,8 @@ function ManageAgencyModal({
                   <div className="grid gap-2 sm:grid-cols-2">
                     <SelectField
                       label="الوكيل"
-                      value={targetAgent}
-                      onChange={setTargetAgent}
+                      value={transferAgentId}
+                      onChange={setTransferAgentId}
                       options={[
                         { value: '', label: 'اختر وكيلاً…' },
                         ...agencyAgents.map((agent) => ({
@@ -1181,23 +1202,28 @@ function ManageAgencyModal({
                         })),
                       ]}
                     />
-                    <NumberField label="المبلغ" value={amount} onChange={setAmount} unit="$" min={1} />
+                    <NumberField label="المبلغ" value={transferAmount} onChange={setTransferAmount} unit="$" min={1} />
                   </div>
                   <button
                     type="button"
-                    disabled={!targetAgent || !Number(amount) || busy === identifier}
-                    onClick={() => void onCall(
-                      {
-                        action: 'transfer_to_agent',
-                        agency_id: agency.id,
-                        agent_id: targetAgent,
-                        amount_usd: Number(amount),
-                        reason: walletReason,
-                        idempotency_key: crypto.randomUUID(),
-                      },
-                      'تم التحويل إلى محفظة الوكيل بقيدين متقابلين.',
-                      identifier,
-                    ).then((ok) => { if (ok) setAmount(''); })}
+                    disabled={!transferAgentId || !(Number(transferAmount) > 0) || busy !== null}
+                    onClick={() => {
+                      const amt = Number(transferAmount) || 0;
+                      if (!transferAgentId || !(amt > 0)) return;
+                      const fingerprint = `transfer-agent-${transferAgentId}-${amt}-${walletReason}`;
+                      void onCall(
+                        {
+                          action: 'transfer_to_agent',
+                          agency_id: agency.id,
+                          agent_id: transferAgentId,
+                          amount_usd: amt,
+                          reason: walletReason,
+                          idempotency_key: stableIdempotencyKey(fingerprint),
+                        },
+                        'تم التحويل إلى محفظة الوكيل بقيدين متقابلين.',
+                        identifier,
+                      ).then((ok) => { if (ok) { clearIdempotencyKey(fingerprint); setTransferAmount(''); } });
+                    }}
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-wattar-600 py-2.5 text-sm font-semibold text-white transition hover:bg-wattar-500 disabled:opacity-50"
                   >
                     <CircleDollarSign size={16} />
@@ -1348,17 +1374,20 @@ function AgencyAgentAdjustModal({
           <button
             type="button"
             disabled={busy || value <= 0 || projected < 0 || Boolean(agent.wallet_frozen_at)}
-            onClick={() => void onCall(
-              {
-                action: 'adjust_agent_wallet',
-                agent_id: agent.id,
-                amount_usd: direction === 'credit' ? value : -value,
-                reason,
-                idempotency_key: crypto.randomUUID(),
-              },
-              'نُفّذت التسوية بقيد في دفتر محفظة الوكيل.',
-              `adjust-${agent.id}`,
-            ).then((ok) => { if (ok) onDone(); })}
+            onClick={() => {
+              const fingerprint = `adjust-agent-${agent.id}-${direction}-${value}-${reason}`;
+              void onCall(
+                {
+                  action: 'adjust_agent_wallet',
+                  agent_id: agent.id,
+                  amount_usd: direction === 'credit' ? value : -value,
+                  reason,
+                  idempotency_key: stableIdempotencyKey(fingerprint),
+                },
+                'نُفّذت التسوية بقيد في دفتر محفظة الوكيل.',
+                `adjust-${agent.id}`,
+              ).then((ok) => { if (ok) { clearIdempotencyKey(fingerprint); onDone(); } });
+            }}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-wattar-600 py-2.5 text-sm font-semibold text-white transition hover:bg-wattar-500 disabled:opacity-50"
           >
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Wallet size={16} />}

@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { Badge, EmptyState, NumberField, Segmented, Toggle } from '@/components/ui';
 import { ReasonPickerModal } from '@/components/ReasonPicker';
 import { LedgerModal } from '@/components/LedgerModal';
+import { clearIdempotencyKey, stableIdempotencyKey } from '@/lib/idempotency';
 
 const suspendReasons = [
   'مخالفة شروط العمل كوسيط',
@@ -372,7 +373,7 @@ export function AgentsPage() {
           kind="agent"
           targetId={ledgerAgent.id}
           title="دفتر محفظة الوكيل"
-          subtitle={`${ledgerAgent.user?.display_name ?? ledgerAgent.user?.username} — الرصيد الحالي $${Number(ledgerAgent.wallet_usd).toFixed(2)}`}
+          subtitle={`${ledgerAgent.user?.display_name ?? ledgerAgent.user?.username ?? 'وكيل'} — الرصيد الحالي $${Number(ledgerAgent.wallet_usd).toFixed(2)}`}
           onClose={() => setLedgerAgent(null)}
         />
       )}
@@ -494,8 +495,18 @@ function AgentSettingsModal({ agent, onClose, onSaved }: { agent: Agent; onClose
       toast.error('الحد الأدنى للعملية لا يمكن أن يتجاوز الحد الأقصى.');
       return;
     }
+    const depositLimitValue = Number(depositLimit) || 0;
+    const withdrawLimitValue = Number(withdrawLimit) || 0;
+    const minOpValue = Number(minOp) || 0;
+    const maxOpValue = Number(maxOp) || 0;
+    const creditLimitValue = Number(creditLimit) || 0;
+    if (depositLimitValue < 0 || withdrawLimitValue < 0 || minOpValue < 0 || maxOpValue < 0 || creditLimitValue < 0) {
+      toast.error('الحدود والمبالغ لا تقبل قيماً سالبة.');
+      return;
+    }
 
     setLoading(true);
+    let settingsSaved = false;
     try {
       const { error } = await supabase.rpc('admin_update_agent_settings', {
         p_agent_id: agent.id,
@@ -510,24 +521,29 @@ function AgentSettingsModal({ agent, onClose, onSaved }: { agent: Agent; onClose
         p_reason: reason,
       });
       if (error) throw error;
+      settingsSaved = true;
 
       await callFunction('admin-agencies', {
         action: 'update_agent_limits',
         agent_id: agent.id,
         commission_rate: commission,
-        daily_deposit_limit_usd: Number(depositLimit) || 0,
-        daily_withdrawal_limit_usd: Number(withdrawLimit) || 0,
-        min_operation_usd: Number(minOp) || 0,
-        max_operation_usd: Number(maxOp) || 0,
+        daily_deposit_limit_usd: depositLimitValue,
+        daily_withdrawal_limit_usd: withdrawLimitValue,
+        min_operation_usd: minOpValue,
+        max_operation_usd: maxOpValue,
         max_users: Math.max(0, Math.round(Number(maxUsers) || 0)),
-        credit_limit_usd: Number(creditLimit) || 0,
+        credit_limit_usd: creditLimitValue,
         reason,
       });
 
       toast.success('حُفظت إعدادات الوكيل وسُجل التغيير في سجل الإدارة.');
       onSaved();
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'تعذر حفظ إعدادات الوكيل.');
+      if (settingsSaved) {
+        toast.error('حُفظت العمولة والصلاحيات، لكن تعذر حفظ الحدود والائتمان — أعد المحاولة لإكمال حفظ الحدود.');
+      } else {
+        toast.error(error instanceof Error ? error.message : 'تعذر حفظ إعدادات الوكيل.');
+      }
     } finally {
       setLoading(false);
     }
@@ -654,15 +670,17 @@ function AdjustWalletModal({ agent, onClose, onSaved }: { agent: Agent; onClose:
       return;
     }
     setLoading(true);
+    const fingerprint = `adjust-agent-wallet-${agent.id}-${direction}-${value}-${reason}`;
     try {
       await callFunction('admin-agencies', {
         action: 'adjust_agent_wallet',
         agent_id: agent.id,
         amount_usd: direction === 'credit' ? value : -value,
         reason,
-        idempotency_key: crypto.randomUUID(),
+        idempotency_key: stableIdempotencyKey(fingerprint),
       });
       toast.success('نُفّذت التسوية بقيد في دفتر المحفظة.');
+      clearIdempotencyKey(fingerprint);
       onSaved();
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : 'تعذر تنفيذ التسوية.');
@@ -764,6 +782,21 @@ function CreateAgentModal({ onClose, onCreated }: { onClose: () => void; onCreat
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const commissionValue = Number(form.commission_rate);
+    const creditLimitValue = Number(form.credit_limit_usd);
+    const rateValue = Number(form.exchange_rate_usd_to_gold);
+    if (!Number.isFinite(commissionValue) || commissionValue < 0 || commissionValue > 100) {
+      toast.error('نسبة العمولة يجب أن تكون بين 0 و100.');
+      return;
+    }
+    if (!Number.isFinite(creditLimitValue) || creditLimitValue < 0) {
+      toast.error('حد الائتمان يجب أن يكون رقماً غير سالب.');
+      return;
+    }
+    if (!Number.isFinite(rateValue) || rateValue < 1 || rateValue > 1_000_000) {
+      toast.error('سعر الشحن يجب أن يكون بين 1 و1,000,000 Coin لكل دولار.');
+      return;
+    }
     setLoading(true);
     try {
       await callFunction('admin-create-agent', {
@@ -772,9 +805,9 @@ function CreateAgentModal({ onClose, onCreated }: { onClose: () => void; onCreat
         display_name: form.display_name || undefined,
         phone: form.phone || undefined,
         email: form.email || undefined,
-        commission_rate: Number(form.commission_rate),
-        credit_limit_usd: Number(form.credit_limit_usd),
-        exchange_rate_usd_to_gold: Number(form.exchange_rate_usd_to_gold),
+        commission_rate: commissionValue,
+        credit_limit_usd: creditLimitValue,
+        exchange_rate_usd_to_gold: rateValue,
         permissions: form.permissions,
       });
       toast.success('تم إنشاء الوكيل بنجاح');
@@ -881,7 +914,7 @@ function CreditAgentModal({ agent, onClose, onCredited }: { agent: Agent; onClos
             <p className="text-xs text-gray-500">المخزون الحالي: {Number(agent.coin_inventory).toLocaleString('ar')} Coin</p>
             <p className="text-xs text-gray-500">السيولة النقدية الحالية: ${Number(agent.wallet_usd).toFixed(2)}</p>
             <p className="text-xs text-gray-500">
-              ستُضاف {Math.floor(Number(amount || 0) * Number(agent.exchange_rate_usd_to_gold)).toLocaleString('ar')} Coin بعد تأكيد استلام الدفعة.
+              ستُضاف {Math.round(Number(amount || 0) * Number(agent.exchange_rate_usd_to_gold)).toLocaleString('ar')} Coin بعد تأكيد استلام الدفعة.
             </p>
           </div>
           <NumberField label="المبلغ المستلم مسبقاً" value={amount} onChange={setAmount} unit="$" min={1} />

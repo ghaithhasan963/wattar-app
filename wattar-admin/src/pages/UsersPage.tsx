@@ -2,7 +2,7 @@
  * Wattar Admin — صفحة المستخدمين
  * قائمة + بحث + إجراءات (حظر، ضبط RTP، force outcome)
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase, callFunction } from '@/lib/supabase';
 import { buildIlikeOr } from '@/lib/search';
@@ -69,6 +69,12 @@ async function fetchUsers(params: {
 export function UsersPage() {
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState(() => searchParams.get('search') ?? '');
+  // debounce البحث: كل ضغطة مفتاح لا تولّد مفتاح كاش واستعلاماً جديداً (L-14).
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 350);
+    return () => clearTimeout(timer);
+  }, [search]);
   const [statusFilter, setStatusFilter] = useState('all');
   const [roleFilter, setRoleFilter] = useState('all');
   const [ageFilter, setAgeFilter] = useState('all');
@@ -85,8 +91,8 @@ export function UsersPage() {
   // Filters are server-side so the admin sees exactly the chosen slice; each
   // combination is cached separately by TanStack Query.
   const { data: users = [], error: queryError, isFetching: loading, refetch } = useQuery({
-    queryKey: queryKey('admin-users', search, statusFilter, roleFilter, ageFilter),
-    queryFn: () => fetchUsers({ search, statusFilter, roleFilter, ageFilter }),
+    queryKey: queryKey('admin-users', debouncedSearch, statusFilter, roleFilter, ageFilter),
+    queryFn: () => fetchUsers({ search: debouncedSearch, statusFilter, roleFilter, ageFilter }),
   });
 
   const load = async () => {
@@ -424,7 +430,8 @@ export function UsersPage() {
       {selectedUser && (
         <UserGameSettingsModal
           key={`game-${selectedUser.id}`}
-          user={selectedUser}
+          // نمرر الصف المحدَّث من القائمة بعد كل load() — اللقطة القديمة كانت تُظهر مؤشرات قديمة (M-8).
+          user={users.find((u) => u.id === selectedUser.id) ?? selectedUser}
           onClose={() => setSelectedUser(null)}
           onSetRtp={(rtp) => handleSetRtp(selectedUser.id, rtp)}
           onForceOutcome={(outcome) => handleForceOutcome(selectedUser.id, outcome)}
@@ -726,7 +733,17 @@ function UserGameSettingsModal({
                 className="flex-1 rounded-lg bg-dark-elevated border border-wattar-900 px-3 py-2 text-white"
               />
               <button
-                onClick={() => onSetRtp(rtpValue ? Number(rtpValue) : null)}
+                onClick={() => {
+                  const trimmed = rtpValue.trim();
+                  if (!trimmed) { onSetRtp(null); return; }
+                  const n = Number(trimmed);
+                  // حراسة: 1e309 → Infinity يُتسلسل null على السيرفر ويُفهم «إلغاء override»!
+                  if (!Number.isFinite(n) || n < 0 || n > 100) {
+                    toast.error('أدخل نسبة RTP بين 0 و100.');
+                    return;
+                  }
+                  onSetRtp(n);
+                }}
                 disabled={processing}
                 className="rounded-lg bg-wattar-600 hover:bg-wattar-700 px-4 py-2 text-white text-sm"
               >

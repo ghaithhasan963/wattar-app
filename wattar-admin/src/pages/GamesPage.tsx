@@ -224,7 +224,23 @@ export function GamesPage() {
       const configList = Array.isArray(configResult.data) ? (configResult.data as GameConfigRow[]) : [];
       setConfigs(configList);
       setStats(Array.isArray(statsResult.data) ? (statsResult.data as GameStatsRow[]) : []);
-      setDrafts(Object.fromEntries(configList.map((row) => [row.game_type, toDraft(row)])));
+      setDrafts((current) => {
+        const next: Record<string, GameDraft> = Object.fromEntries(
+          configList.map((row) => [row.game_type, toDraft(row)] as const),
+        );
+        // نحافظ على المسودات المعدّلة (تختلف عن صف السيرفر) حتى لا يَمسح أي حفظ
+        // تعديلات ألعاب أخرى لم تُحفظ بعد (L-5).
+        for (const row of configList) {
+          const existing = current[row.game_type];
+          if (existing) {
+            const fresh = toDraft(row);
+            const dirty = (Object.keys(fresh) as Array<keyof GameDraft>)
+              .some((key) => existing[key] !== fresh[key]);
+            if (dirty) next[row.game_type] = existing;
+          }
+        }
+        return next;
+      });
       setSelected((current) => current || configList[0]?.game_type || '');
     } catch (caught: unknown) {
       setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل إعدادات الألعاب');
@@ -313,11 +329,34 @@ export function GamesPage() {
     };
   };
 
+  /** M-1: التحقق من أرقام المسودة — الحقل الممسوح Number('')=0 وNaN يُتسلسل null إلى السيرفر. */
+  const draftNumericIssues = (d: { sort_order: string; default_rtp: string; min_bet_gold: string; max_bet_gold: string; max_multiplier: string; min_age: string }): string | null => {
+    const num = (raw: string): number => (raw.trim() === '' ? NaN : Number(raw));
+    const sortOrder = num(d.sort_order);
+    const defaultRtp = num(d.default_rtp);
+    const minBet = num(d.min_bet_gold);
+    const maxBet = num(d.max_bet_gold);
+    const maxMultiplier = num(d.max_multiplier);
+    const minAge = num(d.min_age);
+    if (!Number.isFinite(sortOrder) || sortOrder < 0 || sortOrder > 1000) return 'الترتيب يجب أن يكون بين 0 و1000';
+    if (!Number.isFinite(defaultRtp) || defaultRtp < 0 || defaultRtp > 100) return 'RTP الافتراضي يجب أن يكون بين 0 و100';
+    if (!Number.isFinite(minBet) || minBet < 0) return 'أقل رهان يجب أن يكون رقماً ≥ 0';
+    if (!Number.isFinite(maxBet) || maxBet <= 0 || minBet > maxBet) return 'أقصى رهان يجب أن يكون > 0 وألا يقل عن أقل رهان';
+    if (!Number.isFinite(maxMultiplier) || maxMultiplier < 1) return 'أقصى مضاعف يجب أن يكون ≥ 1';
+    if (!Number.isFinite(minAge) || minAge < 0 || minAge > 99) return 'السن الأدنى يجب أن يكون بين 0 و99';
+    return null;
+  };
+
   const saveConfig = async () => {
     if (!adminId || !canManage || !selected || !draft) return;
     const reasonError = checkReason(reasons[selected] ?? '');
     if (reasonError) {
       toast.error(reasonError);
+      return;
+    }
+    const numericIssue = draftNumericIssues(draft);
+    if (numericIssue) {
+      toast.error(numericIssue);
       return;
     }
     let payload: ReturnType<typeof buildPayload>;
@@ -380,12 +419,18 @@ export function GamesPage() {
       toast.error(reasonError);
       return;
     }
+    // بلا `|| 1`: القيمة الفارغة/النصية يجب أن تُرفض لا أن تُصحَّح صامتة.
+    const promoMultiplier = draft.promo_multiplier.trim() === '' ? NaN : Number(draft.promo_multiplier);
+    if (!Number.isFinite(promoMultiplier) || promoMultiplier < 1 || promoMultiplier > 10) {
+      toast.error('مضاعف العرض يجب أن يكون بين 1 و10.');
+      return;
+    }
     setBusy(selected);
     try {
       const { error } = await supabase.rpc('admin_set_game_promotion', {
         p_admin_id: adminId,
         p_game_type: selected,
-        p_multiplier: Number(draft.promo_multiplier) || 1,
+        p_multiplier: promoMultiplier,
         p_label: draft.promo_label.trim() || null,
         p_starts_at: fromDateTimeLocal(draft.promo_starts_at),
         p_ends_at: fromDateTimeLocal(draft.promo_ends_at),
@@ -447,7 +492,7 @@ export function GamesPage() {
         <StatCard label="ألعاب نشطة" value={`${configs.filter((row) => row.is_enabled).length} / ${configs.length}`} icon={Gamepad2} />
         <StatCard label="جولات 30 يوماً" value={formatNumber(stats.reduce((sum, row) => sum + row.rounds, 0))} icon={Activity} />
         <StatCard label="مشاركات (Coin)" value={formatNumber(stats.reduce((sum, row) => sum + row.wagered, 0))} icon={Coins} />
-        <StatCard label="لاعبون فريدون" value={formatNumber(stats.reduce((sum, row) => sum + row.unique_players, 0))} icon={Users} />
+        <StatCard label="مشاركات لاعبين (لكل لعبة)" value={formatNumber(stats.reduce((sum, row) => sum + row.unique_players, 0))} icon={Users} />
       </div>
 
       {!canManage ? (
@@ -493,7 +538,7 @@ export function GamesPage() {
                   description={activeConfig.is_enabled ? 'مفعّلة وتظهر للمستخدمين' : 'موقوفة ومخفية'}
                   checked={draft.is_enabled}
                   onChange={(checked) => {
-                    updateDraft({ is_enabled: checked });
+                    // بلا تحديث تفاؤلي: إذا فشل RPC يبقى التبديل صادقاً — load() تعيد بناء المسودة من السيرفر.
                     void toggleEnabled(activeConfig, checked);
                   }}
                   disabled={!canManage || busy === activeConfig.game_type}

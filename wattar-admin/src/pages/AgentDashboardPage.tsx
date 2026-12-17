@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callFunction, supabase } from '@/lib/supabase';
+import { clearIdempotencyKey, stableIdempotencyKey } from '@/lib/idempotency';
 import { useAuthStore } from '@/store/auth';
 import { Badge, EmptyState, NumberField, Segmented, TextField } from '@/components/ui';
 import { ReasonPickerModal } from '@/components/ReasonPicker';
@@ -402,7 +403,12 @@ export function AgentDashboardPage() {
       if (failedProofCount > 0) {
         toast.error(`تعذر فتح إثبات ${failedProofCount.toLocaleString('ar')} من طلبات الشحن.`);
       }
-      setDeposits((current) => [...current, ...pageWithProofs]);
+      setDeposits((current) => {
+        // دمج بلا تكرار: ترقيم offset على قائمة حية قد يعيد نفس الصف — نزيل المكرر بالمفتاح.
+        const seen = new Set(current.map((d) => d.id));
+        const fresh = pageWithProofs.filter((d) => !seen.has(d.id));
+        return [...current, ...fresh];
+      });
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : 'تعذر تحميل طلبات الشحن الأقدم.');
     } finally {
@@ -423,7 +429,11 @@ export function AgentDashboardPage() {
         .order('id', { ascending: false })
         .range(withdrawals.length, withdrawals.length + requestPageSize - 1);
       if (error) throw error;
-      setWithdrawals((current) => [...current, ...((data ?? []) as WithdrawalRequest[])]);
+      setWithdrawals((current) => {
+        const seen = new Set(current.map((w) => w.id));
+        const fresh = ((data ?? []) as WithdrawalRequest[]).filter((w) => !seen.has(w.id));
+        return [...current, ...fresh];
+      });
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : 'تعذر تحميل طلبات السحب الأقدم.');
     } finally {
@@ -441,7 +451,11 @@ export function AgentDashboardPage() {
       });
       if (error) throw error;
       const payload = (data ?? null) as { rows?: LedgerRow[]; total?: number } | null;
-      setLedger((current) => [...current, ...(payload?.rows ?? [])]);
+      setLedger((current) => {
+        const seen = new Set(current.map((row) => row.id));
+        const fresh = (payload?.rows ?? []).filter((row) => !seen.has(row.id));
+        return [...current, ...fresh];
+      });
       setLedgerTotal(payload?.total ?? ledgerTotal);
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : 'تعذر تحميل بقية الدفتر.');
@@ -470,7 +484,8 @@ export function AgentDashboardPage() {
       toast.error('اكتب سبباً واضحاً لطلب التمويل.');
       return;
     }
-    const idempotencyKey = `fund-${profile?.id}-${amount}-${reason}-${Date.now()}`;
+    const fingerprint = `fund-${profile?.id ?? 'me'}-${amount}-${reason}`;
+    const idempotencyKey = stableIdempotencyKey(fingerprint);
     setProcessingId('funding');
     try {
       const { data, error } = await supabase.rpc('request_my_funding', {
@@ -480,6 +495,7 @@ export function AgentDashboardPage() {
       });
       if (error) throw error;
       toast.success(`أُرسل طلب التمويل بمبلغ $${amount.toFixed(2)}. الإدارة ستراجعه.`);
+      clearIdempotencyKey(fingerprint);
       setFundingAmount('');
       if (data && typeof data === 'object' && 'request_id' in data) {
         // تحديث القائمة بعد إضافة الطلب الجديد
@@ -548,6 +564,7 @@ export function AgentDashboardPage() {
     const reason = action === 'reject' ? providedReason : undefined;
 
     let uploadedPath: string | null = null;
+    let approved = false;
     setProcessingId(withdrawal.id);
     try {
       if (action === 'approve') {
@@ -591,16 +608,21 @@ export function AgentDashboardPage() {
         delete next[withdrawal.id];
         return next;
       });
+      approved = true;
       await loadDashboard();
     } catch (error: unknown) {
-      if (uploadedPath) {
+      if (uploadedPath && !approved) {
         const { error: cleanupError } = await supabase.storage.from(proofBucket).remove([uploadedPath]);
         if (cleanupError) {
           console.error('Failed to remove an unused withdrawal proof:', cleanupError);
           toast.error('تعذرت إزالة صورة الإثبات غير المرتبطة بالطلب؛ يرجى إبلاغ الإدارة.');
         }
       }
-      toast.error(error instanceof Error ? error.message : 'تعذر معالجة طلب السحب.');
+      if (approved) {
+        toast.error('نُفّذ الإجراء على الطلب بنجاح، لكن تعذر تحديث القائمة — حدّثها يدوياً.');
+      } else {
+        toast.error(error instanceof Error ? error.message : 'تعذر معالجة طلب السحب.');
+      }
     } finally {
       setProcessingId(null);
     }
@@ -1053,7 +1075,7 @@ const customerById = useMemo(
                     <tbody className="divide-y divide-white/[0.05]">
                       {report.daily.slice().reverse().map((day) => (
                         <tr key={day.day} className="text-gray-300">
-                          <td className="px-2 py-2">{new Date(day.day).toLocaleDateString('ar')}</td>
+                          <td className="px-2 py-2">{new Date(`${day.day}T00:00:00`).toLocaleDateString('ar')}</td>
                           <td className="px-2 py-2">{Number(day.deposits_count).toLocaleString('ar')}</td>
                           <td className="px-2 py-2">{formatUsd(day.deposit_usd)}</td>
                           <td className="px-2 py-2">{Number(day.withdrawals_count).toLocaleString('ar')}</td>

@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { clearIdempotencyKey, stableIdempotencyKey } from '@/lib/idempotency';
+import { queryClient } from '@/lib/queryClient';
 import { canAccess, useAuthStore } from '@/store/auth';
 
 type Currency = 'gold' | 'diamond' | 'conv_gold' | 'promo_dia';
@@ -209,26 +211,34 @@ export function UserDetailDrawer({ userId, onClose }: { userId: string; onClose:
       toast.error('أدخل مبلغًا رقميًا غير صفري');
       return;
     }
+    if (!Number.isInteger(numeric)) {
+      toast.error('المبلغ يجب أن يكون عددًا صحيحًا — الأرصدة بالكوين/الألماس أعداد صحيحة ولا تُقبل الكسور.');
+      return;
+    }
     if (trimmed.length < 10 || trimmed.length > 500) {
       toast.error('السبب مطلوب بين 10 و500 حرف');
       return;
     }
     setBusy(true);
+    const fingerprint = `panel-adjust-${userId}-${currency}-${numeric}-${trimmed}`;
     try {
       const { data, error: rpcError } = await supabase.rpc('admin_adjust_user_balance', {
         p_admin_id: profile.id,
         p_user_id: userId,
         p_currency: currency,
-        p_amount: Math.trunc(numeric),
+        p_amount: numeric,
         p_reason: trimmed,
-        p_idempotency_key: `panel-adjust-${userId}-${Date.now()}`,
+        p_idempotency_key: stableIdempotencyKey(fingerprint),
       });
       if (rpcError) throw rpcError;
       const result = data as { balance_before: number; balance_after: number };
       toast.success(`تم التعديل: ${fmt(result.balance_before)} ← ${fmt(result.balance_after)}`);
+      clearIdempotencyKey(fingerprint);
       setAmount('');
       setReason('');
       await load();
+      // تحديث جدول المستخدمين خلف الدرج حتى لا يعرض رصيداً قديماً.
+      void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     } catch (caught: unknown) {
       toast.error(caught instanceof Error ? caught.message : 'تعذر تعديل الرصيد.');
     } finally {
@@ -255,6 +265,7 @@ export function UserDetailDrawer({ userId, onClose }: { userId: string; onClose:
       setReverseTarget(null);
       setReverseReason('');
       await load();
+      void queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     } catch (caught: unknown) {
       toast.error(caught instanceof Error ? caught.message : 'تعذر عكس القيد.');
     } finally {

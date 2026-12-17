@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Crown, Loader2, Plus, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { canAccess, useAuthStore } from '@/store/auth';
 import { Toggle } from '@/components/ui';
 
 interface MembershipPlan {
@@ -68,6 +69,10 @@ export function MembershipsPage() {
   );
 
   const save = async (plan: MembershipPlan) => {
+    if (!canAccess(useAuthStore.getState().profile, 'memberships.manage')) {
+      toast.error('ليست لديك صلاحية إدارة العضويات.');
+      return;
+    }
     if (!isValid(plan.name, plan.name_ar, plan.duration_days, plan.price_coins, plan.xp_boost)) {
       toast.error('تحقق من الاسم والمدة والسعر ودفعة XP (حدها 250)');
       return;
@@ -95,6 +100,10 @@ export function MembershipsPage() {
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!canAccess(useAuthStore.getState().profile, 'memberships.manage')) {
+      toast.error('ليست لديك صلاحية إدارة العضويات.');
+      return;
+    }
     const days = Number(form.duration_days);
     const price = Number(form.price_coins);
     const xp = Number(form.xp_boost);

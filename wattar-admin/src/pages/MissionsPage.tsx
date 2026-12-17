@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Loader2, Plus, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
+import { canAccess, useAuthStore } from '@/store/auth';
 import { Toggle } from '@/components/ui';
 
 type MissionEvent = 'daily_grant' | 'story_post' | 'gift_sent' | 'gift_received' | 'following';
@@ -83,6 +84,10 @@ export function MissionsPage() {
   );
 
   const save = async (mission: DailyMission) => {
+    if (!canAccess(useAuthStore.getState().profile, 'missions.manage')) {
+      toast.error('ليست لديك صلاحية تعديل المهمات.');
+      return;
+    }
     if (!mission.title.trim() || !mission.description.trim()
       || !validate(mission.target_count, mission.reward_gold, mission.reward_xp)) {
       toast.error('تحقق من عنوان ووصف المهمة وحدود التقدم والمكافآت');
@@ -103,7 +108,8 @@ export function MissionsPage() {
         })
         .eq('id', mission.id);
       if (error) throw error;
-      toast.success('تم حفظ المهمة وتسجيل التغيير في سجل الإدارة');
+      // تنبيه: هذه الكتابة مباشرة على الجدول (بلا RPC تدقيق) — لا نزعم أنها في سجل الإدارة.
+      toast.success('تم حفظ المهمة');
     } catch (caught: unknown) {
       toast.error(caught instanceof Error ? caught.message : 'تعذر حفظ المهمة');
     } finally {
@@ -113,6 +119,10 @@ export function MissionsPage() {
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!canAccess(useAuthStore.getState().profile, 'missions.manage')) {
+      toast.error('ليست لديك صلاحية إنشاء المهمات.');
+      return;
+    }
     const target = Number(form.target_count);
     const coins = Number(form.reward_gold);
     const xp = Number(form.reward_xp);
@@ -135,7 +145,8 @@ export function MissionsPage() {
       if (error) throw error;
       setForm(emptyMission);
       await load();
-      toast.success('تم إنشاء المهمة وتسجيل التغيير في سجل الإدارة');
+      // كتابة مباشرة بلا RPC تدقيق — لا نزعم تسجيلاً في سجل الإدارة.
+      toast.success('تم إنشاء المهمة');
     } catch (caught: unknown) {
       toast.error(caught instanceof Error ? caught.message : 'تعذر إنشاء المهمة');
     } finally {

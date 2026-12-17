@@ -266,11 +266,39 @@ export function StoreItemsPage() {
     stock_total: gift.stock_total,
   });
 
+  /** H-3: حارس الأرقام — الحقل الممسوح يتحول 0 عبر Number('')، وNaN يُتسلسل null إلى السيرفر. */
+  const numericIssue = (g: Pick<Gift, 'price_gold' | 'recipient_diamond_ratio' | 'display_duration_ms' | 'sort_order' | 'daily_limit_per_user' | 'stock_total'>): string | null => {
+    if (!Number.isFinite(g.price_gold) || !Number.isInteger(g.price_gold) || g.price_gold < 1) {
+      return 'السعر بالكوين يجب أن يكون عدداً صحيحاً ≥ 1';
+    }
+    if (!Number.isFinite(g.recipient_diamond_ratio) || g.recipient_diamond_ratio < 0 || g.recipient_diamond_ratio > 100) {
+      return 'نسبة المستفيد يجب أن تكون بين 0 و100';
+    }
+    if (!Number.isFinite(g.display_duration_ms) || g.display_duration_ms < 100 || g.display_duration_ms > 60_000) {
+      return 'مدة العرض يجب أن تكون بين 100 و60,000 ms';
+    }
+    if (!Number.isFinite(g.sort_order) || !Number.isInteger(g.sort_order) || g.sort_order < 0) {
+      return 'ترتيب العرض يجب أن يكون عدداً صحيحاً ≥ 0';
+    }
+    if (g.daily_limit_per_user !== null && (!Number.isInteger(g.daily_limit_per_user) || g.daily_limit_per_user < 1)) {
+      return 'الحد اليومي يجب أن يكون عدداً صحيحاً ≥ 1';
+    }
+    if (g.stock_total !== null && (!Number.isInteger(g.stock_total) || g.stock_total < 1)) {
+      return 'المخزون الكلي يجب أن يكون عدداً صحيحاً ≥ 1';
+    }
+    return null;
+  };
+
   const save = async (gift: Gift) => {
     if (!adminId || !canManage) return;
     const reason = (reasons[gift.id] ?? '').trim();
     if (reason.length < 10 || reason.length > 500) {
       toast.error('سبب التعديل مطلوب بين 10 و500 حرف');
+      return;
+    }
+    const numericError = numericIssue(gift);
+    if (numericError) {
+      toast.error(numericError);
       return;
     }
     if (!isValidPath(gift.icon_url) || !isValidPath(gift.animation_url ?? '') || !isValidPath(gift.sound_url ?? '')) {
@@ -309,25 +337,31 @@ export function StoreItemsPage() {
     }
     setCreating(true);
     try {
+      const payloadInput = {
+        ...form,
+        animation_url: form.animation_url.trim() || null,
+        sound_url: form.sound_url.trim() || null,
+        effect_key: form.effect_key.trim() || null,
+        category: form.category.trim() || null,
+        campaign_id: form.campaign_id || null,
+        display_duration_ms: Number(form.display_duration_ms),
+        price_gold: Number(form.price_gold),
+        recipient_diamond_ratio: Number(form.recipient_diamond_ratio),
+        sort_order: Number(form.sort_order),
+        daily_limit_per_user: form.daily_limit_per_user ? Number(form.daily_limit_per_user) : null,
+        stock_total: form.stock_total ? Number(form.stock_total) : null,
+        available_from: toIso(form.available_from),
+        available_to: toIso(form.available_to),
+      };
+      const numericError = numericIssue(payloadInput);
+      if (numericError) {
+        toast.error(numericError);
+        return;
+      }
       const { error } = await supabase.rpc('admin_upsert_gift', {
         p_admin_id: adminId,
         p_gift_id: null,
-        p_payload: buildPayload({
-          ...form,
-          animation_url: form.animation_url.trim() || null,
-          sound_url: form.sound_url.trim() || null,
-          effect_key: form.effect_key.trim() || null,
-          category: form.category.trim() || null,
-          campaign_id: form.campaign_id || null,
-          display_duration_ms: Number(form.display_duration_ms),
-          price_gold: Number(form.price_gold),
-          recipient_diamond_ratio: Number(form.recipient_diamond_ratio),
-          sort_order: Number(form.sort_order),
-          daily_limit_per_user: form.daily_limit_per_user ? Number(form.daily_limit_per_user) : null,
-          stock_total: form.stock_total ? Number(form.stock_total) : null,
-          available_from: toIso(form.available_from),
-          available_to: toIso(form.available_to),
-        }),
+        p_payload: buildPayload(payloadInput),
         p_reason: form.reason.trim(),
       });
       if (error) throw error;
@@ -410,6 +444,7 @@ export function StoreItemsPage() {
       toast.error('السبب مطلوب بين 10 و500 حرف');
       return;
     }
+    setSavingCampaign(true);
     try {
       const { error } = await supabase.rpc('admin_upsert_gift_campaign', {
         p_admin_id: adminId,
@@ -430,6 +465,8 @@ export function StoreItemsPage() {
       toast.success('حُدّثت حالة الحملة');
     } catch (caught: unknown) {
       toast.error(caught instanceof Error ? caught.message : 'تعذر تحديث الحملة');
+    } finally {
+      setSavingCampaign(false);
     }
   };
 
@@ -531,7 +568,7 @@ export function StoreItemsPage() {
                 </p>
               </div>
               {canManage ? (
-                <button type="button" onClick={() => void toggleCampaign(campaign)} className="rounded-lg border border-wattar-900 px-3 py-1.5 text-xs text-gray-300">
+                <button type="button" onClick={() => void toggleCampaign(campaign)} disabled={savingCampaign} className="rounded-lg border border-wattar-900 px-3 py-1.5 text-xs text-gray-300 disabled:opacity-50">
                   {campaign.is_active ? 'إيقاف' : 'تفعيل'}
                 </button>
               ) : null}
@@ -572,6 +609,7 @@ export function StoreItemsPage() {
                   <div className="w-full max-w-[200px]">
                     <Toggle
                       label={gift.is_active ? 'متاحة في المتجر' : 'موقوفة'}
+                      description="التبديل مسودة — يُطبَّق على المتجر بعد «حفظ»"
                       checked={gift.is_active}
                       onChange={(checked) => updateGift(gift.id, 'is_active', checked)}
                     />
@@ -615,7 +653,10 @@ export function StoreItemsPage() {
                 />
                 <Input label="حد يومي" type="number" value={gift.daily_limit_per_user === null ? '' : String(gift.daily_limit_per_user)} onChange={(v) => updateGift(gift.id, 'daily_limit_per_user', v ? Number(v) : null)} />
                 <Input label="المخزون الكلي" type="number" value={gift.stock_total === null ? '' : String(gift.stock_total)} onChange={(v) => updateGift(gift.id, 'stock_total', v ? Number(v) : null)} />
-                <Input label="المباع" value={String(gift.stock_sold)} onChange={() => undefined} />
+                <div>
+                  <p className="mb-1.5 text-sm font-medium text-gray-200">المباع</p>
+                  <p className="rounded-lg bg-dark-elevated border border-wattar-900 px-3 py-2 text-white">{gift.stock_sold}</p>
+                </div>
                 <Toggle label="هدية مميزة" checked={gift.is_premium} onChange={(checked) => updateGift(gift.id, 'is_premium', checked)} />
               </div>
 

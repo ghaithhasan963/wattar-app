@@ -42,10 +42,26 @@ export async function callFunction<T = unknown>(
     body: options.method === 'GET' ? undefined : JSON.stringify(body),
   });
 
-  const data = await response.json();
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch {
+    // استجابة غير JSON (صفحة بوابة/502 HTML مثلاً) — رسالة مقروءة بدل SyntaxError غامض.
+    if (!response.ok) {
+      throw new Error(`فشل الاتصال بخدمة ${name} (HTTP ${response.status}).`);
+    }
+    throw new Error(`استجابة غير صالحة من خدمة ${name}.`);
+  }
 
   if (!response.ok) {
-    throw new Error(data.message || data.error || 'Edge function failed');
+    const errData = data as { message?: unknown; error?: unknown } | null;
+    const message = errData?.message ?? errData?.error;
+    const text = typeof message === 'string' && message.trim()
+      ? message
+      : typeof message === 'object' && message !== null
+        ? JSON.stringify(message)
+        : `فشل تنفيذ الإجراء (HTTP ${response.status}).`;
+    throw new Error(text);
   }
 
   return data as T;

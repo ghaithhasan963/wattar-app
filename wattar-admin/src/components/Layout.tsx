@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { STAFF_ROLE_LABELS, canAccess, useAuthStore } from '@/store/auth';
 import { supabase } from '@/lib/supabase';
+import { queryClient } from '@/lib/queryClient';
 import { clsx } from 'clsx';
 import { toast } from 'sonner';
 
@@ -140,6 +141,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const handleSignOut = async () => {
     try {
       await signOut();
+      // إفراغ كاش الاستعلامات حتى لا تومض بيانات الإداري السابق للحساب التالي.
+      queryClient.clear();
       navigate('/login');
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : 'تعذر تسجيل الخروج');
@@ -277,7 +280,7 @@ export function Layout({ children }: { children: ReactNode }) {
             type="button"
             onClick={() => navigate('/alerts')}
             disabled={alertsLoading}
-            className={`rounded-xl border border-white/[0.08] p-2 text-gray-300 transition hover:bg-white/10 ${unreadAlerts !== null && unreadAlerts > 0 ? 'text-wattar-400 border-wattar-500/30 bg-wattar-500/10' : ''}`}
+            className={`relative rounded-xl border border-white/[0.08] p-2 text-gray-300 transition hover:bg-white/10 ${unreadAlerts !== null && unreadAlerts > 0 ? 'text-wattar-400 border-wattar-500/30 bg-wattar-500/10' : ''}`}
             aria-label={unreadAlerts !== null ? `${unreadAlerts} تنبيه غير مقروء` : 'التنبيهات'}
           >
             <Bell size={18} />

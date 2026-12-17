@@ -12,7 +12,12 @@ export function LoginPage() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [resetNotice, setResetNotice] = useState<string | null>(null);
-  const [totpStep, setTotpStep] = useState(false);
+  const [totpStep, setTotpStep] = useState(() => {
+    // إذا أعادنا الموجّه إلى هنا (جلسة محفوظة + TOTP غير مُتحقق منها) نعرض خطوة الرمز مباشرة.
+    const state = useAuthStore.getState();
+    const existing = state.profile;
+    return Boolean(state.session && existing?.totpRequired && existing.totp.enabled && !existing.totp.verified_recently);
+  });
   const [totpCode, setTotpCode] = useState('');
   const [totpBusy, setTotpBusy] = useState(false);
   const [totpError, setTotpError] = useState<string | null>(null);

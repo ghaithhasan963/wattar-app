@@ -2,11 +2,12 @@
  * Wattar Admin — تطبيق React الرئيسي
  */
 import { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 
 import { StaffRole, canAccess, useAuthStore } from '@/store/auth';
+import { queryClient } from '@/lib/queryClient';
 import { Layout } from '@/components/Layout';
 import { LoginPage } from '@/pages/LoginPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
@@ -39,20 +40,31 @@ import { AlertsPage } from '@/pages/AlertsPage';
 import { StaffPage } from '@/pages/StaffPage';
 import { GenderVerificationPage } from '@/pages/GenderVerificationPage';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: false,
-      retry: 1,
-    },
-  },
-});
+/**
+ * شاشة «لا صلاحية» — تُعرض بدل التحويل لـ«/» عندما يكون المستخدم على المسار
+ * المرفوض نفسه، حتى لا نقع في حلقة توجيه لا نهائية (H-1).
+ */
+function NoAccess() {
+  return (
+    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-2 p-8 text-center">
+      <h2 className="text-lg font-semibold text-white">لا تملك صلاحية الوصول لهذه الصفحة</h2>
+      <p className="max-w-md text-sm text-gray-400">
+        حسابك لا يملك صلاحية عرض هذه الشاشة. تواصل مع الإدارة العليا لمنحك الصلاحية المناسبة.
+      </p>
+    </div>
+  );
+}
+
+function totpGateActive(profile: NonNullable<ReturnType<typeof useAuthStore.getState>['profile']>): boolean {
+  return profile.totpRequired && profile.totp.enabled && !profile.totp.verified_recently;
+}
 
 /**
  * حماية المسار بمعيارين:
  * - roles: للبوابات ذات الأدوار الخاصة خارج نظام الموظفين (الوكيل).
  * - permission: سلوك RBAC افتراضي — يُسمح لمن يملك صلاحية الصفحة
  *   من مصفوفة الدور، أو الإدارة العليا، أو الأدوار القديمة (توافق).
+ * - إضافة: تحقق TOTP إلزامي على مستوى الموجّه — لا يكفي أن الجلسة محفوظة.
  */
 function ProtectedRoute({
   children,
@@ -66,6 +78,7 @@ function ProtectedRoute({
   withLayout?: boolean;
 }) {
   const { session, profile, initialized } = useAuthStore();
+  const location = useLocation();
 
   if (!initialized) {
     return <div className="flex min-h-screen items-center justify-center text-sm text-gray-400">جاري التحقق من صلاحيات الإدارة...</div>;
@@ -77,10 +90,19 @@ function ProtectedRoute({
   if (!profile) {
     return <Navigate to="/login" replace />;
   }
+
+  if (totpGateActive(profile)) {
+    return <Navigate to="/login" replace />;
+  }
+
   const roleOk = roles ? roles.includes(profile.role) : true;
   const permissionOk = permission ? canAccess(profile, permission) : true;
   if (!roleOk || !permissionOk) {
-    return <Navigate to={profile.role === 'agent' || profile.role === 'agency_manager' ? '/agent' : '/'} replace />;
+    const fallback = profile.role === 'agent' || profile.role === 'agency_manager' ? '/agent' : '/';
+    if (location.pathname === fallback) {
+      return withLayout ? <Layout><NoAccess /></Layout> : <NoAccess />;
+    }
+    return <Navigate to={fallback} replace />;
   }
 
   return withLayout ? <Layout>{children}</Layout> : <>{children}</>;
@@ -93,9 +115,11 @@ function HomeRoute() {
     return <div className="flex min-h-screen items-center justify-center text-sm text-gray-400">جاري التحقق من الحساب...</div>;
   }
   if (!session || !profile) return <Navigate to="/login" replace />;
+  if (totpGateActive(profile)) return <Navigate to="/login" replace />;
   return profile.role === 'agent' || profile.role === 'agency_manager'
     ? <Navigate to="/agent" replace />
-    : profile.role === 'support' && !profile.staffRole
+    : (profile.role === 'support' && !profile.staffRole)
+      || (profile.staffRole === 'support' && profile.role === 'user')
       ? <Navigate to="/support" replace />
     : <ProtectedRoute permission="dashboard.view"><DashboardPage /></ProtectedRoute>;
 }

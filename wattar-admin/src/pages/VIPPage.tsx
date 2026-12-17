@@ -93,7 +93,7 @@ export function VIPPage() {
   };
 
   const save = async (tier: VipTier) => {
-    if (!adminId) return;
+    if (!adminId || !canManage) return;
     const reason = (reasons[tier.tier] ?? '').trim();
     if (reason.length < 10 || reason.length > 500) {
       toast.error('سبب التعديل مطلوب بين 10 و500 حرف');

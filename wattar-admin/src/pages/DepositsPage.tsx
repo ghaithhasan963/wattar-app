@@ -2,7 +2,7 @@
  * Wattar Admin — صفحة طلبات الشحن
  * عرض الطلبات + الموافقة/الرفض + عرض صورة الإثبات
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase, callFunction } from '@/lib/supabase';
 import { buildIlikeOr } from '@/lib/search';
 import { Check, X, Eye, Loader2, Search, MessageCircleQuestion, ShieldAlert } from 'lucide-react';
@@ -57,11 +57,16 @@ export function DepositsPage() {
   const [processing, setProcessing] = useState<string | null>(null);
 
   useEffect(() => {
-    loadDeposits();
+    // debounce حتى لا نطلق استعلاماً (و50 توقيع إثبات) عند كل ضغطة مفتاح.
+    const timer = setTimeout(() => { void loadDeposits(); }, 350);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter, search]);
 
+  const loadSeq = useRef(0);
+
   const loadDeposits = async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     try {
       let query = supabase
@@ -83,16 +88,17 @@ export function DepositsPage() {
       }
       const { data, error } = await query;
       if (error) throw error;
+      if (seq !== loadSeq.current) return; // وصلت استجابة أقدم من طلب أحدث — تجاهلها
 
       const normalized = await Promise.all(((data ?? []) as any[]).map(async (deposit) => {
         const path = getDepositProofPath(deposit.proof_url);
         let proofUrl = deposit.proof_url;
         if (path) {
+          // فشل توقيع إثبات واحد لا يهدم القائمة كلها — نُبقي الصف بدون رابط موقّع.
           const { data: signed, error: signingError } = await supabase.storage
             .from('deposit-proofs')
             .createSignedUrl(path, 10 * 60);
-          if (signingError) throw signingError;
-          proofUrl = signed.signedUrl;
+          if (!signingError && signed) proofUrl = signed.signedUrl;
         }
         return {
           ...deposit,
@@ -101,6 +107,7 @@ export function DepositsPage() {
           agent: Array.isArray(deposit.agent) ? deposit.agent[0] ?? null : deposit.agent,
         };
       }));
+      if (seq !== loadSeq.current) return;
       setDeposits(normalized as Deposit[]);
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : 'تعذر تحميل طلبات الشحن');
@@ -293,7 +300,9 @@ export function DepositsPage() {
             const { deposit, mode } = reasonModal;
             setReasonModal(null);
             if (mode === 'reject') void handleAction(deposit.id, 'reject', reason, note);
-            else void handleAction(deposit.id, 'request_info', undefined, note || reason);
+            // request_info: السيرفر يُبلّغ المستخدم من p_notes (أولوية أولى) —
+            // فنمرر رسالة المستخدم في «notes» والملاحظة الداخلية في «reason» (تدقيق فقط).
+            else void handleAction(deposit.id, 'request_info', note, reason);
           }}
         />
       )}
